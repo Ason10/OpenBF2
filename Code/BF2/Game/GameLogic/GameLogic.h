@@ -476,6 +476,12 @@ protected:
 void sendFireMessages(unsigned int fireMask, world::IPlayer* player, world::IObject* vehicle,
                       bool flag);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only: false makes GameLogic::load leave the level's server.zip and
+// client.zip unmounted, so the level is read from its loose files.
+extern bool editorMountLevelArchives;
+#endif
+
 } // namespace hfe
 } // namespace dice
 

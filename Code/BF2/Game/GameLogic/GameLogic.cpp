@@ -120,6 +120,10 @@
 namespace dice {
 namespace hfe {
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool editorMountLevelArchives = true;
+#endif
+
 extern SettingsRepostitory* settings;          // ds:0x8ABBCBC
 extern ClassManager*        classManager;      // ds:0x8AC85A0 - createSunTemplate's getSingleton
 extern IGame*               game;              // ds:dice::hfe::game
@@ -474,6 +478,9 @@ bool GameLogic::load(const std::string& levelPath)
     // Client runtime also mounts client.zip. Store the level path without its trailing slash.
     m_levelPath = levelPath.substr(0, levelPath.size() - 1);
     io::fileManager->permitMountArchives(true);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (editorMountLevelArchives)
+#endif
     io::fileManager->mountArchive(m_levelPath + "/server.zip", m_levelPath, true);
     {
         const std::string none;
@@ -483,6 +490,9 @@ bool GameLogic::load(const std::string& levelPath)
     }
     if (!isDedicated())
     {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        if (editorMountLevelArchives)
+#endif
         io::fileManager->mountArchive(m_levelPath + "/client.zip", m_levelPath, true);
         const std::string none;
         std::string out;

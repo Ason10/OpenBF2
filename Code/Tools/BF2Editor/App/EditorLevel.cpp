@@ -4,6 +4,7 @@
 
 #include "App/EditorGame.h"
 #include "Framework/EditorLog.h"
+#include "Framework/LevelPacker.h"
 
 #include "Core/ClassManager.h"
 #include "Core/EventManager.h"
@@ -13,6 +14,7 @@
 #include "Core/SmartItf.h"
 #include "Game/IGame.h"
 #include "Game/IGameLogic.h"
+#include "Game/GameLogic/GameLogic.h"
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectTemplate.h"
 #include "IO/Console/Console.h"
@@ -331,6 +333,36 @@ bool EditorLevel::replaceGameLogic()
     return true;
 }
 
+// Whether the level needs its archives. The engine reads an archive before the loose files, and a save writes the
+// loose files, so a level whose folder holds everything its archives do is read from the folder.
+static bool levelNeedsArchives(const std::string& path)
+{
+    const std::string init = io::fileManager->fileExistsEx(path + "Init.con", true);
+    if (init.empty())
+        return true;
+    const std::string folder = init.substr(0, init.find_last_of("/\\"));
+    LevelArchiveComparison comparison;
+    std::string error;
+    if (!compareLevelArchives(folder, comparison, error))
+    {
+        logLine(LogLevel::Warning, "level: %s; the level is read from its archives first", error.c_str());
+        return true;
+    }
+    if (!comparison.missing.empty())
+    {
+        logLine(LogLevel::Warning, "level: %u files are only in the level's archives (%s), so it is read from them first: "
+                "changes saved to the loose files do not show until the level is packed again",
+                static_cast<unsigned>(comparison.missing.size()), comparison.missing[0].c_str());
+        return true;
+    }
+    if (!comparison.older.empty())
+        logLine(LogLevel::Warning, "level: %u loose files are older than the ones in the level's archives (%s); the "
+                "editor opens the loose files", static_cast<unsigned>(comparison.older.size()),
+                comparison.older[0].c_str());
+    logLine(LogLevel::Info, "level: read from the loose files in %s", folder.c_str());
+    return false;
+}
+
 bool EditorLevel::open(const std::string& name, const std::string& gameMode, int maxPlayers)
 {
     if (m_open)
@@ -383,6 +415,7 @@ bool EditorLevel::open(const std::string& name, const std::string& gameMode, int
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
 
+    editorMountLevelArchives = levelNeedsArchives(path);
     eventManager->postEvent(ECCore, kPreLoad, const_cast<char*>(name.c_str()), 0.0f);
     if (!gameLogic->load(path))
     {
