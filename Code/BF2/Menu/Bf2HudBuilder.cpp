@@ -389,9 +389,11 @@ bool Bf2HudBuilder::setBarNodeValueVariable(std::string variable)
 // PE79D9A0..79DB86 (468 B). The compass takes the direction and the two flags;
 // the transform still takes the rectangle. Note the compass node is also named
 // "<name>BarNode", not "<name>CompassNode".
+// [CHOSEN, not recovered] The flag order follows the shipped HUD scripts: compasses that turn all the way pass 1 0,
+// bars with snap offsets pass 0 1.
 bool Bf2HudBuilder::createCompassNode(std::string parent, std::string name, int direction,
                                      int x, int y, int width, int height,
-                                     bool snap, bool wrap)
+                                     bool wrap, bool snap)
 {
     if (findNodePredecessor(parent, name)) {
         Debug(DebugTypeError, builderSource, 1670, "")
