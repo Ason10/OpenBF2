@@ -689,7 +689,13 @@ bool Bf2HudBuilder::setTextNodeString(std::string text)
             }
             node->setStringDataForHud(data);
             meme::Data* const stored = node->getStringDataForHud();
-            const std::wstring localised = hudManager->getLocalizedString(text);
+            std::wstring localised = hudManager->getLocalizedString(text);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            // [CHOSEN, not recovered] PR's launcher fills in the texts marked PRLauncher{id}. The editor has no
+            // launcher, so they stay empty.
+            if (localised.compare(0, 11, L"PRLauncher{") == 0)
+                localised.clear();
+#endif
             return stored->setWideString(m_system, localised.c_str());
         }
     }
