@@ -400,6 +400,11 @@ bool EngineHost::boot(const EngineConfig& config)
         if (!world::explosionEffectManager)
             world::explosionEffectManager = new world::CPersistentExplosionEffectManager();
         m_hudUp = hudManager->init();
+        // [CHOSEN, not recovered] PR covers its HUD with "Failed linking to the Launcher" unless its launcher runs.
+        // PR's own script clears that for a debugger; the editor has no launcher either.
+        const char* const launcherScript = "common/TR_Scripts/updinit.con";
+        if (m_hudUp && !io::fileManager->fileExistsEx(launcherScript, false).empty())
+            io::mainConsole->run(launcherScript, "debugger", "", "", "", "", "", "", "", io::Console::ignoredString_);
         logLine(m_hudUp ? LogLevel::Info : LogLevel::Warning, "engine: the HUD %s",
                 m_hudUp ? "is up (Menu/HUD/HudSetup/HudSetupMain.con)" : "did not start (BF2HudManager::init failed)");
     }

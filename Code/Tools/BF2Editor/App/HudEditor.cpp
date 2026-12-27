@@ -6,6 +6,7 @@
 #include "Framework/ArchiveRewrite.h"
 #include "Framework/EditorLog.h"
 
+#include "Core/EventManager.h"
 #include "External/BFMeme/TransformNode.h"
 #include "External/BFMeme/TypeDescriptor.h"
 #include "Game/HudInformationLayer.h"
@@ -356,7 +357,11 @@ void HudEditor::update(float seconds, bool inGame)
     // [CHOSEN, not recovered] The play test's soldier, or the preview, stands in for the spawn the client's HUD hears as
     // GameLogic event 14 (the local player's default vehicle): the spawn screen (mode 1) gives way to the in-game HUD.
     if (shown && hudManager->getMode() == 1)
+    {
         hudManager->setMode(0, true);
+        // A vehicle entered while the spawn screen was up left the HUD without its panel number (GuiIndex).
+        eventManager->postEvent(ECHud, 31, 0, 0.0f);    // ECHudHEUpdateHud
+    }
     // Hidden otherwise, through the renderer's own row so the console can still change it.
     const int drawn = shown ? 1 : 0;
     if (drawn != m_drawn)
