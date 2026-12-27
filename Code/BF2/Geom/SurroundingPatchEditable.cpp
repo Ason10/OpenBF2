@@ -706,6 +706,10 @@ void SurroundingPatchEditable::draw(int)
     TerrainEditable* const te = editableTerrain;
     param(te->m_hTexLayer[1])->setValue(m_lightmap, 0);                       // +0x1DC
     effectParameter(te->m_effect, "TEXLAYER4")->setValue(lowDetailmap, 0);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    setTexelCentreConstant(te->m_effect, "SETBIFIXTEX", m_lightmap->width);
+    setTexelCentreConstant(te->m_effect, "SETBIFIXTEX2", engineTexture(lowDetailmap)->width);
+#endif
     effectParameter(te->m_effect, "SETTRANSXZ")->setValue(placement, 0);
     dx9rend::vertexBufferBindStream(xzVertexBuffer, 1);                       // +0x1C - FLOAT1 heights
     dx9rend::vertexBufferBindStream(heightVertexBuffer, 2);                   // +0x20 - normals

@@ -846,6 +846,9 @@ void QuadPatchEditable::draw(int)
 {
     TerrainEditable* const te = editableTerrain;
     const unsigned int technique = static_cast<unsigned int>(te->m_shaderTechnique);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    setTexelCentreConstant(te->m_effect, "BIFIXTEX", engineTexture(lightmap)->width);
+#endif
     if (technique == 0)
         param(te->m_hTexLayer[1])->setValue(lightmap, 0);
     if (editableTerrain->m_drawDetailLayerAsColor == -1)

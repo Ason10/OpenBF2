@@ -823,6 +823,16 @@ void TerrainEditable::slot11_noop()
     dx9rend::stateManagerPop();
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void setTexelCentreConstant(void* effect, const char* name, unsigned int size)
+{
+    const float texels = static_cast<float>(size);
+    float mapping[2] = { (texels - 1.0f) / texels, 0.5f / texels };
+    dx9rend::effectGetShaderParameterBorrowedTyped(static_cast<dx9rend::Effect*>(effect), vc71::string(name))
+        ->setValue(mapping, 0);
+}
+#endif
+
 // the per-frame shader constants. The morph limits are recomputed only when the LOD
 // switch distance changed (`fucompp; test ah, 44h; jnp`: a NaN distance recomputes every frame).
 void TerrainEditable::applyEditorFrameConstants()

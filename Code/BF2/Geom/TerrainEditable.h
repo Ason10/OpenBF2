@@ -310,6 +310,14 @@ static_assert(offsetof(TerrainEditable, m_surroundingLowDetailmapSettings) == 0x
 static_assert(sizeof(TerrainEditable) == 0x854, "RefFactory_geom_TerrainEditable allocates 0x854 - see 0x100B0586");
 #endif
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Sets a float2 constant of the terrain effect that maps 0..1 across a texture of `size`
+// texels from the centre of its first texel to the centre of its last: { (size - 1) / size, 1 / (2 * size) }.
+// The editor's shader reads its lightmaps and ring maps through such constants. No code of the game's renderer sets
+// them, and at zero a whole tile samples one corner texel. `name` is the constant's semantic; `size` is not zero.
+void setTexelCentreConstant(void* effect, const char* name, unsigned int size);
+#endif
+
 // RefFactory published by ModuleGeom::getClassList (class-list row 821005, the id
 // dword_1021AEB0 that the reflection getter 0x101A5FB0 also reads).
 IBase* __fastcall createTerrainEditable(unsigned int iid, IBase* outer);
