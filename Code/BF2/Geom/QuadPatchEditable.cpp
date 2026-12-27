@@ -1274,6 +1274,10 @@ void QuadPatchEditable::clearColormapEdits()
 {
     if (!m_colormapEdit)
         return;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    releaseColormapEdit();     // [CHOSEN, not recovered] the colormap shows again; a zeroed copy is drawn and saved as black
+    return;
+#endif
     const int size = editableTerrain->m_patchColormapSize;
     RECT rect = { 0, 0, size, size };
     IDirect3DSurface9* const surface = dx9rend::textureGetLevelSurface(m_colormapEdit, 0, 0x7FFFFFFF);
