@@ -788,6 +788,12 @@ void buildPresentParameters(void* renderer)
         // Zero dimensions let D3D size the windowed back buffer from the window.
         b->pp.BackBufferFormat = backBufferFormat;
         b->pp.Windowed         = TRUE;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // [CHOSEN, not recovered] The editor names the size instead: a minimised window has none, and the device
+        // could be neither created nor reset for it.
+        b->pp.BackBufferWidth  = b->modeWidth;
+        b->pp.BackBufferHeight = b->modeHeight;
+#endif
     }
     else
     {
