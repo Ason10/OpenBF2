@@ -2645,6 +2645,54 @@ void walkGameplayLevel(const std::string& level, std::vector<GameplayBucket>& bu
     FindClose(modes);
 }
 
+// `text` with its one `from` replaced.
+std::string replaced(std::string text, const std::string& from, const std::string& to)
+{
+    const size_t at = text.find(from);
+    CHECK(at != std::string::npos);
+    return at == std::string::npos ? text : text.replace(at, from.size(), to);
+}
+
+// An edit put into a game-mode file that holds more than the editor file knows: only what was edited changes.
+void checkGameplayMerge()
+{
+    const std::string made = replaced(gameplayFile("sp_a", "area_d", 4), "   Object.layer 4", "   Object.absolutePosition 1/2/3\r\n   Object.layer 4");
+    const std::string moved = replaced(made, "1/2/3", "7/8/9");
+    BucketMerge merge;
+    CHECK(mergeBucket(made, moved, made, merge) && merge.text == moved);
+    // Set by hand: a comment, an object, a value, a condition and a Python area the editor file has not got.
+    std::string disk = replaced(made, "if v_arg1 == host\r\n\r\n", "rem by hand\r\n\r\nif v_arg1 == host\r\n\r\n\r\n   rem [ObjectSpawner: sp_hand]\r\n"
+                                                                 "   Object.create sp_hand\r\n   Object.absolutePosition 1/2/3\r\n\r\n");
+    disk = replaced(disk, "   Object.layer 4", "   Object.rotation 90/0/0\r\n   Object.layer 4") + "\r\nCombatAreaPython.create area_py\r\nCombatAreaPython.team 1\r\n";
+    CHECK(mergeBucket(made, moved, disk, merge) && merge.absent.empty()
+          && merge.text == replaced(disk, "1/2/3\r\n   Object.rotation", "7/8/9\r\n   Object.rotation"));
+    // Taken away, and put back where it stood.
+    const std::string without = gameplayFile("", "area_d", 4);
+    CHECK(mergeBucket(made, without, disk, merge) && merge.text.find("sp_a") == std::string::npos
+          && merge.text.find("sp_hand") != std::string::npos && merge.text.find("CombatAreaPython.team 1") != std::string::npos);
+    const std::string bare = merge.text;
+    CHECK(mergeBucket(without, made, bare, merge) && merge.text.find("rem [ObjectSpawnerTemplate: sp_a]") < merge.text.find("rem by hand")
+          && merge.text.find("   rem [ObjectSpawner: sp_a]") > merge.text.find("if v_arg1 == host"));
+    // An edited object the file lacks is named, and the file stays.
+    CHECK(mergeBucket(made, moved, bare, merge) && merge.text == bare && merge.absent.size() == 1 && merge.absent[0] == "sp_a");
+    // No certain place: an object that is there twice, another object of the name, an area of other points, an open comment.
+    CHECK(!mergeBucket(made, moved, disk + disk, merge) && !merge.error.empty());
+    CHECK(!mergeBucket(without, made, disk, merge) && !merge.error.empty());
+    const std::string points = replaced(made, "CombatArea.layer 1\r\n", "CombatArea.layer 1\r\nCombatArea.addAreaPoint 1/1\r\nCombatArea.addAreaPoint 2/2\r\n");
+    CHECK(mergeBucket(points, replaced(points, "2/2", "3/3"), points + "rem by hand\r\n", merge) && merge.text == replaced(points, "2/2", "3/3") + "rem by hand\r\n");
+    CHECK(!mergeBucket(points, replaced(points, "2/2", "3/3"), replaced(points, "1/1", "5/5"), merge) && !merge.error.empty());
+    CHECK(!mergeBucket(made, moved, "beginRem\r\n" + made, merge) && !merge.error.empty());
+    // A manager line put into an area stays, whether the area is edited or taken away.
+    const std::string inside = replaced(made, "CombatArea.layer 1", "CombatAreaManager.damage 5\r\nCombatArea.layer 1");
+    CHECK(mergeBucket(made, replaced(made, "CombatArea.layer 1", "CombatArea.layer 2"), inside, merge)
+          && merge.text == replaced(inside, "CombatArea.layer 1", "CombatArea.layer 2"));
+    CHECK(mergeBucket(made, replaced(gameplayFile("sp_a", "", 4), "   Object.layer 4", "   Object.absolutePosition 1/2/3\r\n   Object.layer 4"), inside, merge)
+          && merge.text.find("area_d") == std::string::npos && merge.text.find("CombatAreaManager.damage 5") != std::string::npos);
+    // A file is made for an object its game mode gained, not for one that was edited or that every game mode gained.
+    CHECK(bucketGains(without, made) && !bucketGains(made, moved) && !bucketGains(made, without)
+          && !bucketGains(gameplayFile("sp_a", "", 4), gameplayFile("sp_a", "area_d", 4)));
+}
+
 } // namespace
 
 void checkGameplayLayers()
@@ -2679,6 +2727,7 @@ void checkGameplayLayers()
     // A file from another save (an object of the Default layer the other lacks) is left as it is.
     buckets[1].text = gameplayFile("sp_b", "area_other", 5);
     CHECK(importBuckets(buckets, GameplayFilters::defaults(), imported) && imported.managed.size() == 0 + 1 * 0 + imported.managed.size());
+    checkGameplayMerge();
     // Layer.con: retail's blocks, the Default left out, back again.
     std::vector<GameplayLayer> layers(2);
     layers[0].id = 1;

@@ -955,7 +955,7 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     if (m_layerModel.active() && m_document->gameplayFile(gameplay))
     {
         const bool editorFilePlanned = plan.plans(m_layerModel.editorPath());
-        m_layerModel.planGenerated(m_document->objects(gameplay).render(), plan.part("gameplay layers"), editorFilePlanned);
+        m_layerModel.planGenerated(m_document->objects(gameplay).render(), plan, editorFilePlanned);
     }
     // What the terrain compile below follows, taken before the parts on the way are marked saved.
     const bool heightsChanged = m_terrain.changedSinceSave();

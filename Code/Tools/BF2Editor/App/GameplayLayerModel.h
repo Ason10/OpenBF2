@@ -10,6 +10,7 @@
 #include "Framework/GameplayLayers.h"
 
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,7 +18,7 @@
 namespace bf2editor
 {
 
-class SavePart;
+class SavePlan;
 
 class GameplayLayerModel
 {
@@ -40,17 +41,20 @@ public:
     const std::vector<std::string>& notes() const { return m_notes; }
     std::string layerFileText() const { return renderLayerFile(m_layers); }
     bool layersChanged() const { return layerFileText() != m_savedLayerText; }
-    // After the editor file's text is final (`editorText`, as saved or as it stands), into `part` (Framework/SavePlan):
-    // the editor file when it does not exist yet, every game-mode file the layers make that differs from its file,
+    // After the editor file's text is final (`editorText`, as saved or as it stands), into `plan` (Framework/SavePlan):
+    // the editor file when it does not exist yet, the edits since the open in every game-mode file they reach,
     // and Layer.con when it changed; the model takes them as saved once they are written. `editorFilePlanned`: the
     // level document's part writes the editor file already. False, with the part refused, when the editor file is not
     // in the retail layout.
-    bool planGenerated(const std::string& editorText, SavePart& part, bool editorFilePlanned);
+    bool planGenerated(const std::string& editorText, SavePlan& plan, bool editorFilePlanned);
     int  activeLayer = 1;           // where new gameplay objects go
     // A free layer id: the smallest of 2..19 no layer holds (retail refuses 20 and more).
     int  freeLayerId() const;
 
 private:
+    void rememberMade(const GameplaySet& set);
+
+    typedef std::map<std::pair<std::string, std::string>, std::string> ModeTexts;    // by (mode, players)
     bool                                             m_active = false;
     bool                                             m_editorFileExists = false;
     std::string                                      m_levelDirectory;
@@ -61,6 +65,7 @@ private:
     std::vector<GameplayLayer>                       m_layers;
     std::vector<std::pair<std::string, std::string> > m_unmanaged;
     std::vector<std::pair<std::string, std::string> > m_existing;   // game-mode files on disk
+    ModeTexts                                        m_madeTexts;  // what the layers made for them at the open or save
     std::vector<std::string>                         m_notes;
 };
 
