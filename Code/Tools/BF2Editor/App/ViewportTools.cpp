@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/ViewportTools.h"
 
+#include "App/CaptureRouteView.h"
 #include "App/EditSession.h"
 #include "App/FreeCamera.h"
 #include "App/ImGuiHost.h"
@@ -245,6 +246,7 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
     drawSplines(session, viewProjection);
     drawCompareLayer(session, viewProjection);
     drawOverlays(session, viewProjection);
+    drawCaptureRoutes(session, viewProjection, viewPos);
     drawPreviewParts(session, viewProjection);
     drawMarkers(session, viewProjection);
     drawSounds(session, viewProjection);
@@ -2186,6 +2188,8 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
         session.runSave();
     if (pressed("edit.duplicate") && selected)
         session.runDuplicate();
+    if (pressed("view.nextCaptureRoute") && session.overlays().captureRoutes == 1)
+        session.runCommand("EditorView.overlay captureRoute " + std::to_string(session.nextCaptureRoute()), "overlay");
     if (pressed("camera.resetSpeed"))
         session.runCommand("EditorCamera.resetSpeed", "camera");
     if (pressed("camera.free"))

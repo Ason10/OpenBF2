@@ -897,6 +897,13 @@ void EditorShell::drawMenu()
                     m_session->runCommand(std::string("EditorView.overlay ") + flags[i].name + (flags[i].on ? " 0" : " 1"), "overlay");
             }
             ImGui::Separator();
+            static const char* const routes[] = { "Capture routes: off", "Capture routes: one", "Capture routes: all" };
+            for (int i = 0; i < 3; ++i)
+                if (ImGui::MenuItem(routes[i], 0, o.captureRoutes == i))
+                    m_session->runCommand("EditorView.overlay captureRoutes " + std::to_string(i), "overlay");
+            if (ImGui::MenuItem("Next capture route", shortcuts().display("view.nextCaptureRoute").c_str(), false, o.captureRoutes == 1))
+                m_session->runCommand("EditorView.overlay captureRoute " + std::to_string(m_session->nextCaptureRoute()), "overlay");
+            ImGui::Separator();
             static const char* const sizes[] = { "Sound markers: off", "Sound markers: small", "Sound markers: medium",
                                                  "Sound markers: large" };
             for (int i = 0; i < 4; ++i)

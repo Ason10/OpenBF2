@@ -65,6 +65,7 @@ const ShortcutAction kActions[] = {
     { "camera.right", "Move right", "Camera", "D", true },
     { "camera.up", "Rise", "Camera", "E", true },
     { "camera.down", "Sink", "Camera", "Q", true },
+    { "view.nextCaptureRoute", "Next capture route", "View", "N", false },
     { "view.fullView", "Full view (hide the panels)", "View", "F11", false },
 };
 

@@ -138,6 +138,10 @@ std::vector<EditSession::SupplyPoint> EditSession::supplyPoints() const
             SupplyPoint p;
             p.name = name;
             p.group = -1;
+            const ObjectPlacement& placement = objects.placement(r);
+            std::copy(placement.position, placement.position + 3, p.position.begin());
+            if (placement.hasLayer)
+                p.layer = placement.layer;
             LevelDocument::RecordRef ref;
             ref.file = f;
             ref.record = r;

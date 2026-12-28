@@ -136,6 +136,11 @@ EditorGizmo.mode <0 select | 1 move | 2 rotate> | space <0 world | 1 local>
 
 EditorView.markers <0|1> | combatAreas <0|1>       (the gameplay markers and combat areas)
 
+EditorView.overlay captureRoutes <0 off | 1 one route | 2 every route> | captureRoute <route number>
+             (the capture order Project Reality reads from supplyGroupId; findings go to the log.
+             Flags, places and numbers are those of Editor/GamePlayObjects.con, of the active layer when it is
+             visible, else of the visible layer with the most players)
+
 EditorView.panel <name> <0|1>                      (Log, Engine, Resources, Selection, Objects,
                                                      History, Console, Layers, Profiler;
                                                      "Original layout" switches between the original
