@@ -32,6 +32,7 @@ enum class Kind
 {
     File,           // `filter`: the extensions, blank-separated
     Template,       // `filter`: the class names, blank-separated
+    Vehicle,        // what an object spawner can make
     Material
 };
 
@@ -51,6 +52,7 @@ const Spec kSpecs[] = {
     { "soundfilename", Kind::File, ".wav .ogg" },
     { "projectiletemplate", Kind::Template, "GenericProjectile" },
     { "detonation.endeffecttemplate", Kind::Template, "EffectBundle Bundle" },
+    { "objecttemplate", Kind::Vehicle, "" },
     { "material", Kind::Material, "" },
     { "armor.explosionmaterial", Kind::Material, "" },
 };
@@ -168,6 +170,16 @@ void fill(const Spec& spec, EditSession& session)
         std::sort(g_choices.begin(), g_choices.end(),
                   [](const Choice& a, const Choice& b) { return lowered(a.value) < lowered(b.value); });
     }
+    else if (spec.kind == Kind::Vehicle)
+    {
+        const std::vector<std::string> vehicles = EditSession::vehicleTemplates();
+        for (size_t i = 0; i < vehicles.size(); ++i)
+        {
+            Choice choice;
+            choice.label = choice.value = vehicles[i];
+            g_choices.push_back(choice);
+        }
+    }
     else
     {
         MaterialDocuments& materials = session.materials();
@@ -208,7 +220,8 @@ bool button(const char* id, const std::string& property, const std::string& valu
         ImGui::OpenPopup("picker");
     }
     ImGui::SetItemTooltip(spec->kind == Kind::File ? "Pick a %s file of the mod's Objects"
-                          : spec->kind == Kind::Template ? "Pick a template (%s)" : "Pick a material%s",
+                          : spec->kind == Kind::Template ? "Pick a template (%s)"
+                          : spec->kind == Kind::Vehicle ? "Pick a vehicle%s" : "Pick a material%s",
                           spec->filter);
     // A popup sizes itself to what it holds, so the list has a size of its own.
     if (ImGui::BeginPopup("picker"))

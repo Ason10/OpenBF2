@@ -664,57 +664,48 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
     {
         std::string templateName, presetName;
         splitTwo(argument, templateName, presetName);
-        size_t file = 0;
-        std::string className;
-        if (!m_document || !m_document->templateFile(templateName, file, className) || _stricmp(className.c_str(), "ObjectSpawner") != 0)
-        {
-            result = "'" + templateName + "' is no object spawner template of the level's files";
-            return false;
-        }
-        const SpawnerPreset* preset = levelEditorDefs(modOf(m_document->levelDirectory())).findPreset(presetName);
+        const SpawnerPreset* preset = levelEditorDefs(m_document ? modOf(m_document->levelDirectory()) : std::string()).findPreset(presetName);
         if (!preset)
         {
             result = "no spawner preset '" + presetName + "' (EditorGameplay.spawnerPresets lists them)";
             return false;
         }
-        // The two vehicle lines as they are now, for the undo.
-        std::string old[2];
-        bool present[2] = { false, false };
-        const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(file, templateName);
-        for (size_t l = 0; l < lines.size(); ++l)
-            for (int team = 0; team < 2; ++team)
-                if (lines[l].key == (team == 0 ? "setobjecttemplate 1" : "setobjecttemplate 2"))
-                {
-                    const size_t blank = lines[l].value.find_first_of(" \t");
-                    old[team] = blank == std::string::npos ? std::string() : lines[l].value.substr(lines[l].value.find_first_not_of(" \t", blank));
-                    present[team] = true;
-                }
-        const std::string wanted[2] = { preset->team1, preset->team2 };
-        HistoryEntry entry;
-        for (int team = 0; team < 2; ++team)
-        {
-            char index[4];
-            std::snprintf(index, sizeof(index), "%d", team + 1);
-            entry.doScript += "EditorTemplate.apply " + templateName + " setObjectTemplate \"" + index + " " + wanted[team] + "\"\n";
-        }
-        for (int team = 1; team >= 0; --team)
-        {
-            char index[4];
-            std::snprintf(index, sizeof(index), "%d", team + 1);
-            entry.undoScript += present[team] ? "EditorTemplate.apply " + templateName + " setObjectTemplate \"" + index + " " + old[team] + "\"\n"
-                                              : "EditorTemplate.remove " + templateName + " \"setobjecttemplate " + index + "\"\n";
-        }
-        if (present[0] && present[1] && _stricmp(old[0].c_str(), wanted[0].c_str()) == 0 && _stricmp(old[1].c_str(), wanted[1].c_str()) == 0)
-        {
-            result = templateName + " has the vehicles of " + preset->name + " already";
-            return true;
-        }
-        entry.label = "Spawner " + templateName + ": vehicles of " + preset->name + " (" + preset->team1 + " / " + preset->team2 + ")";
-        if (!m_history.execute(entry, result))
-            return false;
-        logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
-        result = entry.label;
+        const std::string vehicles[2] = { preset->team1, preset->team2 };
+        return setSpawnerVehicles(templateName, vehicles, result);
+    }
+    if (action == "vehicles")
+    {
+        const std::vector<std::string> vehicles = vehicleTemplates();
+        result = std::to_string(vehicles.size()) + " vehicles:";
+        for (size_t i = 0; i < vehicles.size(); ++i)
+            result += (i ? ", " : " ") + vehicles[i];
         return true;
+    }
+    if (action == "spawnerVehicles" || action == "createSpawner")
+    {
+        // "<spawner>\n<team 1>\n<team 2>[\n<x/y/z>]", "-" for no vehicle.
+        std::string name, rest, place, vehicles[2];
+        splitTwo(argument, name, rest);
+        splitTwo(rest, vehicles[0], rest);
+        splitTwo(rest, vehicles[1], place);
+        for (int team = 0; team < 2; ++team)
+            if (vehicles[team] == "-")
+                vehicles[team].clear();
+        if (action == "spawnerVehicles")
+            return setSpawnerVehicles(name, vehicles, result);
+        float at[3];
+        if (place.empty())
+            pointAtViewCentre(at);
+        else if (std::sscanf(place.c_str(), "%f/%f/%f", &at[0], &at[1], &at[2]) != 3)
+        {
+            result = "'" + place + "' is no position (x/y/z)";
+            return false;
+        }
+        dice::hfe::Vec3 position;
+        position.x = at[0];
+        position.y = at[1];
+        position.z = at[2];
+        return createSpawner(name, vehicles, position, result);
     }
     if (action == "team")
     {

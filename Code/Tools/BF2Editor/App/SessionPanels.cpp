@@ -211,6 +211,7 @@ void SessionPanels::draw(EditSession& session)
         ImGui::EndPopup();
     }
     drawNewGameplay(session);
+    drawVehicle(session);
     if (m_openRename)
     {
         ImGui::OpenPopup("Rename");
@@ -238,11 +239,13 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     {
         ImGui::OpenPopup("New gameplay object");
         m_openNewGameplay = false;
+        m_vehicle.open(session, true, true);
     }
     if (m_newGameplayKind < 0 || !ImGui::BeginPopupModal("New gameplay object", 0, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
     const bool effectArea = std::strcmp(kind.kind, "AmbientEffectArea") == 0;
+    const bool spawner = std::strcmp(kind.kind, "ObjectSpawner") == 0;
     ImGui::Text("New %s", kind.label);
     ImGui::TextDisabled("made %s, in %s, with a template of its own",
                         m_newGameplayAt.empty() ? "under the middle of the view" : "where the menu was opened",
@@ -258,6 +261,11 @@ void SessionPanels::drawNewGameplay(EditSession& session)
                                   ImGuiInputTextFlags_EnterReturnsTrue) || create;
         ImGui::TextDisabled("the Bundle or EffectBundle template it plays (e_dAmb_dustCloud, say)");
     }
+    if (spawner)
+    {
+        ImGui::SeparatorText("Vehicle (it can be chosen later)");
+        create = m_vehicle.draw() || create;
+    }
     if (!m_newGameplayError.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", m_newGameplayError.c_str());
     create = ImGui::Button("Create") || create;
@@ -267,7 +275,9 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     {
         // Through the console like every edit, so it is logged and undoable.
         const std::string here = m_newGameplayAt.empty() ? "Here " : " ";
-        const std::string line = (effectArea
+        const std::string line = (spawner
+            ? "EditorGameplay.createSpawner \"" + std::string(m_newGameplayName) + "\" " + m_vehicle.arguments()
+            : effectArea
             ? "EditorGameplay.createEffectArea" + here + "\"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
             : "EditorGameplay.create" + here + kind.kind + " \"" + m_newGameplayName + "\"")
             + (m_newGameplayAt.empty() ? "" : " " + m_newGameplayAt);
@@ -525,6 +535,45 @@ void SessionPanels::askNewGameplay(const char* kind, const std::string& resource
         // An effect: the Resources panel's selected template, which the dialog lets be changed.
         std::snprintf(m_newGameplayEffect, sizeof(m_newGameplayEffect), "%s", resourceTemplate.c_str());
     }
+}
+
+void SessionPanels::askVehicle(EditSession& session, const std::string& spawner)
+{
+    std::string now[2];
+    if (!session.spawnerVehicles(spawner, now))
+        return;
+    // The teams that have a vehicle; both for a spawner without one, as a new spawner.
+    const bool none = now[0].empty() && now[1].empty();
+    m_vehicle.open(session, none || !now[0].empty(), none || !now[1].empty());
+    m_vehicleFor = spawner;
+    m_openVehicle = true;
+}
+
+void SessionPanels::drawVehicle(EditSession& session)
+{
+    if (m_openVehicle)
+    {
+        ImGui::OpenPopup("Change Vehicle Type");
+        m_openVehicle = false;
+    }
+    if (!ImGui::BeginPopupModal("Change Vehicle Type", 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    std::string now[2];
+    session.spawnerVehicles(m_vehicleFor, now);
+    ImGui::TextUnformatted(m_vehicleFor.c_str());
+    for (int team = 0; team < 2; ++team)
+        ImGui::TextDisabled("Team %d: %s", team + 1, now[team].empty() ? "none" : now[team].c_str());
+    bool change = m_vehicle.draw();
+    ImGui::BeginDisabled(!m_vehicle.chosen());
+    change = ImGui::Button("OK") || change;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    if (change)
+        session.runCommand("EditorGameplay.spawnerVehicles " + m_vehicleFor + " " + m_vehicle.arguments(), "spawner");
+    if (change || cancel)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void SessionPanels::askRename(const std::string& name)
@@ -1032,25 +1081,8 @@ void SessionPanels::drawLevelTemplate(EditSession& session, LevelDocument& docum
     }
     ImGui::SetItemTooltip("The template's name in the level files. Players see a control point's setControlPointName "
                           "line, not this name.");
-    // A spawner's two vehicles from the retail presets.
-    if (_stricmp(className.c_str(), "ObjectSpawner") == 0)
-    {
-        const std::vector<SpawnerPreset>& presets = session.levelEditorLists().spawnerPresets();
-        if (!presets.empty())
-        {
-            ImGui::SetNextItemWidth(320.0f);
-            if (ImGui::BeginCombo("Vehicle preset", "team 1 / team 2 vehicles from a preset"))
-            {
-                for (size_t k = 0; k < presets.size(); ++k)
-                {
-                    const std::string item = presets[k].name + "  (" + presets[k].team1 + " / " + presets[k].team2 + ")";
-                    if (ImGui::Selectable(item.c_str()))
-                        session.runCommand("EditorGameplay.spawnerPreset " + name + " " + presets[k].name, "spawner");
-                }
-                ImGui::EndCombo();
-            }
-        }
-    }
+    if (_stricmp(className.c_str(), "ObjectSpawner") == 0 && ImGui::Button("Change Vehicle Type..."))
+        askVehicle(session, name);
     const std::vector<LevelObjectFile::TemplateLine> lines = document.templateLines(file, name);
     ImGui::BeginChild("levelTemplate", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.2f), ImGuiChildFlags_Borders);
     for (size_t i = 0; i < lines.size(); ++i)

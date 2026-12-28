@@ -10,6 +10,7 @@
 #include "App/LibraryPanel.h"
 #include "App/ObjectTemplatePanel.h"
 #include "App/TerrainPanel.h"
+#include "App/VehicleChoice.h"
 #include "App/RoadPanel.h"
 #include "App/AnimationPanel.h"
 #include "App/MaterialPanel.h"
@@ -35,6 +36,8 @@ public:
     SessionPanels();
 
     void draw(EditSession& session);
+    // Asks for the vehicles of an object spawner's template.
+    void askVehicle(EditSession& session, const std::string& spawner);
     // `resourceTemplate`: the template of the file selected in the Resources panel ("" for none), for
     // Replace.
     void editMenu(EditSession& session, const std::string& resourceTemplate);
@@ -87,6 +90,7 @@ private:
     // The "New gameplay object" dialog: a name for the new spawner, spawn point or control point, made
     // under the middle of the view.
     void drawNewGameplay(EditSession& session);
+    void drawVehicle(EditSession& session);
     // Field edits in the Selection panel: 0 none, 1 position, 2 rotation.
     void finishFieldEdit(EditSession& session);
 
@@ -137,6 +141,9 @@ private:
     bool                     m_openRename = false;
     char                     m_renameTo[128] = "";
     char                     m_newGameplayEffect[128];  // an effect area's effect
+    VehicleChoice            m_vehicle;             // a new spawner's, or that of the spawner in m_vehicleFor
+    std::string              m_vehicleFor;
+    bool                     m_openVehicle = false;
     std::string              m_newGameplayError;
     int  m_targetLayer;         // the Layers panel's "move the selection to" field
     // The retail layer model's layer being edited in the Layers panel (E14), its name and filter boxes.

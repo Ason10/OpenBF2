@@ -19,6 +19,7 @@
 #include "Framework/LayerSummary.h"
 #include "Framework/LevelObjectFile.h"
 #include "Framework/ObjectLibrary.h"
+#include "Framework/OvergrowthScript.h"
 #include "Framework/SavePlan.h"
 #include "Framework/UndergrowthConfig.h"
 #include "Framework/UndergrowthData.h"
@@ -499,6 +500,16 @@ public:
     std::vector<LevelObjectRow> controlPoints() const;
     // The nearest of `owners` to a place that has an id and whose layer meets `layer` (layersMeet); 0 when none does.
     const LevelObjectRow* nearestOwner(const std::vector<LevelObjectRow>& owners, const float position[3], int layer) const;
+    // The loaded templates an object spawner can make a vehicle of: every PlayerControlObject that is no part of another
+    // template, by name.
+    static std::vector<std::string> vehicleTemplates();
+    // The vehicles of an object spawner template of the level's files, for team 1 and 2; empty for a team without one.
+    bool spawnerVehicles(const std::string& spawner, std::string vehicles[2]) const;
+    // Sets them. An empty one leaves that team's as it is. One undoable edit.
+    bool setSpawnerVehicles(const std::string& spawner, const std::string vehicles[2], std::string& result);
+    // A new object spawner with its vehicles; an empty one is left out. One undoable edit.
+    bool createSpawner(const std::string& name, const std::string vehicles[2], const dice::hfe::Vec3& position,
+                       std::string& result);
     // Gives the selected spawn points and object spawners to the control point of this template. One undoable edit.
     bool reassignSpawners(const std::string& controlPoint, std::string& result);
     // Supply lines and control-point groups: "supplyGroups" (the
@@ -824,6 +835,12 @@ public:
                                     std::string& result);
     bool applyUndergrowthConfig(int id, const std::string& state, std::string& error);
     bool undergrowthConfigChanged() const;
+
+    // Overgrowth.con's settings, materials and types as edited, read on first use. EditorOvergrowth's commands change
+    // them, undoable; painting is not.
+    const OvergrowthScript& overgrowth();
+    bool overgrowthChanged() const;
+    bool overgrowthCommand(const std::string& action, const std::vector<std::string>& args, std::string& result);
 
     // Object templates (WP7, the object editor; App/EditSessionTemplates.cpp)
     // A template's lines are edited in place in its files (Framework/TemplateFile, App/TemplateDocuments):
@@ -1260,9 +1277,13 @@ private:
     // One undoable edit that replaces the area `before` with `after` (same name).
     bool replaceCombatArea(const LevelObjectFile::CombatAreaData& before, const LevelObjectFile::CombatAreaData& after,
                            const std::string& label, std::string& result);
-    // createGameplayObject and createEffectArea: `effect` only for an effect area.
+    static bool validVehicles(const std::string vehicles[2], std::string& error);
+    // createGameplayObject and createEffectArea: `effect` only for an effect area. `added` are further lines of the
+    // template.
     bool makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
-                         const dice::hfe::Vec3& position, std::string& result);
+                         const dice::hfe::Vec3& position, std::string& result,
+                         const std::vector<std::pair<std::string, std::string> >& added =
+                             std::vector<std::pair<std::string, std::string> >());
     // Makes a template of these lines and one object of it, in the engine and in the level file. A control point id
     // other than -1 goes on the object's own record (an object spawner's). A line the engine refuses fails the call,
     // or is left out and added to `refused` when that is given.
@@ -1564,6 +1585,12 @@ private:
     std::string                   m_undergrowthStaging;         // the renderer reads the edited files from here
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);
+    bool editOvergrowth(const OvergrowthScript& changed, const std::string& label, std::string& result);
+    void markOvergrowthSaved();
+    OvergrowthScript              m_overgrowth;
+    std::string                   m_overgrowthLevel;        // whose m_overgrowth is
+    std::string                   m_overgrowthSaved;        // as read or last saved
+    std::vector<std::pair<std::string, std::string> > m_overgrowthEdits;       // the script before, after
     TemplateDocuments             m_templateDocuments;
     std::map<int, TemplateEdit>   m_templateEdits;
     int                           m_nextTemplateEdit;

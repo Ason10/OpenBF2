@@ -2224,7 +2224,7 @@ bool EditSession::makeWithTemplate(size_t file, const std::string& className, co
 }
 
 bool EditSession::makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
-                                  const Vec3& position, std::string& result)
+                                  const Vec3& position, std::string& result, const TemplateLines& added)
 {
     const GameplayKind* chosen = gameplayKind(kind);
     if (!chosen)

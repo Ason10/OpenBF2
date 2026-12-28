@@ -245,6 +245,10 @@ EditorGameplay.supplyGroups | groupControlPoints | ungroupControlPoints | connec
              templates; undoable, applyGroup / applySupply the replays)
 
 EditorGameplay.reassign <control point>   (gives the selected spawn points and object spawners to it; undoable)
+
+EditorGameplay.vehicles | spawnerVehicles <spawner> <team 1> <team 2> | createSpawner <name> <team 1> <team 2> [x/y/z]
+              (the vehicles of the loaded templates, the two of an object spawner, and a new spawner with its
+              vehicles; "-" leaves a team's as it is; undoable)
 ```
 
 ### Object templates, materials, and animation
@@ -389,6 +393,11 @@ EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z>
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
               (Undergrowth.cfg, and Undergrowth.dat, which the game reads the plants from; applyConfig <id>
               <before|after> is the replay). The view grows each of these edits at once.
+
+EditorOvergrowth.info | set <setting> <value> | addMaterial <name> <id> | removeMaterial <id> |
+              addType <id> <type> <geometry> | removeType <id> <type> | type <id> <type> <key> <value>
+              (Overgrowth.con; apply <id> <before|after> is the replay). The view grows each of these edits at
+              once. A geometry needs an object of that name and one named <geometry>_lod.
 ```
 
 Both of the following deliberately differ from the retail editor, which loses a stock level's
