@@ -2167,7 +2167,8 @@ bool EditSession::createEffectAreaHere(const std::string& name, const std::strin
 
 bool EditSession::makeWithTemplate(size_t file, const std::string& className, const std::string& name,
                                    const std::vector<std::pair<std::string, std::string> >& lines, const Mat4& transform,
-                                   int layer, int controlPointId, unsigned& id, std::string& error)
+                                   int layer, int controlPointId, unsigned& id, std::string& error,
+                                   std::vector<std::string>* refused)
 {
     // The engine first, with the lines the file will hold; the file only once the engine took them all.
     std::string failed;
@@ -2182,13 +2183,16 @@ bool EditSession::makeWithTemplate(size_t file, const std::string& className, co
         if (!answer.empty())
             failed = "ObjectTemplate.activeSafe answered: " + answer;
     }
+    std::vector<std::pair<std::string, std::string> > taken;
     for (size_t i = 0; i < lines.size() && failed.empty(); ++i)
     {
-        if (lines[i].first.empty())
-            continue;
         const std::string line = "ObjectTemplate." + lines[i].first + " " + lines[i].second;
-        answer = engineLine(line);
-        if (!answer.empty())
+        answer = lines[i].first.empty() ? std::string() : engineLine(line);
+        if (answer.empty())
+            taken.push_back(lines[i]);
+        else if (refused)
+            refused->push_back(name + ": " + line);
+        else
             failed = line + " answered: " + answer;
     }
     if (!failed.empty())
@@ -2214,7 +2218,7 @@ bool EditSession::makeWithTemplate(size_t file, const std::string& className, co
         placement.controlPointId = properties.controlPointId;
         placement.hasControlPointId = properties.controlPointId != -1;
     }
-    m_document->addTemplate(file, className, name, lines);
+    m_document->addTemplate(file, className, name, taken);
     m_document->addRecord(file, id, placement);
     return true;
 }
@@ -2513,6 +2517,8 @@ bool EditSession::duplicateGameplayLayer(int source, std::string& result)
     std::replace(oldTag.begin(), oldTag.end(), ' ', '_');
     std::replace(newTag.begin(), newTag.end(), ' ', '_');
     std::vector<unsigned> made;
+    // Lines of the originals the engine refuses, as it did when the level loaded: the copies go without them.
+    std::vector<std::string> refused;
     HistoryEntry entry;
     for (size_t i = 0; i < originals.size(); ++i)
     {
@@ -2534,7 +2540,8 @@ bool EditSession::duplicateGameplayLayer(int source, std::string& result)
             name = wanted + "_" + std::to_string(n);
         unsigned id = 0;
         std::string error;
-        if (!makeWithTemplate(file, copy.className, name, copy.lines, copy.transform, target, spawner ? controlPoint : -1, id, error))
+        if (!makeWithTemplate(file, copy.className, name, copy.lines, copy.transform, target, spawner ? controlPoint : -1, id, error,
+                              &refused))
         {
             // Half made is not made: the copies made so far go again.
             for (size_t k = made.size(); k-- > 0;)
@@ -2559,6 +2566,10 @@ bool EditSession::duplicateGameplayLayer(int source, std::string& result)
     m_countsStale = true;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
     result = entry.label;
+    for (size_t i = 0; i < refused.size(); ++i)
+        logLine(LogLevel::Warning, "layers: left out, the engine refuses it: %s", refused[i].c_str());
+    if (!refused.empty())
+        result += "; " + std::to_string(refused.size()) + " lines the engine refuses were left out, see the log";
     return true;
 }
 
