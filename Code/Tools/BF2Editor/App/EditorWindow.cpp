@@ -152,9 +152,11 @@ LRESULT CALLBACK EditorWindow::windowProc(HWND hwnd, UINT message, WPARAM wParam
     return DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
-void EditorWindow::setMouseCaptured(bool captured)
+void EditorWindow::setMouseCaptured(bool captured, bool inPlace)
 {
     if (captured == m_mouseCaptured || !m_hwnd)
+        return;
+    if (captured && inPlace && (GetForegroundWindow() != m_hwnd || !GetCursorPos(&m_heldAt)))
         return;
     RAWINPUTDEVICE device;
     device.usUsagePage = 0x01;                          // generic desktop
@@ -169,6 +171,7 @@ void EditorWindow::setMouseCaptured(bool captured)
             return;
     }
     m_mouseCaptured = captured;
+    m_heldInPlace = captured && inPlace;
     m_rawDx = m_rawDy = 0;
     m_rawButtons[0] = m_rawButtons[1] = false;
     if (captured)
@@ -185,14 +188,20 @@ void EditorWindow::setMouseCaptured(bool captured)
 
 void EditorWindow::holdCursor()
 {
-    // The cursor stays at the client area's centre, so a click never lands outside the window.
-    RECT client;
-    GetClientRect(m_hwnd, &client);
-    POINT centre = { (client.left + client.right) / 2, (client.top + client.bottom) / 2 };
-    ClientToScreen(m_hwnd, &centre);
-    RECT pin = { centre.x, centre.y, centre.x + 1, centre.y + 1 };
+    // The cursor stays where the capture found it or at the client area's centre, so a click never lands outside the
+    // window.
+    POINT at = m_heldAt;
+    if (!m_heldInPlace)
+    {
+        RECT client;
+        GetClientRect(m_hwnd, &client);
+        at.x = (client.left + client.right) / 2;
+        at.y = (client.top + client.bottom) / 2;
+        ClientToScreen(m_hwnd, &at);
+    }
+    RECT pin = { at.x, at.y, at.x + 1, at.y + 1 };
     ClipCursor(&pin);
-    SetCursorPos(centre.x, centre.y);
+    SetCursorPos(at.x, at.y);
 }
 
 void EditorWindow::takeRawMouse(float& dx, float& dy, bool buttons[2])

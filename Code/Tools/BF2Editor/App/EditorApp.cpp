@@ -862,11 +862,18 @@ int EditorApp::runInteractive()
                 playerView = playTest->applyView(view, m_window.clientWidth(), m_window.clientHeight(), farPlane, dt);
             }
             wasPlaying = playTest && playTest->active();
-            if (!wasPlaying && m_window.mouseCaptured())
+            if (!wasPlaying && m_window.mouseCaptured() && !camera.isLooking())
                 m_window.setMouseCaptured(false);
             if (!playerView)
             {
-                camera.update(dt);
+                // While the camera looks around the cursor is hidden and held in place, and the window has the movement.
+                float lookX = ImGui::GetIO().MouseDelta.x, lookY = ImGui::GetIO().MouseDelta.y;
+                bool buttons[2];
+                if (m_window.mouseCaptured())
+                    m_window.takeRawMouse(lookX, lookY, buttons);
+                camera.update(dt, lookX, lookY);
+                if (!m_options.windowHidden)
+                    m_window.setMouseCaptured(camera.isLooking(), true);
                 // Before the UI is built, so the gizmo and the outlines use this frame's matrices.
                 camera.apply(view, m_window.clientWidth(), m_window.clientHeight());
             }
