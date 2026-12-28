@@ -184,7 +184,7 @@ public:
     virtual bool terrainApplyChange(int id, const std::string& state, std::string& error) = 0;
     // Writes the heightmaps (Heightdata.con and the tiles' data) under `directory`, not into the level.
     virtual bool terrainExportHeightmaps(const std::string& directory, std::string& result) = 0;
-    // The view's terrain brush tool: while it is on, the left button paints (the middle button, or
+    // The view's terrain brush tool: while it is on, the left button paints (the right button, or
     // Shift with the left, is the brush's other action) and objects are not picked.
     virtual bool setTerrainTool(bool active, std::string& result) = 0;
     // The surrounding terrain: the sectors (a query), a surrounding tile made active or not (its saved

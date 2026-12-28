@@ -28,6 +28,13 @@ public:
 
     void draw(EditSession& session, bool* open);
 
+    // The panel's parts, which the original editor's layout (App/ClassicLayout) shows in its own sections.
+    void overgrowthContents(EditSession& session);
+    void surroundingContents(EditSession& session);
+    void undergrowthContents(EditSession& session);
+    // Every surrounding tile drawn or none (the view only).
+    void showSurrounding(EditSession& session, bool show);
+
 private:
     // changedSinceSave compares every tile with its saved copy; it is asked again only after the
     // history moved (every stroke, undo and redo moves it).

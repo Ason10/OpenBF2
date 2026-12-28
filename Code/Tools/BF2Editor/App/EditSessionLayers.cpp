@@ -108,6 +108,12 @@ void EditSession::adoptLayerModel()
     m_countsStale = true;
 }
 
+std::string EditSession::layerName(int layer) const
+{
+    const GameplayLayer* const known = m_layerModel.active() ? m_layerModel.layer(layer) : 0;
+    return known ? known->name : layer == 1 ? "Default" : "Layer " + std::to_string(layer);
+}
+
 bool EditSession::layersMeet(int a, int b) const
 {
     if (a == b || !m_layerModel.active())

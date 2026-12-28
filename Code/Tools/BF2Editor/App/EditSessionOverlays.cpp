@@ -40,8 +40,24 @@ const OverlayFlag kFlags[] = {
     { "soundReachOnGround", &EditSession::OverlayOptions::soundReachOnGround },
     { "selectionBoxes", &EditSession::OverlayOptions::selectionBoxes },
     { "hoverBox", &EditSession::OverlayOptions::hoverBox },
-    { "supplyLines", &EditSession::OverlayOptions::supplyLines },
 };
+
+struct OverlayChoice
+{
+    const char* name;
+    int EditSession::OverlayOptions::*value;
+    std::vector<std::string> values;
+};
+
+const std::vector<OverlayChoice>& choices()
+{
+    static const std::vector<OverlayChoice> all = {
+        { "supplyLines", &EditSession::OverlayOptions::supplyLines, { "off", "both teams'", "team 1's", "team 2's" } },
+        { "soundMarkers", &EditSession::OverlayOptions::soundMarkers, { "off", "small", "medium", "large" } },
+        { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's" } },
+    };
+    return all;
+}
 
 } // namespace
 
@@ -58,7 +74,7 @@ EditSession::OverlayOptions::OverlayOptions()
     , soundReachOnGround(false)
     , selectionBoxes(true)
     , hoverBox(false)
-    , supplyLines(false)
+    , supplyLines(0)
     , soundMarkers(1)
     , soundReach(1)
 {
@@ -97,20 +113,20 @@ bool EditSession::setOverlay(const std::string& name, const std::string& value, 
         result = std::string("overlay ") + kFlags[i].name + (number ? " on" : " off");
         return true;
     }
-    if (_stricmp(name.c_str(), "soundMarkers") == 0 || _stricmp(name.c_str(), "soundReach") == 0)
+    for (size_t i = 0; i < choices().size(); ++i)
     {
-        const bool markers = _stricmp(name.c_str(), "soundMarkers") == 0;
-        const long highest = markers ? 3 : 2;
-        if (!integer || number < 0 || number > highest)
+        const OverlayChoice& choice = choices()[i];
+        if (_stricmp(choice.name, name.c_str()) != 0)
+            continue;
+        if (!integer || number < 0 || number >= static_cast<long>(choice.values.size()))
         {
-            result = markers ? "soundMarkers is 0 (off), 1 (small), 2 (medium) or 3 (large)"
-                             : "soundReach is 0 (none), 1 (the selected sound's) or 2 (every sound's)";
+            result = std::string(choice.name) + " is one of";
+            for (size_t v = 0; v < choice.values.size(); ++v)
+                result += (v ? ", " : " ") + std::to_string(v) + " (" + choice.values[v] + ")";
             return false;
         }
-        (markers ? m_overlays.soundMarkers : m_overlays.soundReach) = static_cast<int>(number);
-        static const char* const sizes[] = { "off", "small", "medium", "large" };
-        static const char* const reach[] = { "none", "the selected sound's", "every sound's" };
-        result = markers ? std::string("sound markers ") + sizes[number] : std::string("sound reach: ") + reach[number];
+        m_overlays.*choice.value = static_cast<int>(number);
+        result = std::string("overlay ") + choice.name + ": " + choice.values[static_cast<size_t>(number)];
         return true;
     }
     result = "no overlay '" + name + "' (EditorView.overlays lists them)";
@@ -122,9 +138,9 @@ std::string EditSession::overlayList() const
     std::string text;
     for (size_t i = 0; i < sizeof(kFlags) / sizeof(kFlags[0]); ++i)
         text += std::string(i ? ", " : "") + kFlags[i].name + ((m_overlays.*kFlags[i].flag) ? " 1" : " 0");
-    char numbers[64];
-    std::snprintf(numbers, sizeof(numbers), ", soundMarkers %d, soundReach %d", m_overlays.soundMarkers, m_overlays.soundReach);
-    return text + numbers;
+    for (size_t i = 0; i < choices().size(); ++i)
+        text += std::string(", ") + choices()[i].name + " " + std::to_string(m_overlays.*choices()[i].value);
+    return text;
 }
 
 void EditSession::overlayGeometry(std::vector<OverlayLink>& links, std::vector<OverlayCircle>& circles)

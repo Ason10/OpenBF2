@@ -28,6 +28,14 @@ const char* const kModes[2] = { "object", "terrain" };
 
 } // namespace
 
+const LightSetup* EditSession::lightSetup()
+{
+    std::string ignored;
+    if (!m_lightSetupLoaded && !lightSetupCommand("lightSetup", std::string(), ignored))
+        return 0;
+    return &m_lightSetups[m_lightSetupMode];
+}
+
 bool EditSession::lightSetupCommand(const std::string& action, const std::string& argument, std::string& result)
 {
     if (!m_document || !m_document->isOpen())

@@ -157,14 +157,27 @@ void FreeCamera::update(float seconds)
 {
     const ImGuiIO& io = ImGui::GetIO();
 
-    // Look: the right button must go down over the 3D view (not over a panel); then the look keeps
-    // going while it is held, wherever the cursor wanders.
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !pointerOverUi())
-        m_looking = true;
-    if (!ImGui::IsMouseDown(ImGuiMouseButton_Right))
+    // Look: a look button must go down over the 3D view (not over a panel); then the look keeps
+    // going while it is held, wherever the cursor wanders. The right button is a brush's while one is out.
+    const int kLookButtons[] = { ImGuiMouseButton_Right, 3, 4, ImGuiMouseButton_Middle };     // 3 and 4: the thumb's
+    for (int i = 0; i < 4 && !m_looking; ++i)
+        if (ImGui::IsMouseClicked(kLookButtons[i]) && !pointerOverUi()
+            && !(kLookButtons[i] == ImGuiMouseButton_Right && m_rightReserved))
+        {
+            m_looking = true;
+            m_lookedPixels = 0.0f;
+            m_lookButton = kLookButtons[i];
+        }
+    m_menuClick = false;
+    if (!ImGui::IsMouseDown(m_lookButton))
+    {
+        m_menuClick = m_looking && m_lookButton == ImGuiMouseButton_Right && m_lookedPixels < 4.0f
+                   && io.MouseDownDurationPrev[ImGuiMouseButton_Right] < 0.5f;
         m_looking = false;
+    }
     if (m_looking)
     {
+        m_lookedPixels += std::fabs(io.MouseDelta.x) + std::fabs(io.MouseDelta.y);
         m_yaw += io.MouseDelta.x * kLookSensitivity * m_lookFactor;
         if (m_mode != CameraMode::TopDown)
             m_pitch -= io.MouseDelta.y * kLookSensitivity * m_lookFactor;

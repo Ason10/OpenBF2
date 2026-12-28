@@ -22,6 +22,9 @@ bool serves(const std::string& property);
 void setDevice(IDirect3DDevice9* device);
 // The button beside a texture property's text and its popup; true when a texture was picked (`out` is the value).
 bool button(const char* id, const std::string& property, const std::string& value, std::string& out);
+// A texture's picture, `size` pixels square, from its engine path with or without ".dds". False, with nothing drawn, when
+// it cannot be shown.
+bool image(const std::string& texture, float size);
 // Every thumbnail released (before the device goes).
 void releaseAll();
 

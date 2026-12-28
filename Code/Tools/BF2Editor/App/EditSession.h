@@ -415,8 +415,9 @@ public:
         bool soundReachOnGround;    // the reach as an area on the ground, not a sphere at the sound's height
         bool selectionBoxes;        // the selection's bounding boxes (retail's selection display 1; 0 draws none)
         bool hoverBox;              // a yellow box round the object under the cursor (retail's Draw Selection Box)
-        bool supplyLines;           // control points of one supply group joined, and each one's lines to the groups
-                                    // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine)
+        int  supplyLines;           // control points of one supply group joined, and each one's lines to the groups
+                                    // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine): 0 off,
+                                    // 1 both teams', 2 team 1's, 3 team 2's
         int  soundMarkers;          // 0 off, 1 small, 2 medium, 3 large
         int  soundReach;            // 0 none, 1 the selected sound's, 2 every sound's
         OverlayOptions();
@@ -485,11 +486,15 @@ public:
     // current one), "lightSetupMode" <object|terrain>, "lightSetupSet" <setting value>, "lightSetupSave".
     bool lightSetupCommand(const std::string& action, const std::string& argument, std::string& result);
     int  lightSetupMode() const { return m_lightSetupMode; }
+    // The current setup, read on first use; 0 without a level document.
+    const LightSetup* lightSetup();
     // The retail layer model of the gameplay objects: "status", "list", "add" <name>, "rename" <id> <name>, "filters" <id> <modes> <players>, "disable"
     // <id> <0|1>, "active" <id>, "remove" <id> <move|delete> (its objects to the Default, or deleted; its combat
     // areas always deleted, as retail's), and the history's replay "applyLayers" <edit> <before|after>.
     bool layersCommand(const std::string& action, const std::vector<std::string>& args, std::string& result);
     GameplayLayerModel& layerModel() { return m_layerModel; }
+    // The layer's name in the layer model; "Default" or "Layer <n>" without one.
+    std::string layerName(int layer) const;
     // The renderer's TerrainEditable when the level opened with +editableTerrain 1 (App/EditableTerrain).
     EditableTerrain& editableTerrain() { return m_editableTerrain; }
     // Ground properties (EditorGround.*, App/EditSessionTerrain.cpp): a setting as one undoable edit, its replay, a
@@ -754,7 +759,7 @@ public:
     // The level's Undergrowth.raw (a material id of Undergrowth.cfg per primary-heightmap sample, 0 for none;
     // Framework/UndergrowthMap) and Undergrowth.cfg, read from the level folder when first used and written
     // with the level (File > Save). The view's undergrowth tool (EditorUndergrowth.tool, U) paints the
-    // active material in a disc - the middle button or Shift+left paints 0, erasing - one undoable edit per
+    // active material in a disc - the right button or Shift+left paints 0, erasing - one undoable edit per
     // stroke (EditorUndergrowth.applyChange <id> before|after is the replay). 1.50's undergrowth has no
     // editing hooks (its five are empty), so after each edit the renderer loads the edited files again
     // from a staging folder; the view marks the cells of the stroke under way.
@@ -803,6 +808,19 @@ public:
     bool objectTemplateLines(const std::string& name, std::string& result);
     // What the engine holds for a get/set property of the template (a query).
     bool objectTemplateEngineValue(const std::string& name, const std::string& property, std::string& result);
+    // Every get/set property the engine answers for the template, by the console's own description of it, in the
+    // console's order within each group. A component's properties are a group of their own. A level file's template
+    // also lists its lines that carry an index (setObjectTemplate 1). `readOnly` when no file of it can be edited.
+    struct TemplateProperty
+    {
+        std::string group;      // Console.getCategory's name, or "<component> [Component]"
+        std::string label;
+        std::string name;       // as the console takes it
+        std::string index;      // "1 " before the value, or empty
+        std::string type;       // the console's argument type
+        std::string value;
+    };
+    std::vector<TemplateProperty> templateProperties(const std::string& name, bool& readOnly);
     bool setObjectTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
                                    std::string& result);
     bool removeObjectTemplateProperty(const std::string& name, const std::string& property, std::string& result);
@@ -984,6 +1002,7 @@ public:
     // Folder's search), reported; with `move`, moved into Roads/Unused - never deleted.
     bool cleanRoadFolder(bool move, std::string& result);
     unsigned minimapVersion() const { return m_minimapVersion; }
+    void reloadMinimap() { ++m_minimapVersion; }
     static bool isEffectTemplate(const std::string& name);
     bool previewEffect(const std::string& templateName, std::string& result);
     bool effectAction(const std::string& action, std::string& result);

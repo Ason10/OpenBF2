@@ -292,7 +292,7 @@ bool EditSession::setUndergrowthTool(bool active, std::string& result)
         return false;
     setUndergrowthToolActive(active);
     char text[160];
-    std::snprintf(text, sizeof(text), "the undergrowth tool is on: the left button paints material %d, the middle button "
+    std::snprintf(text, sizeof(text), "the undergrowth tool is on: the left button paints material %d, the right button "
                   "or Shift+left erases", m_undergrowthMaterial);
     result = active ? std::string(text) : std::string("the undergrowth tool is off");
     return true;

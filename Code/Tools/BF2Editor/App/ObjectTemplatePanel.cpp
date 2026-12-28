@@ -400,6 +400,12 @@ bool typedEditor(const std::vector<std::string>& types, const std::string& prope
 
 } // namespace
 
+const char* const* ObjectTemplatePanel::choicesOf(const std::string& property)
+{
+    const EnumNames* const names = enumNames(property);
+    return names ? names->names : 0;
+}
+
 ObjectTemplatePanel::ObjectTemplatePanel()
     : m_editFile(-1)
     , m_editLine(-1)

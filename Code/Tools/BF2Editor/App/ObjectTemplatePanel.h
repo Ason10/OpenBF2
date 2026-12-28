@@ -20,6 +20,8 @@ public:
     ObjectTemplatePanel();
 
     void draw(EditSession& session, bool* open);
+    // The names a property's setter accepts, ended by 0; 0 when it takes any value.
+    static const char* const* choicesOf(const std::string& property);
 
 private:
     bool run(const std::string& line, const char* what);

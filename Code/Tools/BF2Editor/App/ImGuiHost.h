@@ -25,6 +25,9 @@ public:
 
     // iniPath: where ImGui keeps the dock layout ("" = no layout file).
     bool init(HWND window, IDirect3DDevice9* device, const std::string& iniPath);
+    // Another dock layout file, between frames: the arrangement on screen is saved to the old one and the new one's
+    // takes its place ("" = none saved).
+    void useLayoutFile(const std::string& iniPath);
     void shutdown();
     bool isUp() const { return m_up; }
 

@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EditorShell.h"
 
+#include "App/ClassicLayout.h"
 #include "App/LevelDocument.h"
 
 #include "App/EditSession.h"
@@ -10,6 +11,7 @@
 #include "App/ImGuiHost.h"
 #include "App/ShortcutKeys.h"
 #include "App/ViewRecorder.h"
+#include "App/ViewportTools.h"
 
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
@@ -24,6 +26,7 @@
 #include <cctype>
 #include "imgui_internal.h"     // the DockBuilder API (docking branch)
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -63,6 +66,27 @@ void buildDefaultLayout(ImGuiID dockspace, const ImGuiViewport* viewport)
     ImGui::DockBuilderFinish(dockspace);
 }
 
+// Panel names in the settings file, joined by ';'.
+std::string joinPanels(const std::vector<std::string>& names)
+{
+    std::string joined;
+    for (size_t i = 0; i < names.size(); ++i)
+        joined += (i ? ";" : "") + names[i];
+    return joined;
+}
+
+std::vector<std::string> splitPanels(const std::string& joined)
+{
+    std::vector<std::string> names;
+    for (size_t start = 0; start < joined.size();)
+    {
+        const size_t end = std::min(joined.find(';', start), joined.size());
+        names.push_back(joined.substr(start, end - start));
+        start = end + 1;
+    }
+    return names;
+}
+
 } // namespace
 
 EditorShell::EditorShell()
@@ -89,6 +113,7 @@ EditorShell::EditorShell()
     , m_openLightPreset(false)
     , m_quit(false)
     , m_logAutoScroll(true)
+    , m_layout(new ClassicLayout(*this))
 {
     m_view[0] = m_view[1] = m_view[2] = m_view[3] = 0.0f;
     m_cameraTarget[0] = m_cameraTarget[1] = m_cameraTarget[2] = 0.0f;
@@ -99,6 +124,10 @@ EditorShell::EditorShell()
     m_recordPath[0] = 0;
     for (int i = 0; i < 6; ++i)
         m_customBuffers[i][0] = 0;
+}
+
+EditorShell::~EditorShell()
+{
 }
 
 void EditorShell::drawLayerMenu()
@@ -151,10 +180,27 @@ void EditorShell::drawLayerMenu()
     ImGui::EndMenu();
 }
 
+namespace
+{
+
+// Brings back the titles a saved layout hides: the original's panels always have one.
+void showTitles(ImGuiDockNode* node)
+{
+    if (!node)
+        return;
+    node->SetLocalFlags(node->LocalFlags & ~ImGuiDockNodeFlags_HiddenTabBar);
+    showTitles(node->ChildNodes[0]);
+    showTitles(node->ChildNodes[1]);
+}
+
+} // namespace
+
 void EditorShell::draw(const ShellStatus& status)
 {
     // The central node passes through: nothing is drawn there, so the scene behind it stays visible.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    if (m_classic)
+        m_layout->drawBars(status, !m_hiddenForFullView.empty());
     const ImGuiID dockspace = ImGui::GetID("BF2EditorDockSpace");
     // A minimised window has no area to lay out: the first-run layout waits until it is restored.
     const bool hasArea = viewport->WorkSize.x > 0.0f && viewport->WorkSize.y > 0.0f;
@@ -162,6 +208,24 @@ void EditorShell::draw(const ShellStatus& status)
         buildDefaultLayout(dockspace, viewport);
     if (ImGui::DockBuilderGetNode(dockspace))
         ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (m_resetLayout)
+    {
+        closePanels();
+        m_hiddenForFullView.clear();
+        m_showResources = true;
+        m_layout->showPanels();
+    }
+    if (m_resetLayout || !ImGui::DockBuilderGetNode(dockspace))
+    {
+        m_resetLayout = false;
+        if (m_classic)
+            ClassicLayout::buildDockLayout(dockspace, viewport);
+        else
+            buildDefaultLayout(dockspace, viewport);
+    }
+    if (m_classic)
+        showTitles(ImGui::DockBuilderGetNode(dockspace));
+    ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
     const ImGuiDockNode* centre = ImGui::DockBuilderGetCentralNode(dockspace);
     m_view[0] = centre ? centre->Pos.x : viewport->WorkPos.x;
     m_view[1] = centre ? centre->Pos.y : viewport->WorkPos.y;
@@ -177,7 +241,12 @@ void EditorShell::draw(const ShellStatus& status)
         --m_captureCooldown;
     if (shortcutPressed("view.fullView", true))
         setPanelVisible("all", !m_hiddenForFullView.empty());
-    drawMenu();
+    if (m_tools)
+        m_tools->setToolbarShown(!m_classic);
+    if (m_classic)
+        m_layout->drawWindows(status, !m_hiddenForFullView.empty());
+    else
+        drawMenu();
     if (!m_focusRequest.empty())
     {
         ImGui::SetWindowFocus(m_focusRequest.c_str());
@@ -187,7 +256,7 @@ void EditorShell::draw(const ShellStatus& status)
         drawLog();
     if (m_showEngine)
         drawEngine(status);
-    if (m_showResources)
+    if (m_showResources && !m_classic)
         m_resources.draw(&m_showResources);
     if (m_session)
     {
@@ -212,6 +281,11 @@ void EditorShell::draw(const ShellStatus& status)
         ImGuiWindow* history = ImGui::FindWindowByName("History");
         if (history && history->DockId != 0)
             ImGui::SetNextWindowDockID(history->DockId, ImGuiCond_FirstUseEver);
+        else if (m_classic)
+        {
+            ImGui::SetNextWindowPos(ImVec2(m_view[0] + 10.0f, m_view[1] + 10.0f), ImGuiCond_FirstUseEver);
+            ImGui::SetNextWindowSize(ImVec2(420.0f, 480.0f), ImGuiCond_FirstUseEver);
+        }
         m_minimap.draw(&m_showMinimap, *m_session);
     }
     if (m_showHudEditor && m_hud)
@@ -260,6 +334,9 @@ void EditorShell::loadSettings(const EditorSettings& settings)
     m_options.soundOn = settings.getBool("options.soundOn", m_options.soundOn);
     m_options.previewSave = settings.getBool("options.previewSave", m_options.previewSave);
     m_options.backupsKept = settings.getInt("options.backupsKept", m_options.backupsKept);
+    m_classic = m_classicAsked = settings.getBool("layout.classic", m_classic);
+    m_otherPanels = splitPanels(settings.get("layout.otherPanels", "Resources"));
+    m_layout->loadSettings(settings);
     std::snprintf(m_startupBuffer, sizeof(m_startupBuffer), "%s", m_options.startupCommand.c_str());
     std::snprintf(m_rawDataBuffer, sizeof(m_rawDataBuffer), "%s", m_options.rawDataPath.c_str());
     std::snprintf(m_packBuffer, sizeof(m_packBuffer), "%s", m_options.packFolder.c_str());
@@ -309,6 +386,9 @@ void EditorShell::saveSettings(EditorSettings& settings) const
     settings.setBool("options.soundOn", m_options.soundOn);
     settings.setBool("options.previewSave", m_options.previewSave);
     settings.setInt("options.backupsKept", m_options.backupsKept);
+    settings.setBool("layout.classic", m_classic);
+    settings.set("layout.otherPanels", joinPanels(m_otherPanels));
+    m_layout->saveSettings(settings);
     for (int i = 0; i < 3; ++i)
     {
         char key[48];
@@ -460,15 +540,44 @@ bool samePanel(const std::string& a, const std::string& b)
 
 } // namespace
 
-bool EditorShell::setPanelVisible(const std::string& name, bool visible)
+std::vector<EditorShell::Panel> EditorShell::ownPanels()
 {
-    struct Panel { const char* name; bool* shown; };
     const Panel panels[] = {
         { "Log", &m_showLog }, { "Engine", &m_showEngine }, { "Resources", &m_showResources },
         { "Profiler", &m_showProfiler }, { "Minimap", &m_showMinimap }, { "Keyboard shortcuts", &m_showShortcuts },
         { "HUD editor", &m_showHudEditor },
         { "Options", &m_showOptions },
     };
+    return std::vector<Panel>(panels, panels + sizeof(panels) / sizeof(panels[0]));
+}
+
+std::vector<std::string> EditorShell::closePanels()
+{
+    std::vector<std::string> open;
+    const std::vector<Panel> panels = ownPanels();
+    for (size_t i = 0; i < panels.size(); ++i)
+        if (*panels[i].shown)
+        {
+            open.push_back(panels[i].name);
+            *panels[i].shown = false;
+        }
+    const std::vector<std::string> session = m_panels.openPanels();
+    for (size_t i = 0; i < session.size(); ++i)
+    {
+        open.push_back(session[i]);
+        m_panels.setPanelVisible(session[i], false);
+    }
+    return open;
+}
+
+bool EditorShell::setPanelVisible(const std::string& name, bool visible)
+{
+    if (samePanel(name, "Original layout"))
+    {
+        m_classicAsked = visible;
+        return true;
+    }
+    const std::vector<Panel> panels = ownPanels();
     if (_stricmp(name.c_str(), "all") == 0)
     {
         if (!visible)
@@ -476,18 +585,7 @@ bool EditorShell::setPanelVisible(const std::string& name, bool visible)
             // Remember what was open, then close it all; a second hide changes nothing.
             if (!m_hiddenForFullView.empty())
                 return true;
-            for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); ++i)
-                if (*panels[i].shown)
-                {
-                    m_hiddenForFullView.push_back(panels[i].name);
-                    *panels[i].shown = false;
-                }
-            const std::vector<std::string> session = m_panels.openPanels();
-            for (size_t i = 0; i < session.size(); ++i)
-            {
-                m_hiddenForFullView.push_back(session[i]);
-                m_panels.setPanelVisible(session[i], false);
-            }
+            m_hiddenForFullView = closePanels();
             if (m_hiddenForFullView.empty())
                 m_hiddenForFullView.push_back("-");     // nothing was open: still a full view to leave
             logLine(LogLevel::Info, "view: full view (F11 brings the panels back)");
@@ -499,7 +597,7 @@ bool EditorShell::setPanelVisible(const std::string& name, bool visible)
         m_hiddenForFullView.clear();
         return true;
     }
-    for (size_t i = 0; i < sizeof(panels) / sizeof(panels[0]); ++i)
+    for (size_t i = 0; i < panels.size(); ++i)
     {
         if (samePanel(panels[i].name, name))
         {
@@ -518,6 +616,181 @@ bool EditorShell::setPanelVisible(const std::string& name, bool visible)
             if (samePanel(open[i], name))
                 m_focusRequest = open[i];
     }
+    return true;
+}
+
+void EditorShell::openNewLevel()
+{
+    m_openNewLevel = true;
+    m_newLevelResult.clear();
+}
+
+void EditorShell::openSaveAs()
+{
+    m_openSaveAs = true;
+    m_saveAsResult.clear();
+}
+
+void EditorShell::openPack()
+{
+    m_openPack = true;
+    m_packResult.clear();
+}
+
+void EditorShell::openLightmaps()
+{
+    m_openLightmaps = true;
+    m_lightmapResult.clear();
+}
+
+void EditorShell::drawOpenLevelMenu(const char* label)
+{
+    if (!ImGui::BeginMenu(label, m_session != 0))
+        return;
+    drawOpenLevelItems();
+    ImGui::EndMenu();
+}
+
+void EditorShell::drawOpenLevelItems()
+{
+    std::string levels;
+    m_session->hostTool("levels", "", levels);
+    size_t start = 0;
+    while (start < levels.size())
+    {
+        size_t end = levels.find(", ", start);
+        if (end == std::string::npos)
+            end = levels.size();
+        const std::string name = levels.substr(start, end - start);
+        start = end + 2;
+        if (!name.empty() && ImGui::MenuItem(name.c_str()))
+            m_session->runCommand("EditorLevel.open " + name, "level");
+    }
+}
+
+void EditorShell::drawPanelItems()
+{
+    ImGui::MenuItem("Resources", 0, &m_showResources);
+    ImGui::MenuItem("Log", 0, &m_showLog);
+    ImGui::MenuItem("Engine", 0, &m_showEngine);
+    if (m_session)
+        m_panels.viewMenuItems();
+    ImGui::MenuItem("Profiler", 0, &m_showProfiler);
+    if (m_session)
+        ImGui::MenuItem("Minimap", 0, &m_showMinimap);
+    if (m_hud)
+        ImGui::MenuItem("HUD editor", 0, &m_showHudEditor);
+    else if (m_session)
+    {
+        ImGui::MenuItem("HUD editor", 0, false, false);
+        ImGui::SetItemTooltip("The game's HUD is not loaded (the editor was started with +hud 0, or the HUD did not start - see the log).");
+    }
+}
+
+void EditorShell::drawLayoutItems()
+{
+    if (ImGui::MenuItem("Original editor's layout", 0, m_classic))
+        m_classicAsked = true;
+    ImGui::SetItemTooltip("The windows, toolbar and menus where the original BF2 Editor has them.");
+    if (ImGui::MenuItem("This editor's own layout", 0, !m_classic))
+        m_classicAsked = false;
+}
+
+void EditorShell::drawCameraPositionMenu(const char* label)
+{
+    if (ImGui::BeginMenu(label))
+    {
+        if (ImGui::IsWindowAppearing())
+        {
+            m_cameraTarget[0] = m_session->camera().x();
+            m_cameraTarget[1] = m_session->camera().y();
+            m_cameraTarget[2] = m_session->camera().z();
+        }
+        ImGui::SetNextItemWidth(240.0f);
+        ImGui::InputFloat3("x / y / z", m_cameraTarget, "%.1f");
+        if (ImGui::Button("Go"))
+        {
+            char line[128];
+            std::snprintf(line, sizeof(line), "EditorCamera.setPosition %.3f/%.3f/%.3f", m_cameraTarget[0],
+                          m_cameraTarget[1], m_cameraTarget[2]);
+            m_session->runCommand(line, "camera");
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void EditorShell::drawBookmarkMenu(const char* label)
+{
+    if (ImGui::BeginMenu(label))
+    {
+        if (ImGui::MenuItem("Add a position bookmark"))
+            m_session->runCommand("EditorCamera.addBookmark", "camera");
+        ImGui::SetItemTooltip("Two are kept; a third drops the oldest.");
+        const std::vector<EditSession::CameraBookmark>& bookmarks = m_session->cameraBookmarks();
+        if (ImGui::MenuItem("Toggle between the two", 0, false, bookmarks.size() == 2))
+            m_session->runCommand("EditorCamera.toggleBookmark", "camera");
+        if (!bookmarks.empty())
+            ImGui::Separator();
+        for (size_t i = 0; i < bookmarks.size(); ++i)
+        {
+            char label[96];
+            std::snprintf(label, sizeof(label), "%u. [%.1f %.1f %.1f]", static_cast<unsigned>(i + 1), bookmarks[i].x,
+                          bookmarks[i].y, bookmarks[i].z);
+            if (ImGui::MenuItem(label))
+            {
+                char line[48];
+                std::snprintf(line, sizeof(line), "EditorCamera.bookmark %u", static_cast<unsigned>(i + 1));
+                m_session->runCommand(line, "camera");
+            }
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void EditorShell::drawCustomCommandItems()
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        char label[600];
+        const std::string& line = m_options.customCommands[i];
+        std::snprintf(label, sizeof(label), "Custom command %d%s%s", i + 1, line.empty() ? "" : ": ", line.c_str());
+        if (ImGui::MenuItem(label, 0, false, !line.empty()))
+        {
+            char command[48];
+            std::snprintf(command, sizeof(command), "EditorTools.runCustomCommand %d", i + 1);
+            const ConsoleLineResult r = runConsoleLine(command);
+            logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "tools: %s", r.output.c_str());
+        }
+    }
+    for (int i = 0; i < 3; ++i)
+    {
+        char label[600];
+        const std::string& file = m_options.customFiles[i];
+        std::snprintf(label, sizeof(label), "Custom script %d%s%s", i + 1, file.empty() ? "" : ": ", file.c_str());
+        if (ImGui::MenuItem(label, 0, false, !file.empty()))
+        {
+            char command[48];
+            std::snprintf(command, sizeof(command), "EditorTools.runCustomFile %d", i + 1);
+            const ConsoleLineResult r = runConsoleLine(command);
+            logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "tools: %s", r.output.c_str());
+        }
+    }
+}
+
+bool EditorShell::takeLayoutChange()
+{
+    if (m_classicAsked == m_classic)
+        return false;
+    m_classic = m_classicAsked;
+    // Each layout has its own open panels.
+    if (!m_hiddenForFullView.empty())
+        setPanelVisible("all", true);
+    const std::vector<std::string> open = closePanels();
+    for (size_t i = 0; i < m_otherPanels.size(); ++i)
+        setPanelVisible(m_otherPanels[i], true);
+    m_otherPanels = open;
+    applyStyle();
     return true;
 }
 
@@ -544,39 +817,14 @@ void EditorShell::drawMenu()
                 m_session->runCommand("EditorLevel.resave", "save");
             ImGui::SetItemTooltip("Writes every object and settings file of the level, changed or not.");
             if (ImGui::MenuItem("New level..."))
-            {
-                m_openNewLevel = true;
-                m_newLevelResult.clear();
-            }
+                openNewLevel();
             if (ImGui::MenuItem("Save level as..."))
-            {
-                m_openSaveAs = true;
-                m_saveAsResult.clear();
-            }
+                openSaveAs();
             if (ImGui::MenuItem("Pack the level for the game..."))
-            {
-                m_openPack = true;
-                m_packResult.clear();
-            }
+                openPack();
             drawLayerMenu();
             // Another level of the mod: the editor starts again on it (the retail File > Load).
-            if (ImGui::BeginMenu("Open another level"))
-            {
-                std::string levels;
-                m_session->hostTool("levels", "", levels);
-                size_t start = 0;
-                while (start < levels.size())
-                {
-                    size_t end = levels.find(", ", start);
-                    if (end == std::string::npos)
-                        end = levels.size();
-                    const std::string name = levels.substr(start, end - start);
-                    start = end + 2;
-                    if (!name.empty() && ImGui::MenuItem(name.c_str()))
-                        m_session->runCommand("EditorLevel.open " + name, "level");
-                }
-                ImGui::EndMenu();
-            }
+            drawOpenLevelMenu("Open another level");
             if (ImGui::MenuItem("Write the object and material lists"))
                 m_session->runCommand("EditorLevel.saveLists", "level");
             ImGui::SetItemTooltip("Editor/ObjectList.txt and Editor/MaterialList.txt in the level's folder.");
@@ -593,21 +841,9 @@ void EditorShell::drawMenu()
     }
     if (ImGui::BeginMenu("View"))
     {
-        ImGui::MenuItem("Resources", 0, &m_showResources);
-        ImGui::MenuItem("Log", 0, &m_showLog);
-        ImGui::MenuItem("Engine", 0, &m_showEngine);
-        if (m_session)
-            m_panels.viewMenuItems();
-        ImGui::MenuItem("Profiler", 0, &m_showProfiler);
-        if (m_session)
-            ImGui::MenuItem("Minimap", 0, &m_showMinimap);
-        if (m_hud)
-            ImGui::MenuItem("HUD editor", 0, &m_showHudEditor);
-        else if (m_session)
-        {
-            ImGui::MenuItem("HUD editor", 0, false, false);
-            ImGui::SetItemTooltip("The game's HUD is not loaded (the editor was started with +hud 0, or the HUD did not start - see the log).");
-        }
+        drawPanelItems();
+        ImGui::Separator();
+        drawLayoutItems();
         ImGui::Separator();
         bool paused = m_renderPaused;
         if (ImGui::MenuItem("Pause the renderer", 0, &paused, m_session != 0))
@@ -646,7 +882,7 @@ void EditorShell::drawMenu()
                 { "Triggers and effect areas", "ambient", o.ambient },
                 { "Lines to each one's control point", "connections", o.connections },
                 { "Control point radius", "controlPointRadius", o.controlPointRadius },
-                { "Supply lines and groups", "supplyLines", o.supplyLines },
+                { "Supply lines and groups", "supplyLines", o.supplyLines != 0 },
                 { "Sea level", "seaLevel", o.seaLevel },
                 { "Bounding spheres of the selection", "boundingSpheres", o.boundingSpheres },
                 { "Light sources", "lightSources", o.lightSources },
@@ -700,10 +936,7 @@ void EditorShell::drawMenu()
         if (ImGui::MenuItem("Generate environment maps", 0, false, m_session != 0))
             m_session->runCommand("EditorLighting.envMaps", "lighting");
         if (ImGui::MenuItem("Generate lightmaps...", 0, false, m_session != 0))
-        {
-            m_openLightmaps = true;
-            m_lightmapResult.clear();
-        }
+            openLightmaps();
         ImGui::Separator();
         if (ImGui::MenuItem("Find unused object lightmaps", 0, false, m_session != 0))
             m_session->runCommand("EditorLighting.cleanLightmaps 0", "lighting");
@@ -744,32 +977,7 @@ void EditorShell::drawMenu()
         }
         // The retail host's custom commands: a console line and a script each, set in Options.
         ImGui::Separator();
-        for (int i = 0; i < 3; ++i)
-        {
-            char label[600];
-            const std::string& line = m_options.customCommands[i];
-            std::snprintf(label, sizeof(label), "Custom command %d%s%s", i + 1, line.empty() ? "" : ": ", line.c_str());
-            if (ImGui::MenuItem(label, 0, false, !line.empty()))
-            {
-                char command[48];
-                std::snprintf(command, sizeof(command), "EditorTools.runCustomCommand %d", i + 1);
-                const ConsoleLineResult r = runConsoleLine(command);
-                logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "tools: %s", r.output.c_str());
-            }
-        }
-        for (int i = 0; i < 3; ++i)
-        {
-            char label[600];
-            const std::string& file = m_options.customFiles[i];
-            std::snprintf(label, sizeof(label), "Custom script %d%s%s", i + 1, file.empty() ? "" : ": ", file.c_str());
-            if (ImGui::MenuItem(label, 0, false, !file.empty()))
-            {
-                char command[48];
-                std::snprintf(command, sizeof(command), "EditorTools.runCustomFile %d", i + 1);
-                const ConsoleLineResult r = runConsoleLine(command);
-                logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "tools: %s", r.output.c_str());
-            }
-        }
+        drawCustomCommandItems();
         ImGui::EndMenu();
     }
     drawHelpMenu();
@@ -929,6 +1137,15 @@ void EditorShell::applyStyle() const
 {
     if (!ImGui::GetCurrentContext())
         return;
+    if (m_classic)
+    {
+        ClassicLayout::applyStyle();
+        return;
+    }
+    ImGui::GetIO().FontDefault = 0;
+    ImGui::GetStyle().FontSizeBase = 0.0f;      // the default font's own
+    ImGui::GetStyle().FrameBorderSize = 0.0f;
+    ImGui::GetStyle().WindowMenuButtonPosition = ImGuiDir_Left;
     if (m_options.style == 1)
         ImGui::StyleColorsLight();
     else if (m_options.style == 2)
@@ -1008,8 +1225,12 @@ void EditorShell::drawOptions()
     ImGui::SeparatorText("Look");
     const char* const styles[] = { "Dark", "Light", "Classic" };
     ImGui::SetNextItemWidth(200.0f);
+    ImGui::BeginDisabled(m_classic);
     if (ImGui::Combo("Colours", &m_options.style, styles, 3))
         applyStyle();
+    ImGui::EndDisabled();
+    if (m_classic)
+        ImGui::TextDisabled("The original editor's layout has its own colours.");
     ImGui::TextDisabled("Kept in BF2Editor.settings.ini when the editor closes.");
     ImGui::End();
 }
@@ -1484,54 +1705,12 @@ void EditorShell::drawCameraMenu()
         m_session->runCommand("EditorCamera.resetSpeed", "camera");
     if (ImGui::MenuItem("Reset the position"))
         m_session->runCommand("EditorCamera.resetPosition", "camera");
-    if (ImGui::BeginMenu("Set the position"))
-    {
-        if (ImGui::IsWindowAppearing())
-        {
-            m_cameraTarget[0] = m_session->camera().x();
-            m_cameraTarget[1] = m_session->camera().y();
-            m_cameraTarget[2] = m_session->camera().z();
-        }
-        ImGui::SetNextItemWidth(240.0f);
-        ImGui::InputFloat3("x / y / z", m_cameraTarget, "%.1f");
-        if (ImGui::Button("Go"))
-        {
-            char line[128];
-            std::snprintf(line, sizeof(line), "EditorCamera.setPosition %.3f/%.3f/%.3f", m_cameraTarget[0],
-                          m_cameraTarget[1], m_cameraTarget[2]);
-            m_session->runCommand(line, "camera");
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndMenu();
-    }
+    drawCameraPositionMenu("Set the position");
     if (ImGui::MenuItem("Look from the selected object", 0, false, !m_session->selection().empty()))
         m_session->runCommand("EditorCamera.fromSelection", "camera");
     ImGui::SetItemTooltip("The camera takes the selected object's place and heading (a spawn point's view).");
     // The retail host's two camera position bookmarks (EditorCamera.addBookmark / toggleBookmark / bookmark).
-    if (ImGui::BeginMenu("Position bookmarks"))
-    {
-        if (ImGui::MenuItem("Add a position bookmark"))
-            m_session->runCommand("EditorCamera.addBookmark", "camera");
-        ImGui::SetItemTooltip("Two are kept; a third drops the oldest.");
-        const std::vector<EditSession::CameraBookmark>& bookmarks = m_session->cameraBookmarks();
-        if (ImGui::MenuItem("Toggle between the two", 0, false, bookmarks.size() == 2))
-            m_session->runCommand("EditorCamera.toggleBookmark", "camera");
-        if (!bookmarks.empty())
-            ImGui::Separator();
-        for (size_t i = 0; i < bookmarks.size(); ++i)
-        {
-            char label[96];
-            std::snprintf(label, sizeof(label), "%u. [%.1f %.1f %.1f]", static_cast<unsigned>(i + 1), bookmarks[i].x,
-                          bookmarks[i].y, bookmarks[i].z);
-            if (ImGui::MenuItem(label))
-            {
-                char line[48];
-                std::snprintf(line, sizeof(line), "EditorCamera.bookmark %u", static_cast<unsigned>(i + 1));
-                m_session->runCommand(line, "camera");
-            }
-        }
-        ImGui::EndMenu();
-    }
+    drawBookmarkMenu("Position bookmarks");
     ImGui::Separator();
     if (ImGui::MenuItem("Full view (hide the panels)", shortcuts().display("view.fullView").c_str(), !m_hiddenForFullView.empty()))
         setPanelVisible("all", !m_hiddenForFullView.empty());
@@ -1559,19 +1738,29 @@ void EditorShell::drawLog()
         ImGui::SetClipboardText(all.c_str());
     }
     ImGui::Separator();
+    drawLogLines(LogLevel::Info, ImVec4(1.0f, 0.8f, 0.35f, 1.0f), ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
+    ImGui::End();
+}
+
+void EditorShell::drawLogLines(LogLevel least, const ImVec4& warning, const ImVec4& error)
+{
     ImGui::BeginChild("lines", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
-    const std::deque<LogEntry>& lines = recentLog();
+    const std::deque<LogEntry>& log = recentLog();
+    std::vector<const LogEntry*> lines;
+    for (size_t i = 0; i < log.size(); ++i)
+        if (log[i].level >= least)
+            lines.push_back(&log[i]);
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(lines.size()));
     while (clipper.Step())
     {
         for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
         {
-            const LogEntry& entry = lines[static_cast<size_t>(i)];
+            const LogEntry& entry = *lines[static_cast<size_t>(i)];
             if (entry.level == LogLevel::Error)
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Text, error);
             else if (entry.level == LogLevel::Warning)
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.35f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Text, warning);
             ImGui::TextUnformatted(entry.text.c_str());
             if (entry.level != LogLevel::Info)
                 ImGui::PopStyleColor();
@@ -1581,7 +1770,6 @@ void EditorShell::drawLog()
     if (m_logAutoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
         ImGui::SetScrollHereY(1.0f);
     ImGui::EndChild();
-    ImGui::End();
 }
 
 void EditorShell::drawEngine(const ShellStatus& status)
@@ -1604,7 +1792,7 @@ void EditorShell::drawEngine(const ShellStatus& status)
         ImGui::Text("Camera: %s", status.camera.c_str());
         // The keys as the shortcut table has them now.
         const Shortcuts& keys = shortcuts();
-        ImGui::TextDisabled("Hold the right mouse button to look; %s/%s/%s/%s move, %s/%s up/down,",
+        ImGui::TextDisabled("Hold the right, middle or a thumb mouse button to look; %s/%s/%s/%s move, %s/%s up/down,",
                             keys.display("camera.forward").c_str(), keys.display("camera.back").c_str(),
                             keys.display("camera.left").c_str(), keys.display("camera.right").c_str(),
                             keys.display("camera.up").c_str(), keys.display("camera.down").c_str());

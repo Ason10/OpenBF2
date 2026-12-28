@@ -13,14 +13,20 @@
 #include "App/ResourceBrowser.h"
 #include "App/SavePreviewPanel.h"
 #include "App/SessionPanels.h"
+#include "Framework/EditorLog.h"
 
+#include <memory>
 #include <string>
 #include <vector>
+
+struct ImVec4;
 
 namespace bf2editor
 {
 
+class ClassicLayout;
 class HudEditor;
+class ViewportTools;
 
 // What the shell shows about the running editor, filled in by EditorApp each frame.
 struct ShellStatus
@@ -75,6 +81,7 @@ class EditorShell
 {
 public:
     EditorShell();
+    ~EditorShell();
 
     // Builds this frame's UI. Call between ImGuiHost::beginFrame and endFrame.
     void draw(const ShellStatus& status);
@@ -123,6 +130,14 @@ public:
     // The HUD editor (+hud 1, App/HudEditor), once the HUD is up; 0 hides its panel and menu item.
     void setHudEditor(HudEditor* hud) { m_hud = hud; }
     SessionPanels& panels() { return m_panels; }
+    // The view's tools: their floating toolbar gives way to the original layout's.
+    void setViewportTools(ViewportTools* tools) { m_tools = tools; }
+
+    // Which layout the windows are in: the original editor's (App/ClassicLayout) or this editor's own. A change asked
+    // for in a menu is made by takeLayoutChange, between frames; true when there was one, and the dock layout must
+    // then be the other layout's too (ImGuiHost::useLayoutFile).
+    bool classicLayout() const { return m_classic; }
+    bool takeLayoutChange();
     // The Profiler panel's data; the frame loop adds one frame's phases each frame.
     FrameProfile& profile() { return m_profile; }
 
@@ -146,6 +161,29 @@ public:
     float viewHeight() const { return m_view[3]; }
 
 private:
+    friend class ClassicLayout;     // draws the same menus, popups and panels in the original's places
+
+    struct Panel
+    {
+        const char* name;
+        bool*       shown;
+    };
+    std::vector<Panel> ownPanels();         // the shell's own, without the session's
+    std::vector<std::string> closePanels(); // every open panel, and which those were
+    void openNewLevel();
+    void openSaveAs();
+    void openPack();
+    void openLightmaps();
+    void drawOpenLevelMenu(const char* label);
+    void drawOpenLevelItems();
+    void drawPanelItems();
+    void drawLayoutItems();
+    void drawCameraPositionMenu(const char* label);
+    void drawBookmarkMenu(const char* label);
+    void drawCustomCommandItems();
+    // The log's lines from `least` up, filling the window.
+    void drawLogLines(LogLevel least, const ImVec4& warning, const ImVec4& error);
+
     void drawMenu();
     void drawCameraMenu();
     void drawLog();
@@ -243,6 +281,12 @@ private:
     std::vector<std::string> m_hiddenForFullView;
     std::string m_focusRequest;     // a panel opened by name comes to the front on the next frame
     float m_cameraTarget[3];    // Camera > Set position
+    ViewportTools* m_tools = 0;
+    bool m_classic = false;
+    bool m_classicAsked = false;
+    bool m_resetLayout = false;     // asked for in the original layout's View menu
+    std::vector<std::string> m_otherPanels; // the panels open in the layout not shown
+    std::unique_ptr<ClassicLayout> m_layout;
 };
 
 } // namespace bf2editor

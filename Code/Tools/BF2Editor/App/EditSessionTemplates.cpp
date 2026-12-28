@@ -38,6 +38,7 @@
 #include <cstring>
 #include <list>
 #include <map>
+#include <set>
 
 namespace bf2editor
 {
@@ -370,6 +371,86 @@ bool EditSession::objectTemplateEngineValue(const std::string& name, const std::
     }
     result = engineLine("ObjectTemplate." + property);
     return true;
+}
+
+std::vector<EditSession::TemplateProperty> EditSession::templateProperties(const std::string& name, bool& readOnly)
+{
+    std::vector<TemplateProperty> found;
+    readOnly = true;
+    dice::hfe::world::IObjectTemplate* objectTemplate =
+        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(name) : 0;
+    if (!objectTemplate || !dice::hfe::mainConsoleObjects)
+        return found;
+    const std::string className =
+        dice::hfe::world::objectTemplateManager->getClassNameFromTemplateClassID(objectTemplate->getClassID());
+    if (!engineLine("ObjectTemplate.activeSafe " + className + " " + objectTemplate->getName()).empty())
+        return found;
+
+    std::set<std::string> seen;
+    const dice::hfe::ConsoleObjects::ConsoleObjectList& all = dice::hfe::mainConsoleObjects->getConsoleObjects();
+    for (dice::hfe::ConsoleObjects::ConsoleObjectList::const_iterator it = all.begin(); it != all.end(); ++it)
+    {
+        dice::hfe::ConsoleObject* const row = *it;
+        if (_stricmp(row->getObjectName(), "ObjectTemplate") != 0 || !row->isActive() || !row->isSetGet()
+            || row->getMaxNoArgs() != 1)
+            continue;
+        TemplateProperty p;
+        p.name = p.label = row->getFunctionName();
+        std::string key = p.name;
+        for (size_t c = 0; c < key.size(); ++c)
+            key[c] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[c])));
+        if (!seen.insert(key).second)
+            continue;
+        const size_t dot = p.name.find('.');
+        if (dot == std::string::npos)
+            p.group = engineLine("Console.getCategory ObjectTemplate " + p.name);
+        else
+        {
+            p.group = p.name.substr(0, dot) + " [Component]";
+            p.label = p.name.substr(dot + 1);
+        }
+        p.type = row->getArgType(0) ? row->getArgType(0) : "";
+        p.value = engineLine("ObjectTemplate." + p.name);
+        found.push_back(p);
+    }
+
+    size_t levelFile = 0;
+    std::string levelClass;
+    if (document() && document()->templateFile(objectTemplate->getName(), levelFile, levelClass))
+    {
+        readOnly = false;
+        const std::vector<LevelObjectFile::TemplateLine> lines = document()->templateLines(levelFile, objectTemplate->getName());
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            const size_t space = lines[i].value.find(' ');
+            if (lines[i].key.find(' ') == std::string::npos || space == std::string::npos)
+                continue;
+            TemplateProperty p;
+            p.group = "Default";
+            p.name = lines[i].property;
+            p.index = lines[i].value.substr(0, space + 1);
+            p.label = p.name + " " + p.index;
+            p.value = lines[i].value.substr(space + 1);
+            if (p.value.size() >= 2 && p.value[0] == '"' && p.value[p.value.size() - 1] == '"')
+                p.value = p.value.substr(1, p.value.size() - 2);
+            found.push_back(p);
+        }
+    }
+    std::vector<size_t> files;
+    std::string error;
+    if (readOnly && m_templateDocuments.filesOf(objectTemplate->getName(), files, error))
+        for (size_t i = 0; i < files.size(); ++i)
+            readOnly = readOnly && (!m_templateDocuments.document(files[i]).exists || m_templateDocuments.document(files[i]).archived);
+
+    // The groups in the order they first come up.
+    std::vector<std::string> groups;
+    for (size_t i = 0; i < found.size(); ++i)
+        if (std::find(groups.begin(), groups.end(), found[i].group) == groups.end())
+            groups.push_back(found[i].group);
+    const auto place = [&groups](const TemplateProperty& p) { return std::find(groups.begin(), groups.end(), p.group); };
+    std::stable_sort(found.begin(), found.end(),
+                     [&place](const TemplateProperty& a, const TemplateProperty& b) { return place(a) < place(b); });
+    return found;
 }
 
 namespace

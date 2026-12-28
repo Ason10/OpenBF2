@@ -672,7 +672,8 @@ void HudEditor::drawTree(const std::string& parent, int depth)
     {
         const HudNode& node = m_setup.nodes()[children[i]];
         const bool leaf = m_setup.children(node.name).empty();
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick
+                                 | ImGuiTreeNodeFlags_SpanAvailWidth;
         if (leaf)
             flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
         if (static_cast<int>(children[i]) == m_selected)

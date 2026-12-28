@@ -212,7 +212,7 @@ void LibraryPanel::drawBrushes(EditSession& session)
         if (ImGui::Checkbox("Paint tool (B)", &tool))
             run(tool ? "EditorBrush.tool 1" : "EditorBrush.tool 0", "brush");
         ImGui::SetItemTooltip("In the view: the left button paints (a stamp where it goes down, and again each time the "
-                              "cursor moves farther than the spacing), Shift+left or the middle button erases this "
+                              "cursor moves farther than the spacing), Shift+left or the right button erases this "
                               "brush's objects within the erase radius. Each stroke is one undoable edit.");
         float radius = session.brushEraseRadius();
         ImGui::SetNextItemWidth(160.0f);
