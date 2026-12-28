@@ -445,6 +445,20 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return action == "terrainMerge" ? m_editableTerrain.mergeEdits(mode, result)
                                         : m_editableTerrain.clearEdits(mode, result);
     }
+    if (action == "terrainLowDetailTexture")
+    {
+        const std::string line = "EditorTerrain.applyLowDetailTexture ";
+        HistoryEntry entry;
+        entry.label = "Set the low detail texture";
+        entry.undoScript = line + std::to_string(m_editableTerrain.shownLowDetailTexture());
+        if (!m_editableTerrain.setLowDetailTexture(argument, result))
+            return false;
+        entry.doScript = line + std::to_string(m_editableTerrain.shownLowDetailTexture());
+        m_history.record(entry);
+        return true;
+    }
+    if (action == "terrainApplyLowDetailTexture")
+        return m_editableTerrain.showLowDetailTexture(std::atoi(argument.c_str()), result);
     if (action == "terrainTechnique")
     {
         std::string error;

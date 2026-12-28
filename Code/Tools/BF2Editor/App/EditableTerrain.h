@@ -53,6 +53,15 @@ public:
     // Painted since the open or the last saveMaps.
     bool painted() const { return m_painted; }
 
+    // The texture drawn over the distant ground (retail's Set Low Detail Texture): a DDS file on disk, shown at once and
+    // saved as the level's lowdetailtexture.dds. Each gets a number for showLowDetailTexture; 0 is the level's own.
+    bool setLowDetailTexture(const std::string& file, std::string& result);
+    bool showLowDetailTexture(int number, std::string& error);
+    int  shownLowDetailTexture() const { return m_lowDetailShown; }
+    // The chosen file's bytes until the level is saved; empty without a change.
+    const std::string& lowDetailTexture() const { return m_lowDetailTexture; }
+    void markLowDetailTextureSaved() { m_lowDetailTexture.clear(); m_lowDetailSaved = m_lowDetailShown; }
+
     // The level's overgrowth (retail mode 9), through the renderer's Overgrowth rows: whether there is one to paint
     // (its rows answer only while the level has one, and its maps exist once its post-load ran with a path), its
     // materials as "name id" pairs, and one paint tick - Overgrowth.paintMaterial or paintShadowmap at world x, z with
@@ -139,6 +148,10 @@ private:
     std::vector<std::string>           m_notApplied;   // editor-branch lines the editor could not apply
     std::vector<std::string>           m_baseNames;    // the four texture base names, as Terrain.con gives them
     std::string                        m_lightmapBase; // the lightmap one
+    std::string                        m_lowDetailTexture;      // the chosen file, not saved yet
+    int                                m_lowDetailTextures = 0; // files chosen, each staged under its own name
+    int                                m_lowDetailShown = 0;    // the number of the one shown
+    int                                m_lowDetailSaved = 0;    // and of the one the level's folder holds
     bool                               m_painted = false;
     bool                               m_overgrowthPainted = false;
     std::string                        m_lastOvergrowthCommand;

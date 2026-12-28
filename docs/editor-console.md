@@ -337,6 +337,9 @@ EditorTerrain.brush mode paint | brush paints <detail|color|both> | brush layer 
               afterwards marks their patches changed, so the next save writes them without the
               strokes; the renderer's save commits colour strokes into the colormap, where clearEdits
               no longer reaches them)
+EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
+              saved with the level as its lowdetailtexture.dds. Undoable, applyLowDetailTexture <number> is
+              the replay)
 
 EditorGround.layers | set <layer> <property> <value> | misc <property> <value> | removeLayer <layer>
               (Editor/GroundProperties.con, saved with the level; undoable, apply <layer> <property>

@@ -818,6 +818,56 @@ bool EditableTerrain::clearEdits(TerrainPaintMode mode, std::string& result)
     return true;
 }
 
+bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& result)
+{
+    if (!m_editable)
+    {
+        result = "the terrain is not editable (start with +editableTerrain 1)";
+        return false;
+    }
+    std::string bytes, error;
+    DdsImage image;
+    if (!readWholeFile(file, bytes))
+    {
+        result = "cannot read " + file;
+        return false;
+    }
+    if (!image.read(bytes, error))
+    {
+        result = file + ": " + error;
+        return false;
+    }
+    // A name of its own each time: the renderer keeps loaded textures by name.
+    std::string own;
+    if (!m_lowDetailTextures && readEngineFile("Levels/" + m_level + "/lowdetailtexture.dds", own))
+        writeWhole(m_staging + "/lowdetailtexture_0.dds", own);
+    if (!writeWhole(m_staging + "/lowdetailtexture_" + std::to_string(m_lowDetailTextures + 1) + ".dds", bytes))
+    {
+        result = "cannot write into " + m_staging;
+        return false;
+    }
+    if (!showLowDetailTexture(++m_lowDetailTextures, result))
+        return false;
+    result = "low detail texture set (" + std::to_string(image.width) + " x " + std::to_string(image.height) + ")";
+    return true;
+}
+
+bool EditableTerrain::showLowDetailTexture(int number, std::string& error)
+{
+    const std::string staged = m_staging + "/lowdetailtexture_" + std::to_string(number) + ".dds";
+    std::string bytes;
+    if (!m_editable || !readWholeFile(staged, bytes))
+    {
+        error = number ? "there is no low detail texture " + std::to_string(number)
+                       : "the level had no low detail texture of its own to go back to";
+        return false;
+    }
+    m_editable->setLowDetailTexture(staged);
+    m_lowDetailShown = number;
+    m_lowDetailTexture = number == m_lowDetailSaved ? std::string() : bytes;
+    return true;
+}
+
 bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >& files, std::string& error)
 {
     using namespace dice::hfe;

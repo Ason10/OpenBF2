@@ -970,6 +970,7 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     // colormaps).
     planGroundProperties(plan);
     planTerrainMaps(plan);
+    planLowDetailTexture(plan);
     // The mod's and the level's description files (the mod manager's pages).
     if (m_descriptions.modified())
         m_descriptions.planSave(plan.part("descriptions"));
@@ -1019,6 +1020,8 @@ std::string EditSession::unsavedSummary()
         text += " The undergrowth has been painted.";
     if (m_editableTerrain.painted())
         text += " The terrain has been painted.";
+    if (!m_editableTerrain.lowDetailTexture().empty())
+        text += " The low detail texture has changed.";
     if (m_editableTerrain.overgrowthPainted())
         text += " The overgrowth has been painted.";
     if (m_roads.changed())
@@ -1047,7 +1050,8 @@ bool EditSession::hasUnsavedChanges()
     if (m_terrain.changedSinceSave() || !m_templateDocuments.modified().empty() || undergrowthChanged()
         || m_materials.modified() || m_descriptions.modified() || animationsModified()
         || (m_layerModel.active() && m_layerModel.layersChanged()) || m_editableTerrain.groundChanged()
-        || m_editableTerrain.painted() || m_editableTerrain.overgrowthPainted() || m_roads.changed())
+        || m_editableTerrain.painted() || m_editableTerrain.overgrowthPainted() || m_roads.changed()
+        || !m_editableTerrain.lowDetailTexture().empty())
         return true;
     if (!m_document || !m_document->isOpen())
         return m_history.isDirty();
