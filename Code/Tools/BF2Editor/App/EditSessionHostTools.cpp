@@ -445,6 +445,48 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return action == "terrainMerge" ? m_editableTerrain.mergeEdits(mode, result)
                                         : m_editableTerrain.clearEdits(mode, result);
     }
+    if (action == "terrainImportDetail" || action == "terrainImportColor")
+    {
+        const size_t line = argument.find('\n');
+        const std::string what = argument.substr(0, line);
+        const std::string file = line == std::string::npos ? std::string() : argument.substr(line + 1);
+        const bool colour = action == "terrainImportColor";
+        if (!colour && what != "base" && what != "4" && what != "5" && what != "6")
+        {
+            result = "the detail layers to import are base (1 to 3), 4, 5 or 6";
+            return false;
+        }
+        GroundImport change;
+        change.before.detail = change.after.detail = !colour;
+        if (!m_editableTerrain.keepMaps(change.before, result)
+            || !(colour ? m_editableTerrain.importColorMap(what, result)
+                        : m_editableTerrain.importDetailLayers(what == "base" ? 0 : what[0] - '1', file, result)))
+            return false;
+        const std::string replay = "EditorTerrain.applyImport " + std::to_string(m_groundImports.size());
+        m_groundImports.push_back(change);
+        HistoryEntry entry;
+        entry.label = colour ? "Import the colour map" : what == "base" ? "Import detail layers 1 to 3" : "Import detail layer " + what;
+        entry.doScript = replay + " after";
+        entry.undoScript = replay + " before";
+        m_history.record(entry);
+        std::string ignored;
+        return m_editableTerrain.setTechnique(colour ? 0 : 3, ignored);
+    }
+    if (action == "terrainApplyImport")
+    {
+        const size_t line = argument.find('\n');
+        const size_t id = static_cast<size_t>(std::atoi(argument.c_str()));
+        const std::string state = line == std::string::npos ? std::string() : argument.substr(line + 1);
+        if (id >= m_groundImports.size() || (state != "before" && state != "after"))
+        {
+            result = "EditorTerrain.applyImport <id> <before|after>: no such import";
+            return false;
+        }
+        GroundImport& change = m_groundImports[id];
+        const bool after = state == "after";
+        return m_editableTerrain.keepMaps(after ? change.before : change.after, result)
+            && m_editableTerrain.restoreMaps(after ? change.after : change.before, result);
+    }
     if (action == "terrainTechnique")
     {
         std::string error;

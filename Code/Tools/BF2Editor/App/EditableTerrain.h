@@ -50,6 +50,24 @@ public:
     // strokes into the colormap, which a later clear no longer reaches.
     bool mergeEdits(TerrainPaintMode mode, std::string& result);
     bool clearEdits(TerrainPaintMode mode, std::string& result);
+    // The retail Terrain editor's imports: one TGA picture of the whole primary terrain, north at the top [CHOSEN], its
+    // sides a multiple of the patch count. Detail layers (first = 0: layers 0 to 2 replaced; first = 3 to 5: that layer
+    // added): blue, green and red hold the weights of the three layers. Colour: replaces the colormaps. `file` is a path
+    // on disk; empty takes the level's own BaseDetailLayers.tga, DetailLayers345.tga or ColorMap.tga, as retail did. The
+    // retail editor ran two external tools to cut the picture up; here it is cut in the staging folder.
+    bool importDetailLayers(int first, const std::string& file, std::string& result);
+    bool importColorMap(const std::string& file, std::string& result);
+    // The primary terrain's detail maps (all six layers) or colormaps, kept as files in the staging folder so that an
+    // import can be undone. Paint that was not merged is kept as merged paint.
+    struct GroundMaps
+    {
+        bool                           detail = true;
+        std::string                    folder;                 // empty: not kept yet
+        std::set<std::pair<int, int> > painted;                // the patches painted since the last compile
+        int                            compiles = 0;           // the compiles so far
+    };
+    bool keepMaps(GroundMaps& maps, std::string& error);
+    bool restoreMaps(const GroundMaps& maps, std::string& error);
     // Painted since the open or the last saveMaps.
     bool painted() const { return m_painted; }
 
@@ -126,6 +144,12 @@ public:
     bool removeGroundLayer(int layer, std::string& result);
 
 private:
+    // Cuts the picture into one texture of `size` per patch, where the renderer's import looks for them; `target` is the
+    // path to give it. Answers the patches per side, 0 with `error`.
+    int stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
+                   std::string& error) const;
+    // The primary heightmap's sides in patches; 0 with `error` when it does not divide.
+    int patchesPerSide(std::string& error) const;
     void loadGround(const std::string& levelPath, const std::vector<std::string>& lines);
     // The layers' low-detail types recovered from the level's game detail and low-detail maps (patchCount per side)
     // when they explain them closely; true when they were taken.
@@ -146,6 +170,8 @@ private:
     std::set<std::pair<int, int> >     m_detailPainted;         // the patches (grid x, z) a detail stroke reached
     std::set<std::pair<int, int> >     m_colorPainted;          // and a colour stroke
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
+    int                                m_keptMaps = 0;          // GroundMaps folders made
+    int                                m_compiles = 0;          // markCompiled calls
     int                                m_editorColormaps = 0;   // patches given an editor colormap at open (paintable)
     GroundProperties                   m_ground;
     GroundProperties                   m_groundSaved;

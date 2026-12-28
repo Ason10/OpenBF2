@@ -1410,9 +1410,18 @@ TerrainDetailTextureBase* TerrainEditable::getDetailTexture(unsigned int layer)
 }
 
 // (`retn 1Ch`) - the shipped body only logs (the binding still exists).
-void TerrainEditable::importAllDetailLayers(TerrainEditableString)
+void TerrainEditable::importAllDetailLayers(TerrainEditableString tga)
 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] the editor's undo: every patch's saved detail maps, from the folder the path names.
+    vc71::string directory;
+    dx9rend::pathStripExtension(directory, ::renddx9abi::toVc71String(tga));
+    for (int i = 0; i < m_patchCount * m_patchCount; ++i)
+        m_editablePatches[i]->reloadDetailMaps(directory);
+#else
+    (void)tga;
     ::renddx9abi::logf("[TerrainEditable.cpp:1843] TBM: dont use this functions!");
+#endif
 }
 
 // every patch's debugTest, which is an empty body (nullsub_12) in 1.50.
