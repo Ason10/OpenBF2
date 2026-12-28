@@ -134,6 +134,9 @@ EditorGizmo.mode <0 select | 1 move | 2 rotate> | space <0 world | 1 local>
 
 EditorView.markers <0|1> | combatAreas <0|1>       (the gameplay markers and combat areas)
 
+renderer.drawTerrain | drawSky | drawFog | drawRoads | drawStaticMeshes | drawBundledMeshes | drawOvergrowth |
+              drawParticles [0|1]
+              (parts of the world left out of the view; nothing is saved. Without a value: whether it is drawn)
 EditorView.overlay captureRoutes <0 off | 1 one route | 2 every route> | captureRoute <route number>
              (the capture order Project Reality reads from supplyGroupId; findings go to the log.
              Flags, places and numbers are those of Editor/GamePlayObjects.con, of the active layer when it is

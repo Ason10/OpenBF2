@@ -644,6 +644,18 @@ bool  createDeviceCaps(void* renderer);
 bool  createD3DDevice(void* renderer);
 bool  initializeD3DSubsystems(void* renderer);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The parts of the world the renderer draws or leaves out, by the byte of the renderer that
+// switches each.
+enum DrawPart
+{
+    DrawParticles = 1695, DrawBundledMeshes = 1697, DrawStaticMeshes = 1698, DrawRoads = 1700, DrawTerrain = 1701,
+    DrawOvergrowth = 1703, DrawSky = 1714
+};
+bool rendererGetDrawPart(DrawPart part);
+void rendererSetDrawPart(DrawPart part, bool on);
+#endif
+
 } // namespace dx9rend
 } // namespace hfe
 } // namespace dice

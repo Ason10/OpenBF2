@@ -2942,6 +2942,25 @@ void rendererSetDrawHud(bool on)
     static_cast<unsigned char*>(g_rendererBase)[1713] = on;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool rendererGetDrawPart(DrawPart part)
+{
+    return static_cast<const unsigned char*>(g_rendererBase)[part] != 0;
+}
+
+void rendererSetDrawPart(DrawPart part, bool on)
+{
+    static_cast<unsigned char*>(g_rendererBase)[part] = on;
+    // These three renderers keep a switch of their own.
+    if (part == DrawBundledMeshes)
+        geom::bundledMeshSetHemiEnabled(on);
+    else if (part == DrawStaticMeshes)
+        geom::staticMeshRendererSetHemiEnabled(on);
+    else if (part == DrawRoads && geom::g_RoadCompiledRenderer)
+        geom::roadCompiledRendererSetHemiEnabled(on);
+}
+#endif
+
 void rendererCaptureHemiState(HemiRenderState& state)
 {
     unsigned char* const renderer = static_cast<unsigned char*>(g_rendererBase);

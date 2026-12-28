@@ -260,17 +260,21 @@ void ClassicLayout::renderMenu()
                 set(name, i);
         ImGui::EndMenu();
     };
+    // A part of the world the renderer draws or leaves out.
+    const auto part = [&](const char* label, const std::string& property) {
+        const bool on = std::atoi(runConsoleLine(property).output.c_str()) != 0;
+        if (item(label, "", on, s != 0))
+            run(property + (on ? " 0" : " 1"), "view");
+    };
     if (item("Toggle Draw Splines", "", s && s->splinesShown(), s != 0))
         s->setSplinesShown(!s->splinesShown());
-    unavailable("Toggle Draw Roads");
+    part("Toggle Draw Roads", "renderer.drawRoads");
     ImGui::Separator();
-    static const char* const kMeshes[] = { "Toggle Draw Bundle Meshes", "Toggle Draw Static Meshes" };
-    unavailable(kMeshes);
-    const bool undergrowth = std::atoi(runConsoleLine("undergrowth.enabled").output.c_str()) != 0;
-    if (item("Toggle Draw Undergrowth", "", undergrowth, s != 0))
-        run(undergrowth ? "undergrowth.enabled 0" : "undergrowth.enabled 1", "undergrowth");
-    static const char* const kGrowth[] = { "Toggle Draw Overgrowth", "Toggle Draw Particles" };
-    unavailable(kGrowth);
+    part("Toggle Draw Bundle Meshes", "renderer.drawBundledMeshes");
+    part("Toggle Draw Static Meshes", "renderer.drawStaticMeshes");
+    part("Toggle Draw Undergrowth", "undergrowth.enabled");
+    part("Toggle Draw Overgrowth", "renderer.drawOvergrowth");
+    part("Toggle Draw Particles", "renderer.drawParticles");
     ImGui::Separator();
     overlay("Draw Control Point Radius", "controlPointRadius", o.controlPointRadius);
     if (submenu("Toggle Draw Gameplay Objects"))
@@ -335,8 +339,9 @@ void ClassicLayout::renderMenu()
         ImGui::EndMenu();
     }
     ImGui::Separator();
-    static const char* const kWorld[] = { "Toggle Draw Terrain", "Toggle Draw Sky", "Toggle Draw Fog" };
-    unavailable(kWorld);
+    part("Toggle Draw Terrain", "renderer.drawTerrain");
+    part("Toggle Draw Sky", "renderer.drawSky");
+    part("Toggle Draw Fog", "renderer.drawFog");
     if (submenu("Toggle Draw Surrounding Terrain"))
     {
         const struct { const char* label; int x, z; } sectors[] = {
@@ -852,6 +857,8 @@ void ClassicLayout::spawnerEntries(EditSession& session, const std::vector<EditS
     else if (submenu("Change Vehicle Type"))
     {
         const std::vector<SpawnerPreset>& presets = session.levelEditorLists().spawnerPresets();
+        if (presets.empty())
+            ImGui::TextDisabled("No vehicle types: the mod has no bf2editor/mods/<mod>/LevelEditor/ObjectSpawnerDef.con");
         for (size_t i = 0; i < presets.size(); ++i)
         {
             if (item(presets[i].name.c_str()))
