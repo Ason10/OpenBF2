@@ -5,8 +5,7 @@
 #include "Framework/EditorLog.h"
 
 #include "imgui.h"
-#include "imgui_internal.h"     // ClearIniSettings
-#include "imgui_internal.h"     // the hovered window and the popups
+#include "imgui_internal.h"     // ClearIniSettings, the hovered window and the popups
 #include "imgui_impl_dx9.h"
 #include "imgui_impl_win32.h"
 

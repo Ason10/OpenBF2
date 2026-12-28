@@ -422,8 +422,6 @@ public:
         int  supplyLines;           // control points of one supply group joined, and each one's lines to the groups
                                     // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine): 0 off,
                                     // 1 both teams', 2 team 1's, 3 team 2's
-        bool supplyLines;           // control points of one supply group joined, and each one's lines to the groups
-                                    // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine)
         int  captureRoutes = 0;     // the capture order of the control points: 0 off, 1 one route, 2 every route
         int  captureRoute = 0;      // the one route's number; the first one when the layer has no such route
         int  soundMarkers;          // 0 off, 1 small, 2 medium, 3 large
@@ -1136,6 +1134,7 @@ public:
     // points and settings kept, then a new area made from them under another name, one undoable edit.
     bool copyCombatArea(const std::string& name, std::string& result);
     bool pasteCombatArea(const std::string& name, std::string& result);
+    bool hasCopiedCombatArea() const { return m_hasCopiedArea; }
     bool moveCombatAreaPoint(const std::string& name, int index, float x, float z, std::string& result);
     // Before point `index` (the point count appends).
     bool insertCombatAreaPoint(const std::string& name, int index, float x, float z, std::string& result);

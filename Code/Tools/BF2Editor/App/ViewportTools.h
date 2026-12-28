@@ -75,7 +75,6 @@ private:
     void handleAnchorGizmo(EditSession& session, const float view[16], const float projection[16], unsigned id,
                            const dice::hfe::Mat4& transform);
     void beginDrag(EditSession& session, const dice::hfe::Mat4& pivotStart, bool ground);
-    void takeDragItems(EditSession& session);
     // Turns the selection by this many degrees about the primary object's own up axis, through its pivot or its
     // anchor. One undoable edit.
     void turnSelection(EditSession& session, float degrees, bool aboutAnchor);

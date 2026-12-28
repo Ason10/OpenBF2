@@ -105,6 +105,8 @@ private:
 
     EditSession* session() const;
     bool levelOpen() const { return session() != 0; }
+    // The original offers File > New in its terrain editor; with no level open every module does.
+    bool newLevelOffered() const;
     void run(const std::string& line, const char* what = "editor") const;
 
     void chooseModule(Module module);
@@ -144,7 +146,12 @@ private:
     void modMenu();
     void levelEditorMenu();
     void terrainEditorMenu();
+    void roadMenu(EditSession& session);
+    void combatAreaMenu(EditSession& session);
     void viewportMenu();        // the right button clicked in the 3D view
+    void spawnerEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints);
+    void connectEntries(EditSession& session, const std::vector<EditSession::SupplyPoint>& supply,
+                        const EditSession::SupplyPoint& selected);
 
     void drawToolbar();
     void drawStatusBar(const ShellStatus& status);
@@ -194,6 +201,7 @@ private:
     void showLayers(EditSession& session);      // those the two filters let through; hides the others
     void terrainSections(EditSession& session);
     void textureSection(EditSession& session);
+    void importButton(const char* label, const std::string& command, float width);
     void undergrowthSection(EditSession& session);
     void overgrowthSection(EditSession& session);
     // A box with a header that opens and closes it.

@@ -924,6 +924,9 @@ bool EditableTerrain::importColorMap(const std::string& file, std::string& resul
             m_colorPainted.insert(std::make_pair(x - patches / 2, z - patches / 2));
     m_painted = true;
     result = "imported the colour map";
+    return true;
+}
+
 bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& result)
 {
     if (!m_editable)

@@ -1957,6 +1957,8 @@ bool ViewportTools::handleStepKeys(EditSession& session)
         finishDrag(session);
     }
     return true;
+}
+
 void ViewportTools::turnSelection(EditSession& session, float degrees, bool aboutAnchor)
 {
     Mat4 pivot;

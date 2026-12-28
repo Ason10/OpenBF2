@@ -206,10 +206,6 @@ void EditorShell::draw(const ShellStatus& status)
     const ImGuiID dockspace = ImGui::GetID("BF2EditorDockSpace");
     // A minimised window has no area to lay out: the first-run layout waits until it is restored.
     const bool hasArea = viewport->WorkSize.x > 0.0f && viewport->WorkSize.y > 0.0f;
-    if (hasArea && !ImGui::DockBuilderGetNode(dockspace))
-        buildDefaultLayout(dockspace, viewport);
-    if (ImGui::DockBuilderGetNode(dockspace))
-        ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
     if (m_resetLayout)
     {
         closePanels();
@@ -217,7 +213,7 @@ void EditorShell::draw(const ShellStatus& status)
         m_showResources = true;
         m_layout->showPanels();
     }
-    if (m_resetLayout || !ImGui::DockBuilderGetNode(dockspace))
+    if (hasArea && (m_resetLayout || !ImGui::DockBuilderGetNode(dockspace)))
     {
         m_resetLayout = false;
         if (m_classic)
@@ -227,7 +223,8 @@ void EditorShell::draw(const ShellStatus& status)
     }
     if (m_classic)
         showTitles(ImGui::DockBuilderGetNode(dockspace));
-    ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (ImGui::DockBuilderGetNode(dockspace))
+        ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
     const ImGuiDockNode* centre = ImGui::DockBuilderGetCentralNode(dockspace);
     m_view[0] = centre ? centre->Pos.x : viewport->WorkPos.x;
     m_view[1] = centre ? centre->Pos.y : viewport->WorkPos.y;
@@ -621,12 +618,6 @@ bool EditorShell::setPanelVisible(const std::string& name, bool visible)
     return true;
 }
 
-void EditorShell::openNewLevel()
-{
-    m_openNewLevel = true;
-    m_newLevelResult.clear();
-}
-
 void EditorShell::openSaveAs()
 {
     m_openSaveAs = true;
@@ -649,25 +640,8 @@ void EditorShell::drawOpenLevelMenu(const char* label)
 {
     if (!ImGui::BeginMenu(label, m_session != 0))
         return;
-    drawOpenLevelItems();
+    drawLevelItems();
     ImGui::EndMenu();
-}
-
-void EditorShell::drawOpenLevelItems()
-{
-    std::string levels;
-    m_session->hostTool("levels", "", levels);
-    size_t start = 0;
-    while (start < levels.size())
-    {
-        size_t end = levels.find(", ", start);
-        if (end == std::string::npos)
-            end = levels.size();
-        const std::string name = levels.substr(start, end - start);
-        start = end + 2;
-        if (!name.empty() && ImGui::MenuItem(name.c_str()))
-            m_session->runCommand("EditorLevel.open " + name, "level");
-    }
 }
 
 void EditorShell::drawPanelItems()
@@ -827,11 +801,6 @@ void EditorShell::drawMenu()
             drawLayerMenu();
             // Another level of the mod: the editor starts again on it (the retail File > Load).
             drawOpenLevelMenu("Open another level");
-            if (ImGui::BeginMenu("Open another level"))
-            {
-                drawLevelItems();
-                ImGui::EndMenu();
-            }
             if (ImGui::MenuItem("Write the object and material lists"))
                 m_session->runCommand("EditorLevel.saveLists", "level");
             ImGui::SetItemTooltip("Editor/ObjectList.txt and Editor/MaterialList.txt in the level's folder.");

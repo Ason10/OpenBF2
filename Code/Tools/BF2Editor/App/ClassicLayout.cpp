@@ -9,6 +9,7 @@
 #include "App/FreeCamera.h"
 #include "App/LevelDocument.h"
 #include "App/RetailIcons.h"
+#include "App/TerrainPanel.h"
 #include "App/TestHarness.h"
 #include "App/TexturePalette.h"
 #include "Framework/EditorLog.h"
@@ -411,7 +412,7 @@ void ClassicLayout::stopTools()
     const struct { bool active; const char* off; } tools[] = {
         { s->terrainToolActive(), "EditorTerrain.tool 0" }, { s->undergrowthToolActive(), "EditorUndergrowth.tool 0" },
         { s->brushToolActive(), "EditorBrush.tool 0" }, { s->measureToolActive(), "EditorMeasure.tool 0" },
-        { s->roadToolActive(), "EditorRoad.tool 0" },
+        { s->roadToolActive(), "EditorRoad.tool 0" }, { s->combatAreaToolActive(), "EditorCombatArea.tool 0" },
     };
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i)
         if (tools[i].active)
@@ -440,6 +441,8 @@ int ClassicLayout::activeTool() const
         return static_cast<int>(LevelTool::Measure);
     if (s->roadToolActive())
         return static_cast<int>(LevelTool::Road);
+    if (s->combatAreaToolActive())
+        return static_cast<int>(LevelTool::CombatArea);
     return static_cast<int>(s->gizmoMode());
 }
 
@@ -513,9 +516,7 @@ void ClassicLayout::chooseLevelTool(LevelTool tool)
         run("EditorRoad.tool 1", "roads");
         break;
     case LevelTool::CombatArea:
-        s->setMode(GizmoMode::Select);
-        if (!s->combatAreasShown())
-            run("EditorView.combatAreas 1", "combat areas");
+        run("EditorCombatArea.tool 1", "combat areas");
         break;
     }
     s->setSplinesShown(s->roadToolActive());
@@ -602,7 +603,7 @@ void ClassicLayout::handleKeys()
             run("EditorTerrain.technique " + std::to_string(kTechniques[i]), "terrain");
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_F8))
         run("EditorPlayTest.soldier", "camera");
-    if (pressed(ImGuiMod_Ctrl | ImGuiKey_N) && m_module == Module::Terrain)
+    if (pressed(ImGuiMod_Ctrl | ImGuiKey_N) && newLevelOffered())
         m_shell.openNewLevel();
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_O) && m_showToolbar)
         m_loadAsked = true;
@@ -643,15 +644,17 @@ void ClassicLayout::drawToolbar()
         if (chosen)
             chooseModule(static_cast<Module>(module));
         ImGui::SameLine();
-        ImGui::BeginDisabled(!levelOpen());
-        ImGui::BeginDisabled(m_module != Module::Terrain);      // a level begins with its terrain
+        ImGui::BeginDisabled(!newLevelOffered());
         if (RetailIcons::button(RetailIcons::Strip::Main, 1, "New", false))
             m_shell.openNewLevel();
         ImGui::EndDisabled();
         ImGui::SameLine();
+        ImGui::BeginDisabled(!m_shell.m_starter);
         if (RetailIcons::button(RetailIcons::Strip::Main, 2, "Load", false))
             ImGui::OpenPopup("load");
+        ImGui::EndDisabled();
         ImGui::SameLine();
+        ImGui::BeginDisabled(!levelOpen());
         if (RetailIcons::button(RetailIcons::Strip::Main, 3, "Save", false))
             session()->runSave();
         ImGui::SameLine();
@@ -663,7 +666,7 @@ void ClassicLayout::drawToolbar()
         m_loadAsked = false;
         if (ImGui::BeginPopup("load"))
         {
-            m_shell.drawOpenLevelItems();
+            m_shell.drawLevelItems();
             ImGui::EndPopup();
         }
         ImGui::SameLine(0.0f, 18.0f);
@@ -1530,7 +1533,7 @@ void ClassicLayout::undergrowthSection(EditSession& session)
     unavailableButton("Import DetailLayers", -1.0f);
     unavailableButton("Generate All##undergrowth", -1.0f);
     ImGui::EndDisabled();
-    ImGui::TextWrapped("Painted undergrowth grows when the level is opened again.");
+    ImGui::TextWrapped("Painted undergrowth grows when the stroke ends.");
 }
 
 void ClassicLayout::overgrowthSection(EditSession& session)
@@ -1551,6 +1554,18 @@ void ClassicLayout::overgrowthSection(EditSession& session)
     if (fullButton("Generate All##overgrowth"))
         run("EditorTerrain.generateOvergrowth", "terrain");
     ImGui::EndDisabled();
+}
+
+// The original's import buttons: a click takes the picture in the map's folder, a right-click asks for a picture. The
+// original copied the chosen picture into the map's folder first; this one is read where it is [CHOSEN].
+void ClassicLayout::importButton(const char* label, const std::string& command, float width)
+{
+    if (ImGui::Button(label, ImVec2(width, 0.0f)))
+        run(command + "-", "terrain");
+    ImGui::SetItemTooltip("Imports the picture in the map's folder. Right-click to choose another picture.");
+    char path[MAX_PATH] = "";
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && pickFile("Targa (*.tga)\0*.tga\0", path, sizeof(path)))
+        run(command + "\"" + path + "\"", "terrain");
 }
 
 void ClassicLayout::textureSection(EditSession& session)
@@ -1618,19 +1633,29 @@ void ClassicLayout::textureSection(EditSession& session)
         ImGui::TextWrapped("Strokes show in Render > Detail Texture Mode, colours also after Merge.");
 
     caption("Import");
-    unavailableButton("All##import", half);
+    ImGui::BeginDisabled(!editable.active());
+    if (ImGui::Button("All##import", ImVec2(half, 0.0f)))
+        for (const char* const what : { "base", "4", "5", "6" })
+            run(std::string("EditorTerrain.importDetailLayers ") + what + " -", "terrain");
+    ImGui::SetItemTooltip("Imports the map's BaseDetailLayers.tga and DetailLayers345.tga.");
     ImGui::SameLine();
-    unavailableButton("Base", half);
+    importButton("Base", "EditorTerrain.importDetailLayers base ", half);
     static const char* const kLayers[] = { "4", "5", "6" };
     for (int i = 0; i < 3; ++i)
     {
         if (i)
             ImGui::SameLine();
-        unavailableButton(kLayers[i], third);
+        importButton(kLayers[i], std::string("EditorTerrain.importDetailLayers ") + kLayers[i] + " ", third);
     }
-    unavailableButton("ColorMap", -1.0f);
+    importButton("ColorMap", "EditorTerrain.importColorMap ", -1.0f);
+    ImGui::EndDisabled();
     caption("Low Detail Texture");
-    unavailableButton("Set Low Detail Texture", -1.0f);
+    char path[MAX_PATH] = "";
+    ImGui::BeginDisabled(!editable.active());
+    if (fullButton("Set Low Detail Texture") && pickFile("DDS textures (*.dds)\0*.dds\0", path, sizeof(path)))
+        run(std::string("EditorTerrain.lowDetailTexture \"") + path + "\"", "terrain");
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("The texture drawn over the distant ground; saved with the map.");
     unavailableButton("Generate Low Detailmap", -1.0f);
 }
 

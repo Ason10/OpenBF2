@@ -14,6 +14,9 @@
 #include "Framework/EditorLog.h"
 #include "Framework/HelpDocuments.h"
 
+#include "Game/Objects/IObject.h"
+#include "Game/Objects/IObjectTemplate.h"
+
 #include "imgui.h"
 #include "imgui_internal.h"     // MenuItemEx, BeginMenuEx: the room on the left; RenderCheckMark
 
@@ -101,15 +104,25 @@ void ClassicLayout::drawMenuBar()
     ImGui::PopStyleColor(2);
 }
 
+bool ClassicLayout::newLevelOffered() const
+{
+    return m_shell.m_starter && (!levelOpen() || m_module == Module::Terrain);
+}
+
 void ClassicLayout::fileMenu()
 {
     if (!ImGui::BeginMenu("File"))
         return;
-    if (item("New", "Ctrl+N", false, levelOpen() && m_module == Module::Terrain))
+    if (item("New", "Ctrl+N", false, newLevelOffered()))
         m_shell.openNewLevel();
-    if (submenu("Load", levelOpen()))
+    if (submenu("Load", m_shell.m_starter != 0))
     {
-        m_shell.drawOpenLevelItems();
+        m_shell.drawLevelItems();
+        ImGui::EndMenu();
+    }
+    if (!levelOpen() && submenu("Mod", m_shell.m_starter != 0))
+    {
+        m_shell.drawModItems();
         ImGui::EndMenu();
     }
     if (item("Save", keys("file.save"), false, levelOpen()))
@@ -282,6 +295,18 @@ void ClassicLayout::renderMenu()
             all(1);
         ImGui::EndMenu();
     }
+    if (submenu("Draw Capture Routes"))
+    {
+        static const char* const kRoutes[] = { "Off", "One Route", "All Routes" };
+        for (int i = 0; i < 3; ++i)
+            if (item(kRoutes[i], "", o.captureRoutes == i, s != 0))
+                set("captureRoutes", i);
+        ImGui::Separator();
+        if (item("Next Route", keys("view.nextCaptureRoute"), false, o.captureRoutes == 1))
+            set("captureRoute", s->nextCaptureRoute());
+        ImGui::EndMenu();
+    }
+    ImGui::SetItemTooltip("The order Project Reality's flags are taken in, from their supply group ids. Not in the original editor.");
     if (submenu("Toggle Draw Supply Line"))
     {
         static const char* const kLines[] = { "Off", "Groups", "Team 1", "Team 2" };
@@ -755,6 +780,112 @@ void ClassicLayout::levelEditorMenu()
     ImGui::EndMenu();
 }
 
+// The original's road entries, with its keys.
+void ClassicLayout::roadMenu(EditSession& session)
+{
+    const int active = session.activeSpline();
+    SplineRecord spline;
+    const bool insertable = active >= 0 && session.roads().splineRecord(active, spline) && spline.points.size() >= 2;
+    const int under = m_menuOnGround ? ViewportTools::splineNear(session, m_menuPoint) : -1;
+    if (item(active < 0 ? "Create New Spline" : "Add Control Point", "Alt+Click", false, m_menuOnGround && session.roads().isOpen()))
+        ViewportTools::addSplinePoint(session, m_menuPoint);
+    if (item("Insert Control Point", "Ctrl+Click", false, m_menuOnGround && insertable))
+        ViewportTools::insertSplinePoint(session, m_menuPoint);
+    ImGui::Separator();
+    if (item("Select Spline", "Double-click", false, under >= 0))
+        session.setActiveSpline(under, -1);
+    if (item("Deselect Spline", "Enter", false, active >= 0))
+        session.setActiveSpline(-1, -1);
+    ImGui::Separator();
+    unavailable("Create Triggerable Path File from Spline");
+    ImGui::Separator();
+    unavailable("Create Intersection");
+}
+
+// The original's three entries; closing and deleting, which it has on keys only, are [CHOSEN, not recovered].
+void ClassicLayout::combatAreaMenu(EditSession& session)
+{
+    const std::string& active = session.activeCombatArea();
+    char line[96];
+    std::snprintf(line, sizeof(line), "EditorCombatArea.outlineAdd %.3f %.3f", m_menuPoint[0], m_menuPoint[2]);
+    if (item("Add Control Point", "Alt+Click", false, m_menuOnGround))
+        run(line, "combat area tool");
+    ImGui::Separator();
+    if (item("Copy Combat Area", "", false, !active.empty()))
+        run("EditorCombatArea.copy " + active, "combat area tool");
+    if (item("Paste Combat Area", "", false, session.hasCopiedCombatArea()))
+        run("EditorCombatArea.paste " + EditSession::freeCombatAreaName(), "combat area tool");
+    ImGui::Separator();
+    if (item("Close Combat Area", "Enter", false, session.combatOutline().size() >= 3))
+        run("EditorCombatArea.outlineClose", "combat area tool");
+    if (item("Delete Combat Area", "Delete", false, !active.empty()))
+        run("EditorCombatArea.delete " + active, "combat area tool");
+}
+
+// The original's entries for a selected spawn point or object spawner.
+void ClassicLayout::spawnerEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints)
+{
+    dice::hfe::world::IObject* const object = EditSession::object(session.selection().primary());
+    if (!object || !object->getTemplate())
+        return;
+    const std::string name = object->getTemplate()->getName();
+    size_t file = 0;
+    std::string kind;
+    if (!session.document() || !session.document()->templateFile(name, file, kind))
+        return;
+    const bool spawner = _stricmp(kind.c_str(), "ObjectSpawner") == 0;
+    if (!spawner && _stricmp(kind.c_str(), "SpawnPoint") != 0)
+        return;
+    const std::string label = spawner ? "ObjectSpawner" : "SpawnPoint";
+    if (item(("Rename " + label + " [" + name + "]").c_str()))
+        m_shell.panels().askRename(name);
+    const EditSession::LevelObjectRow* const owner =
+        session.nearestOwner(controlPoints, m_menuPoint, static_cast<int>(object->getLayer()));
+    if (item(("Reassign " + label + (owner ? " to [" + owner->name + "]" : std::string())).c_str(), "", false,
+             m_menuOnGround && owner))
+        run("EditorGameplay.reassign " + owner->name, "spawners");
+    if (!spawner)
+    {
+        if (item("Enter Spawn Point"))
+            run("EditorCamera.fromSelection", "camera");
+    }
+    else if (submenu("Change Vehicle Type"))
+    {
+        const std::vector<SpawnerPreset>& presets = session.levelEditorLists().spawnerPresets();
+        for (size_t i = 0; i < presets.size(); ++i)
+        {
+            if (item(presets[i].name.c_str()))
+                run("EditorGameplay.spawnerPreset " + name + " " + presets[i].name, "spawner");
+            ImGui::SetItemTooltip("%s / %s", presets[i].team1.c_str(), presets[i].team2.c_str());
+        }
+        ImGui::EndMenu();
+    }
+    ImGui::Separator();
+}
+
+// The supply line from the selected control point to the one right-clicked, for either team.
+void ClassicLayout::connectEntries(EditSession& session, const std::vector<EditSession::SupplyPoint>& supply,
+                                   const EditSession::SupplyPoint& selected)
+{
+    const EditSession::LevelObjectRow* const other =
+        m_menuOnGround ? session.nearestOwner(session.controlPoints(), m_menuPoint, selected.layer) : 0;
+    if (!other || selected.group < 0 || other->name == selected.name)
+        return;
+    for (size_t i = 0; i < supply.size(); ++i)
+    {
+        if (supply[i].name != other->name || supply[i].group < 0 || supply[i].group == selected.group)
+            continue;
+        if (!submenu(("Connect Supply Line: [" + selected.name + "] with [" + other->name + "]").c_str()))
+            return;
+        for (int team = 1; team <= 2; ++team)
+            if (item(("Team " + std::to_string(team)).c_str()))
+                run("EditorGameplay.connectSupply " + std::to_string(team) + " " + std::to_string(selected.group) + " "
+                    + std::to_string(supply[i].group), "supply");
+        ImGui::EndMenu();
+        return;
+    }
+}
+
 void ClassicLayout::viewportMenu()
 {
     EditSession* const s = session();
@@ -770,28 +901,29 @@ void ClassicLayout::viewportMenu()
     }
     if (!ImGui::BeginPopup("view menu"))
         return;
+    if (s->roadToolActive() || s->combatAreaToolActive())
+    {
+        if (s->roadToolActive())
+            roadMenu(*s);
+        else
+            combatAreaMenu(*s);
+        ImGui::EndPopup();
+        return;
+    }
     SessionPanels& panels = m_shell.panels();
     const std::string resource = ResourceBrowser::templateOf(m_shell.resources().selected());
     const auto create = [&](const std::string& label, const char* kind) {
         if (item(label.c_str(), "", false, m_menuOnGround))
             panels.askNewGameplay(kind, resource, m_menuPoint);
     };
-    // A new object belongs to the control point or trigger nearest to it.
+    // A new object belongs to the control point or trigger nearest to it, of a layer it meets.
+    const int activeLayer = s->layerModel().active() ? s->layerModel().activeLayer : 1;
     const auto nearest = [&](const std::vector<EditSession::LevelObjectRow>& owners) {
-        const EditSession::LevelObjectRow* found = 0;
-        float best = 0.0f;
-        for (size_t i = 0; i < owners.size(); ++i)
-        {
-            const float dx = owners[i].position[0] - m_menuPoint[0], dz = owners[i].position[2] - m_menuPoint[2];
-            if (owners[i].id >= 0 && (!found || dx * dx + dz * dz < best))
-            {
-                best = dx * dx + dz * dz;
-                found = &owners[i];
-            }
-        }
+        const EditSession::LevelObjectRow* const found = s->nearestOwner(owners, m_menuPoint, activeLayer);
         return found ? " [" + found->name + "]" : std::string();
     };
-    const std::string point = nearest(s->controlPoints());
+    const std::vector<EditSession::LevelObjectRow> controlPoints = s->controlPoints();
+    const std::string point = nearest(controlPoints);
     create("Create ControlPoint", "ControlPoint");
     ImGui::Separator();
     create("Create SpawnPoint" + point, "SpawnPoint");
@@ -816,15 +948,19 @@ void ClassicLayout::viewportMenu()
             run("EditorGameplay.ungroupControlPoints", "supply");
         if (item("Disconnect All Supply Lines", "", false, grouped))
             run("EditorGameplay.disconnectSupply " + std::to_string(supply[i].group), "supply");
+        connectEntries(*s, supply, supply[i]);
         ImGui::Separator();
         break;
     }
+
+    spawnerEntries(*s, controlPoints);
 
     if (submenu("Duplicate Layer"))
     {
         const std::vector<GameplayLayer>& layers = s->layerModel().layers();
         for (size_t i = 0; i < layers.size(); ++i)
-            unavailable(("Duplicate layer [" + layers[i].name + "]").c_str());
+            if (item(("Duplicate layer [" + layers[i].name + "]").c_str(), "", false, layers[i].id != s->layerModel().activeLayer))
+                run("EditorLayer.duplicate " + std::to_string(layers[i].id), "layers");
         ImGui::EndMenu();
     }
     ImGui::Separator();

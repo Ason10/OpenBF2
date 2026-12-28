@@ -833,12 +833,11 @@ int EditorApp::runInteractive()
         dice::hfe::dx9rend::IRenderView* const view = level.isOpen() ? renderer->getRenderView() : 0;
         if (level.isOpen())
         {
-            camera.setModifiedWheelReserved(session.terrainToolActive() || session.brushToolActive());
-            camera.setRightButtonReserved(session.terrainToolActive() || session.brushToolActive()
-                                          || session.undergrowthToolActive());
             camera.setModifiedWheelReserved(session.terrainToolActive() || session.brushToolActive()
                                             || (session.gizmoMode() == GizmoMode::Rotate && !session.selection().empty()
                                                 && ImGui::GetIO().KeyCtrl));
+            camera.setRightButtonReserved(session.terrainToolActive() || session.brushToolActive()
+                                          || session.undergrowthToolActive());
             float farPlane = shell.options().viewDistance;
             std::string levelDistance, ignored;
             if (shell.levelViewDistance() && session.levelSetting("viewDistance", levelDistance, ignored)

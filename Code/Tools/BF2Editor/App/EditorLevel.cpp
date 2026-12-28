@@ -335,6 +335,32 @@ bool EditorLevel::replaceGameLogic()
     return true;
 }
 
+// The level's game mode folders that hold a gameplay layer the engine can load, in alphabetical order.
+static std::set<std::string> gameModesOf(const std::string& levelPath)
+{
+    static const char* const kLayers[] = { "/16/gameplayobjects.con", "/32/gameplayobjects.con", "/64/gameplayobjects.con",
+                                           "/128/gameplayobjects.con" };
+    std::list<io::FileInfo> files;
+    io::fileManager->findFiles(levelPath + "GameModes/", true, files);
+    std::set<std::string> modes;
+    for (std::list<io::FileInfo>::const_iterator f = files.begin(); f != files.end(); ++f)
+    {
+        std::string file = f->name;
+        for (size_t i = 0; i < file.size(); ++i)
+            file[i] = file[i] == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(file[i])));
+        for (size_t i = 0; i < sizeof(kLayers) / sizeof(kLayers[0]); ++i)
+        {
+            const std::string layer = kLayers[i];
+            if (file.size() <= layer.size() || file.compare(file.size() - layer.size(), layer.size(), layer) != 0)
+                continue;
+            file.erase(file.size() - layer.size());
+            modes.insert(file.substr(file.rfind('/') + 1));
+            break;
+        }
+    }
+    return modes;
+}
+
 // Whether the level needs its archives. The engine reads an archive before the loose files, and a save writes the
 // loose files, so a level whose folder holds everything its archives do is read from the folder.
 static bool levelNeedsArchives(const std::string& path)
@@ -363,33 +389,6 @@ static bool levelNeedsArchives(const std::string& path)
                 comparison.older[0].c_str());
     logLine(LogLevel::Info, "level: read from the loose files in %s", folder.c_str());
     return false;
-}
-
-bool EditorLevel::open(const std::string& name, const std::string& gameMode, int maxPlayers)
-// The level's game mode folders that hold a gameplay layer the engine can load, in alphabetical order.
-static std::set<std::string> gameModesOf(const std::string& levelPath)
-{
-    static const char* const kLayers[] = { "/16/gameplayobjects.con", "/32/gameplayobjects.con", "/64/gameplayobjects.con",
-                                           "/128/gameplayobjects.con" };
-    std::list<io::FileInfo> files;
-    io::fileManager->findFiles(levelPath + "GameModes/", true, files);
-    std::set<std::string> modes;
-    for (std::list<io::FileInfo>::const_iterator f = files.begin(); f != files.end(); ++f)
-    {
-        std::string file = f->name;
-        for (size_t i = 0; i < file.size(); ++i)
-            file[i] = file[i] == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(file[i])));
-        for (size_t i = 0; i < sizeof(kLayers) / sizeof(kLayers[0]); ++i)
-        {
-            const std::string layer = kLayers[i];
-            if (file.size() <= layer.size() || file.compare(file.size() - layer.size(), layer.size(), layer) != 0)
-                continue;
-            file.erase(file.size() - layer.size());
-            modes.insert(file.substr(file.rfind('/') + 1));
-            break;
-        }
-    }
-    return modes;
 }
 
 bool EditorLevel::open(const std::string& name, const std::string& askedGameMode, int maxPlayers)

@@ -123,9 +123,6 @@ EditorObject.recreate <id> <template> <matrix> <layer> | remove <id>   (the hist
 
 ### Camera, gizmo, and panels
 
-The editor has two layouts, chosen in the View menu: one with the windows, toolbar, menus and shortcuts where the original BF2 Editor has them (the default), and its own. Each keeps its own open panels and window positions. In the original's layout, an item this editor cannot do yet is disabled and says so. Its toolbar pictures are read from the installed original editor; without that editor the buttons show their names. A hidden run starts in the editor's own layout.
-
-The original layout's TweakerBar lists every property the console describes for the selected object's template, in the console's own groups, and edits it in place. View > Reset layout opens every panel in its place.
 The movement keys work wherever the pointer is, unless text is typed or a modal window is open. A look button also starts looking over the menu bar, an open menu and the bars; panels keep their context menus.
 
 These commands control navigation and the editor shell. The mixed host-command row retains fully qualified names where the command family changes.
@@ -143,9 +140,7 @@ EditorView.overlay captureRoutes <0 off | 1 one route | 2 every route> | capture
              visible, else of the visible layer with the most players)
 
 EditorView.panel <name> <0|1>                      (Log, Engine, Resources, Selection, Objects,
-                                                     History, Console, Layers, Profiler;
-                                                     "Original layout" switches between the original
-                                                     editor's layout and this editor's own)
+                                                     History, Console, Layers, Profiler)
 
 EditorCamera.mode <0 free | 1 top-down | 2 orbit | 3 follow the terrain> | setPosition <x/y/z> |
              resetPosition | setSpeed <m/s> | resetSpeed | info | addBookmark | toggleBookmark |
@@ -361,6 +356,8 @@ EditorTerrain.brush mode paint | brush paints <detail|color|both> | brush layer 
               afterwards marks their patches changed, so the next save writes them without the
               strokes; the renderer's save commits colour strokes into the colormap, where clearEdits
               no longer reaches them)
+EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
+              saved with the level as its lowdetailtexture.dds. Not undoable)
 EditorTerrain.importDetailLayers <base|4|5|6> <file|-> | importColorMap <file|->
               (one TGA picture of the whole primary terrain, north at the top, square, with sides the
               terrain's patch count divides; 24- or 32-bit, or 8-bit grey. Blue, green and red hold the
@@ -369,8 +366,6 @@ EditorTerrain.importDetailLayers <base|4|5|6> <file|-> | importColorMap <file|->
               ColorMap.tga, the names the retail editor used. Replaces what was painted and is not
               undoable; nothing in the level changes until it is saved. The look changes to the detail
               layers, or to the colormap)
-EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
-              saved with the level as its lowdetailtexture.dds. Not undoable)
 
 EditorGround.layers | set <layer> <property> <value> | misc <property> <value> | removeLayer <layer>
               (Editor/GroundProperties.con, saved with the level; undoable, apply <layer> <property>

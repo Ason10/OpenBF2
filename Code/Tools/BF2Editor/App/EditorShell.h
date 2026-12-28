@@ -172,12 +172,10 @@ private:
     };
     std::vector<Panel> ownPanels();         // the shell's own, without the session's
     std::vector<std::string> closePanels(); // every open panel, and which those were
-    void openNewLevel();
     void openSaveAs();
     void openPack();
     void openLightmaps();
     void drawOpenLevelMenu(const char* label);
-    void drawOpenLevelItems();
     void drawPanelItems();
     void drawLayoutItems();
     void drawCameraPositionMenu(const char* label);

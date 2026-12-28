@@ -183,6 +183,8 @@ void drawGroundProperties(EditSession& session, const EditableTerrain& editable)
     }
 }
 
+} // namespace
+
 // The Windows open dialog for one file; false when cancelled.
 bool pickFile(const char* filter, char* path, size_t size)
 {
@@ -196,8 +198,6 @@ bool pickFile(const char* filter, char* path, size_t size)
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     return GetOpenFileNameA(&dialog) != 0;
 }
-
-} // namespace
 
 TerrainPanel::TerrainPanel()
     : m_changedRevision(0)
@@ -552,10 +552,6 @@ void TerrainPanel::surroundingContents(EditSession& session)
                     }
                 }
             }
-            ImGui::TextDisabled("%dx%d cells, %.2f m each; %d without undergrowth%s", map->size(), map->size(),
-                                session.undergrowthScale(), counts[0],
-                                session.undergrowthChanged() ? "; painted - saved with the level" : "");
-            ImGui::TextWrapped("What is painted grows when the stroke ends. The tool's dots show the map as painted.");
             ImGui::PopID();
         }
     }
@@ -639,8 +635,7 @@ void TerrainPanel::undergrowthContents(EditSession& session)
         ImGui::TextDisabled("%dx%d cells, %.2f m each; %d without undergrowth%s", map->size(), map->size(),
                             session.undergrowthScale(), counts[0],
                             session.undergrowthChanged() ? "; painted - saved with the level" : "");
-        ImGui::TextWrapped("The 1.50 renderer keeps the undergrowth it loaded: what is painted grows when the level "
-                           "loads again. The tool's dots show the map as painted.");
+        ImGui::TextWrapped("What is painted grows when the stroke ends. The tool's dots show the map as painted.");
     }
 }
 

@@ -21,6 +21,9 @@ namespace bf2editor
 
 class EditSession;
 
+// The Windows open dialog for one file; false when cancelled. The filter is as OPENFILENAME takes it.
+bool pickFile(const char* filter, char* path, size_t size);
+
 class TerrainPanel
 {
 public:

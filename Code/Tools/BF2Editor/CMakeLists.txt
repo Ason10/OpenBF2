@@ -149,9 +149,9 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/EditorShell.cpp"
     "${BF2_EDITOR_ROOT}/App/EditorShell.h"
     "${BF2_EDITOR_ROOT}/App/ClassicLayout.cpp"
+    "${BF2_EDITOR_ROOT}/App/ClassicLayout.h"
     "${BF2_EDITOR_ROOT}/App/ClassicList.cpp"
     "${BF2_EDITOR_ROOT}/App/ClassicList.h"
-    "${BF2_EDITOR_ROOT}/App/ClassicLayout.h"
     "${BF2_EDITOR_ROOT}/App/ClassicMenus.cpp"
     "${BF2_EDITOR_ROOT}/App/ClassicTweaker.cpp"
     "${BF2_EDITOR_ROOT}/App/RetailIcons.cpp"
@@ -288,9 +288,7 @@ set(bf2_editor_shared_sources
 )
 # Matches the object path of each shared TU inside $<TARGET_OBJECTS:bf2_client_objects>.
 set(bf2_editor_shared_object_regex
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]GameLogic[/\\\\]GameLogic|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
+    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Game[/\\\\]GameLogic[/\\\\]GameLogic|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
 
 # Dear ImGui (docking) and ImGuizmo are vendored under Code/BF2/External.
 # Only the Win32 and D3D9 backends are built.

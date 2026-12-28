@@ -53,6 +53,7 @@ const std::vector<OverlayChoice>& choices()
 {
     static const std::vector<OverlayChoice> all = {
         { "supplyLines", &EditSession::OverlayOptions::supplyLines, { "off", "both teams'", "team 1's", "team 2's" } },
+        { "captureRoutes", &EditSession::OverlayOptions::captureRoutes, { "off", "one route", "every route" } },
         { "soundMarkers", &EditSession::OverlayOptions::soundMarkers, { "off", "small", "medium", "large" } },
         { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's" } },
     };
@@ -129,18 +130,6 @@ bool EditSession::setOverlay(const std::string& name, const std::string& value, 
         result = std::string("overlay ") + choice.name + ": " + choice.values[static_cast<size_t>(number)];
         return true;
     }
-    if (_stricmp(name.c_str(), "captureRoutes") == 0)
-    {
-        if (!integer || number < 0 || number > 2)
-        {
-            result = "captureRoutes is 0 (off), 1 (one route) or 2 (every route)";
-            return false;
-        }
-        static const char* const shown[] = { "off", "one route", "every route" };
-        m_overlays.captureRoutes = static_cast<int>(number);
-        result = std::string("capture routes: ") + shown[number];
-        return true;
-    }
     if (_stricmp(name.c_str(), "captureRoute") == 0)
     {
         if (!integer || number < 0)
@@ -164,10 +153,6 @@ std::string EditSession::overlayList() const
     for (size_t i = 0; i < choices().size(); ++i)
         text += std::string(", ") + choices()[i].name + " " + std::to_string(m_overlays.*choices()[i].value);
     return text;
-    char numbers[96];
-    std::snprintf(numbers, sizeof(numbers), ", captureRoutes %d, soundMarkers %d, soundReach %d", m_overlays.captureRoutes,
-                  m_overlays.soundMarkers, m_overlays.soundReach);
-    return text + numbers;
 }
 
 void EditSession::overlayGeometry(std::vector<OverlayLink>& links, std::vector<OverlayCircle>& circles)
