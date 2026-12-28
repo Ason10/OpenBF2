@@ -73,6 +73,10 @@ private:
     void handleDrop(EditSession& session, const float viewProjection[16]);
     void handleShortcuts(EditSession& session, const FreeCamera& camera);
     void finishDrag(EditSession& session);
+    void takeDragItems(EditSession& session);
+    // The step keys: every selected object moves along its own axes, by a step that follows the camera speed. A held
+    // key repeats the step; letting go makes one undoable edit of it. True while a step key has the selection.
+    bool handleStepKeys(EditSession& session);
     // The terrain brush: the wheel, a stroke's press, ticks and release, and the cursor.
     void handleTerrain(EditSession& session);
     void drawTerrainBrush(EditSession& session, const float viewProjection[16]);
@@ -123,6 +127,7 @@ private:
 
     bool                  m_gizmoShown;     // this frame drew a gizmo (its hover state is current)
     bool                  m_dragging;
+    bool                  m_stepping = false;           // the drag is one of the step keys
     bool                  m_groundDrag;     // the drag slides over the surface (the move gizmo's centre)
     bool                  m_dragDouble;     // the press that began the drag was a double click
     const FreeCamera*     m_camera;         // this frame's camera (draw())

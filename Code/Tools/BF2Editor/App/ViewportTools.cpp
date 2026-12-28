@@ -306,7 +306,7 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         m_gizmoShown = false;
         m_pressed = false;
     }
-    else
+    else if (!handleStepKeys(session))
     {
         handleGizmo(session, worldToView, projection->m, viewProjection);
         handleClicks(session);
@@ -1569,6 +1569,12 @@ void ViewportTools::beginDrag(EditSession& session, const Mat4& pivotStart, bool
             return;
         }
     }
+    takeDragItems(session);
+}
+
+void ViewportTools::takeDragItems(EditSession& session)
+{
+    m_dragItems.clear();
     m_dragId = session.selection().primary();
     const std::vector<unsigned>& ids = session.selection().ids();
     for (size_t i = 0; i < ids.size(); ++i)
@@ -1578,6 +1584,52 @@ void ViewportTools::beginDrag(EditSession& session, const Mat4& pivotStart, bool
         if (EditSession::transformOf(item.id, item.start))
             m_dragItems.push_back(item);
     }
+}
+
+bool ViewportTools::handleStepKeys(EditSession& session)
+{
+    const struct { const char* id; int axis; float sign; } keys[] = {
+        { "selection.stepRight", 0, 1.0f }, { "selection.stepLeft", 0, -1.0f },
+        { "selection.stepUp", 1, 1.0f }, { "selection.stepDown", 1, -1.0f },
+        { "selection.stepForward", 2, 1.0f }, { "selection.stepBack", 2, -1.0f },
+    };
+    m_stepping = m_stepping && m_dragging;
+    if ((m_dragging && !m_stepping) || session.selection().empty())
+        return false;
+    // The original's step: this part of the distance the camera flies in a second.
+    const float step = session.camera().speed() * 0.025f;
+    bool held = false;
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i)
+    {
+        held = held || shortcutDown(keys[i].id);
+        if (!shortcutPressed(keys[i].id, false, true))
+            continue;
+        if (!m_stepping)
+        {
+            takeDragItems(session);
+            m_stepping = m_dragging = true;
+            m_groundDrag = m_dragDouble = false;
+            m_dragMode = static_cast<int>(GizmoMode::Move);
+        }
+        for (size_t k = 0; k < m_dragItems.size(); ++k)
+        {
+            IObject* const object = EditSession::object(m_dragItems[k].id);
+            Mat4 at;
+            if (!object || !EditSession::transformOf(m_dragItems[k].id, at))
+                continue;
+            for (int c = 0; c < 3; ++c)
+                at.m[12 + c] += at.m[keys[i].axis * 4 + c] * keys[i].sign * step;
+            object->setAbsoluteTransformation(at);
+        }
+    }
+    if (!m_stepping)
+        return false;
+    if (!held)
+    {
+        m_stepping = false;
+        finishDrag(session);
+    }
+    return true;
 }
 
 void ViewportTools::previewDrag(EditSession& session)

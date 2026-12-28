@@ -30,7 +30,8 @@ int imguiKeyOf(const std::string& name);
 // The action's chord went down this frame (no key repeat), with exactly its modifiers. Chords with Ctrl
 // or Alt are ignored while text is typed; plain keys only when the view has the keyboard
 // (keyboardForView()) - or, `anywhere`, whenever no text is typed (F11's full view).
-bool shortcutPressed(const char* id, bool anywhere = false);
+// `repeat` also counts the presses the keyboard makes while the key stays down.
+bool shortcutPressed(const char* id, bool anywhere = false, bool repeat = false);
 // A held action's key is down (the camera's movement).
 bool shortcutDown(const char* id);
 
