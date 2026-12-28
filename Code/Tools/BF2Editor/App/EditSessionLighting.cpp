@@ -89,13 +89,13 @@ bool EditSession::lightingLevel(std::string& levelDir, std::string& levelPath, s
     }
     // "mods/bf2/Levels/<name>/" and the level path the engine's files name ("Levels/<name>").
     levelDir = m_document->levelDirectory();
-    const size_t levels = levelDir.find("Levels/");
-    if (levels == std::string::npos)
+    const std::string mod = modFolder();
+    if (mod.empty())
     {
         error = "cannot find Levels/ in " + levelDir;
         return false;
     }
-    levelPath = levelDir.substr(levels);
+    levelPath = "Levels" + levelDir.substr(mod.size() + 7);
     if (!levelPath.empty() && levelPath[levelPath.size() - 1] == '/')
         levelPath.erase(levelPath.size() - 1);
     if (!levelDir.empty() && levelDir[levelDir.size() - 1] != '/')

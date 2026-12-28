@@ -713,8 +713,8 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
     {
         // "mods/<mod>/Levels/<name>/" -> the level path Heightdata.con names ("Levels/<name>").
         const std::string& levelDir = m_document->levelDirectory();
-        const size_t levels = levelDir.find("Levels/");
-        std::string levelPath = levels == std::string::npos ? std::string() : levelDir.substr(levels);
+        const std::string mod = modFolder();
+        std::string levelPath = mod.empty() ? std::string() : "Levels" + levelDir.substr(mod.size() + 7);
         if (!levelPath.empty() && levelPath[levelPath.size() - 1] == '/')
             levelPath.erase(levelPath.size() - 1);
         char stamp[32];
@@ -863,13 +863,13 @@ bool EditSession::terrainExportHeightmaps(const std::string& directory, std::str
     }
     // "mods/bf2/Levels/<name>/" -> the level path the .con names ("Levels/<name>").
     const std::string& levelDir = m_document->levelDirectory();
-    const size_t levels = levelDir.find("Levels/");
-    if (levels == std::string::npos)
+    const std::string mod = modFolder();
+    if (mod.empty())
     {
         result = "cannot find Levels/ in " + levelDir;
         return false;
     }
-    std::string levelPath = levelDir.substr(levels);
+    std::string levelPath = "Levels" + levelDir.substr(mod.size() + 7);
     if (!levelPath.empty() && levelPath[levelPath.size() - 1] == '/')
         levelPath.erase(levelPath.size() - 1);
     char full[MAX_PATH];
