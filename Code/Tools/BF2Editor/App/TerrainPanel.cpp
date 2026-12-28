@@ -355,7 +355,7 @@ void TerrainPanel::draw(EditSession& session, bool* open)
             char path[MAX_PATH] = "";
             if (ImGui::SmallButton(kImports[i].label) && pickFile("Targa (*.tga)\0*.tga\0", path, sizeof(path)))
                 session.runCommand(std::string(kImports[i].command) + " \"" + path + "\"", "terrain");
-            ImGui::SetItemTooltip("A TGA of the whole terrain, north at the top. Replaces what was painted; there is no undo.");
+            ImGui::SetItemTooltip("A TGA of the whole terrain, north at the top. Replaces what was painted.");
         }
     }
     else

@@ -162,6 +162,11 @@ public:
     void importBaseLayers(const vc71::string& directory);
     void importLayerTile(int layer, const vc71::string& directory);
     void importColormapTile(const vc71::string& directory);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] Both detail maps from "<directory>/tx<name>_1.dds" and "_2.dds", as saveDetailMaps writes
+    // them, with their weights; edits that were not committed are dropped. A map without a file stays.
+    void reloadDetailMaps(const vc71::string& directory);
+#endif
     void commitColormapEdit();
     void revertLayer(int layer);
     void revertAllLayers();

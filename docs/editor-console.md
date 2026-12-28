@@ -357,15 +357,16 @@ EditorTerrain.brush mode paint | brush paints <detail|color|both> | brush layer 
               strokes; the renderer's save commits colour strokes into the colormap, where clearEdits
               no longer reaches them)
 EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
-              saved with the level as its lowdetailtexture.dds. Not undoable)
+              saved with the level as its lowdetailtexture.dds. Undoable, applyLowDetailTexture <number> is
+              the replay)
 EditorTerrain.importDetailLayers <base|4|5|6> <file|-> | importColorMap <file|->
               (one TGA picture of the whole primary terrain, north at the top, square, with sides the
               terrain's patch count divides; 24- or 32-bit, or 8-bit grey. Blue, green and red hold the
               weights of layers 1 to 3 (base, which replaces them) or of layers 4 to 6 (added to what
               the terrain has). - takes the level's own BaseDetailLayers.tga, DetailLayers345.tga or
-              ColorMap.tga, the names the retail editor used. Replaces what was painted and is not
-              undoable; nothing in the level changes until it is saved. The look changes to the detail
-              layers, or to the colormap)
+              ColorMap.tga, the names the retail editor used. Replaces what was painted. Undoable,
+              applyImport <id> <before|after> is the replay. Nothing in the level changes until it
+              is saved. The look changes to the detail layers, or to the colormap)
 
 EditorGround.layers | set <layer> <property> <value> | misc <property> <value> | removeLayer <layer>
               (Editor/GroundProperties.con, saved with the level; undoable, apply <layer> <property>

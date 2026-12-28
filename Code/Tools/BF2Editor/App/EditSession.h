@@ -1400,6 +1400,13 @@ private:
     bool                          m_paintStroke = false;        // a Paint stroke is under way (no height snapshot)
     std::map<int, TerrainChange>  m_terrainChanges;
     int                           m_nextTerrainChange;
+    // The ground before and after each import (EditorTerrain.applyImport <id> before|after). The side that is left is
+    // kept again each time, so paint made in between comes back with it.
+    struct GroundImport
+    {
+        EditableTerrain::GroundMaps before, after;
+    };
+    std::vector<GroundImport>     m_groundImports;
     bool                          m_terrainTool;
 
     // Object bundles and level brushes (App/EditSessionLibrary.cpp).

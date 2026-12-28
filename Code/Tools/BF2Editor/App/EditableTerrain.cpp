@@ -763,6 +763,7 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
 
 void EditableTerrain::markCompiled()
 {
+    ++m_compiles;
     m_detailPainted.clear();
     m_colorPainted.clear();
     if (m_lowDetailTypesKnown)
@@ -819,8 +820,7 @@ bool EditableTerrain::clearEdits(TerrainPaintMode mode, std::string& result)
     return true;
 }
 
-int EditableTerrain::stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
-                                std::string& error) const
+int EditableTerrain::patchesPerSide(std::string& error) const
 {
     using namespace dice::hfe;
     if (!m_editable)
@@ -828,7 +828,6 @@ int EditableTerrain::stageTiles(const std::string& file, const std::string& leve
         error = "the terrain is not editable (start with +editableTerrain 1)";
         return 0;
     }
-    const std::string name = file.empty() ? "Levels/" + m_level + "/" + levelFile : file;
     world::IHeightmapCluster* const cluster =
         classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
     const world::IHeightmap* const heightmap = cluster ? cluster->getPrimaryHeightmap() : 0;
@@ -842,6 +841,16 @@ int EditableTerrain::stageTiles(const std::string& file, const std::string& leve
         error = "the primary heightmap does not divide into terrain patches";
         return 0;
     }
+    return patches;
+}
+
+int EditableTerrain::stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
+                                std::string& error) const
+{
+    const int patches = patchesPerSide(error);
+    if (!patches)
+        return 0;
+    const std::string name = file.empty() ? "Levels/" + m_level + "/" + levelFile : file;
     DdsImage picture;
     {
         std::string bytes;
@@ -927,6 +936,95 @@ bool EditableTerrain::importColorMap(const std::string& file, std::string& resul
     return true;
 }
 
+bool EditableTerrain::keepMaps(GroundMaps& maps, std::string& error)
+{
+    using namespace dice::hfe;
+    const int patches = patchesPerSide(error);
+    if (!patches)
+        return false;
+    const std::string kind = maps.detail ? "/Detailmaps" : "/Colormaps";
+    std::string base;
+    for (size_t i = 0; i < m_baseNames.size(); ++i)
+    {
+        const size_t at = m_baseNames[i].find(kind);
+        if (at != std::string::npos)
+            base = m_baseNames[i].substr(0, at) + "/Editor" + m_baseNames[i].substr(at);
+    }
+    if (base.empty())
+    {
+        error = "the terrain has no" + kind + " base name, so its ground could not be brought back";
+        return false;
+    }
+    const std::string root = maps.folder.empty() ? m_staging + "/undo/" + std::to_string(++m_keptMaps)
+                                                 : maps.folder.substr(0, maps.folder.size() - folderOf(base).size());
+    makeFolders(root + "/" + base);
+
+    const std::string previous = settings->stringGet(kSavePathKey, std::string());
+    settings->stringSet(kSavePathKey, root);
+    if (maps.detail)
+    {
+        // The save rebuilds the heightmap's material grid too, which is not wanted here.
+        world::IHeightmap* const heightmap =
+            static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster"))->getPrimaryHeightmap();
+        int sizeX = 0, sizeZ = 0;
+        heightmap->getSize(sizeX, sizeZ);
+        std::vector<unsigned char> materials;
+        materials.reserve(static_cast<size_t>(sizeX) * sizeZ);
+        for (int z = 0; z < sizeZ; ++z)
+            for (int x = 0; x < sizeX; ++x)
+                materials.push_back(heightmap->getMaterialFromGrid(x - sizeX / 2, z - sizeZ / 2));
+        m_editable->save("Levels/" + m_level, 2);
+        for (int z = 0; z < sizeZ; ++z)
+            for (int x = 0; x < sizeX; ++x)
+                heightmap->setMaterialInGrid(x - sizeX / 2, z - sizeZ / 2, materials[static_cast<size_t>(z) * sizeX + x]);
+    }
+    else
+        m_editable->saveEditedColorMaps();
+    settings->stringSet(kSavePathKey, previous);
+
+    for (int z = 0; z < patches; ++z)
+    {
+        for (int x = 0; x < patches; ++x)
+        {
+            char name[24];
+            std::snprintf(name, sizeof(name), maps.detail ? "%02ix%02i_1.dds" : "%02ix%02i.dds", x, z);
+            if (GetFileAttributesA((root + "/" + base + name).c_str()) == INVALID_FILE_ATTRIBUTES)
+            {
+                error = "the ground as it is now could not be kept for Undo (" + base + name + ")";
+                return false;
+            }
+        }
+    }
+    maps.folder = root + "/" + folderOf(base);
+    maps.painted = maps.detail ? m_detailPainted : m_colorPainted;
+    maps.compiles = m_compiles;
+    return true;
+}
+
+bool EditableTerrain::restoreMaps(const GroundMaps& maps, std::string& error)
+{
+    const int patches = patchesPerSide(error);
+    if (!patches)
+        return false;
+    const std::string target = maps.folder.substr(0, maps.folder.size() - 1) + ".tga";
+    if (maps.detail)
+    {
+        m_editable->importAllDetailLayers(target);
+        m_detailUnmerged.clear();
+    }
+    else
+        m_editable->importColorMap(target);
+    std::set<std::pair<int, int> >& painted = maps.detail ? m_detailPainted : m_colorPainted;
+    painted = maps.painted;
+    // The game textures were made since: every patch may differ from them.
+    if (maps.compiles != m_compiles)
+        for (int z = 0; z < patches; ++z)
+            for (int x = 0; x < patches; ++x)
+                painted.insert(std::make_pair(x - patches / 2, z - patches / 2));
+    m_painted = !m_detailPainted.empty() || !m_colorPainted.empty();
+    return true;
+}
+
 bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& result)
 {
     if (!m_editable)
@@ -947,15 +1045,33 @@ bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& 
         return false;
     }
     // A name of its own each time: the renderer keeps loaded textures by name.
-    const std::string staged = m_staging + "/lowdetailtexture_" + std::to_string(++m_lowDetailTextures) + ".dds";
-    if (!writeWhole(staged, bytes))
+    std::string own;
+    if (!m_lowDetailTextures && readEngineFile("Levels/" + m_level + "/lowdetailtexture.dds", own))
+        writeWhole(m_staging + "/lowdetailtexture_0.dds", own);
+    if (!writeWhole(m_staging + "/lowdetailtexture_" + std::to_string(m_lowDetailTextures + 1) + ".dds", bytes))
     {
-        result = "cannot write " + staged;
+        result = "cannot write into " + m_staging;
+        return false;
+    }
+    if (!showLowDetailTexture(++m_lowDetailTextures, result))
+        return false;
+    result = "low detail texture set (" + std::to_string(image.width) + " x " + std::to_string(image.height) + ")";
+    return true;
+}
+
+bool EditableTerrain::showLowDetailTexture(int number, std::string& error)
+{
+    const std::string staged = m_staging + "/lowdetailtexture_" + std::to_string(number) + ".dds";
+    std::string bytes;
+    if (!m_editable || !readWholeFile(staged, bytes))
+    {
+        error = number ? "there is no low detail texture " + std::to_string(number)
+                       : "the level had no low detail texture of its own to go back to";
         return false;
     }
     m_editable->setLowDetailTexture(staged);
-    m_lowDetailTexture = bytes;
-    result = "low detail texture set (" + std::to_string(image.width) + " x " + std::to_string(image.height) + ")";
+    m_lowDetailShown = number;
+    m_lowDetailTexture = number == m_lowDetailSaved ? std::string() : bytes;
     return true;
 }
 

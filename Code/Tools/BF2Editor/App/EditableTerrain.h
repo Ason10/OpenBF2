@@ -54,18 +54,31 @@ public:
     // sides a multiple of the patch count. Detail layers (first = 0: layers 0 to 2 replaced; first = 3 to 5: that layer
     // added): blue, green and red hold the weights of the three layers. Colour: replaces the colormaps. `file` is a path
     // on disk; empty takes the level's own BaseDetailLayers.tga, DetailLayers345.tga or ColorMap.tga, as retail did. The
-    // retail editor ran two external tools to cut the picture up; here it is cut in the staging folder. Not undoable.
+    // retail editor ran two external tools to cut the picture up; here it is cut in the staging folder.
     bool importDetailLayers(int first, const std::string& file, std::string& result);
     bool importColorMap(const std::string& file, std::string& result);
+    // The primary terrain's detail maps (all six layers) or colormaps, kept as files in the staging folder so that an
+    // import can be undone. Paint that was not merged is kept as merged paint.
+    struct GroundMaps
+    {
+        bool                           detail = true;
+        std::string                    folder;                 // empty: not kept yet
+        std::set<std::pair<int, int> > painted;                // the patches painted since the last compile
+        int                            compiles = 0;           // the compiles so far
+    };
+    bool keepMaps(GroundMaps& maps, std::string& error);
+    bool restoreMaps(const GroundMaps& maps, std::string& error);
     // Painted since the open or the last saveMaps.
     bool painted() const { return m_painted; }
 
     // The texture drawn over the distant ground (retail's Set Low Detail Texture): a DDS file on disk, shown at once and
-    // saved as the level's lowdetailtexture.dds. Not undoable.
+    // saved as the level's lowdetailtexture.dds. Each gets a number for showLowDetailTexture; 0 is the level's own.
     bool setLowDetailTexture(const std::string& file, std::string& result);
+    bool showLowDetailTexture(int number, std::string& error);
+    int  shownLowDetailTexture() const { return m_lowDetailShown; }
     // The chosen file's bytes until the level is saved; empty without a change.
     const std::string& lowDetailTexture() const { return m_lowDetailTexture; }
-    void markLowDetailTextureSaved() { m_lowDetailTexture.clear(); }
+    void markLowDetailTextureSaved() { m_lowDetailTexture.clear(); m_lowDetailSaved = m_lowDetailShown; }
 
     // The level's overgrowth (retail mode 9), through the renderer's Overgrowth rows: whether there is one to paint
     // (its rows answer only while the level has one, and its maps exist once its post-load ran with a path), its
@@ -147,6 +160,8 @@ private:
     // path to give it. Answers the patches per side, 0 with `error`.
     int stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
                    std::string& error) const;
+    // The primary heightmap's sides in patches; 0 with `error` when it does not divide.
+    int patchesPerSide(std::string& error) const;
     void loadGround(const std::string& levelPath, const std::vector<std::string>& lines);
     // The layers' low-detail types recovered from the level's game detail and low-detail maps (patchCount per side)
     // when they explain them closely; true when they were taken.
@@ -162,6 +177,8 @@ private:
     std::string                        m_lightmapBase; // the lightmap one
     std::string                        m_lowDetailTexture;      // the chosen file, not saved yet
     int                                m_lowDetailTextures = 0; // files chosen, each staged under its own name
+    int                                m_lowDetailShown = 0;    // the number of the one shown
+    int                                m_lowDetailSaved = 0;    // and of the one the level's folder holds
     bool                               m_painted = false;
     bool                               m_overgrowthPainted = false;
     std::string                        m_lastOvergrowthCommand;
@@ -169,6 +186,8 @@ private:
     std::set<std::pair<int, int> >     m_detailPainted;         // the patches (grid x, z) a detail stroke reached
     std::set<std::pair<int, int> >     m_colorPainted;          // and a colour stroke
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
+    int                                m_keptMaps = 0;          // GroundMaps folders made
+    int                                m_compiles = 0;          // markCompiled calls
     int                                m_editorColormaps = 0;   // patches given an editor colormap at open (paintable)
     GroundProperties                   m_ground;
     GroundProperties                   m_groundSaved;

@@ -1946,6 +1946,32 @@ void QuadPatchEditable::importLayerTile(int layer, const vc71::string& directory
     ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(tga));
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void QuadPatchEditable::reloadDetailMaps(const vc71::string& directory)
+{
+    for (int i = 0; i < 2; ++i)
+    {
+        vc71::string number;
+        formatString(number, "_%i", i + 1);
+        vc71::string tile(directory);
+        tile += "/tx";
+        tile += m_fileName;
+        tile += number;
+        vc71::string dds(tile);
+        dds += ".dds";
+        if (!::dice::hfe::fileManager->fileExists(::renddx9abi::makeHostString(dds)))
+            continue;
+        terrainReleaseTexture(detailMap[i]);
+        dx9rend::textureManagerEvictFromCache(detailMap[i]);
+        detailMap[i] = dx9rend::textureManagerGetTexture(tile);
+    }
+    m_detailLayersEdit.freeAll();
+    m_mergedLayers.freeAll();
+    importAllLayers();
+    rebuildLowDetailMap();
+}
+#endif
+
 // the colormap from "<directory>/tx<name>.tga" (converted into `directory`): when the
 // .dds exists the colormap is dropped (owner release + evict) and reloaded from it, the patch marked
 // edited (+0x32A) and its edit copy cleared. The .tga is deleted either way.
