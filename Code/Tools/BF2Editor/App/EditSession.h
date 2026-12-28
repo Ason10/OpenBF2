@@ -1183,6 +1183,16 @@ private:
     // createGameplayObject and createEffectArea: `effect` only for an effect area.
     bool makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
                          const dice::hfe::Vec3& position, std::string& result);
+    // Makes a template of these lines and one object of it, in the engine and in the level file. A control point id
+    // other than -1 goes on the object's own record (an object spawner's). A line the engine refuses fails the call,
+    // or is left out and added to `refused` when that is given.
+    bool makeWithTemplate(size_t file, const std::string& className, const std::string& name,
+                          const std::vector<std::pair<std::string, std::string> >& lines, const dice::hfe::Mat4& transform,
+                          int layer, int controlPointId, unsigned& id, std::string& error,
+                          std::vector<std::string>* refused = 0);
+    // Copies a layer's control points, with their spawn points and object spawners, to the active layer. The copies get
+    // templates, names and control point ids of their own. One undoable edit.
+    bool duplicateGameplayLayer(int source, std::string& result);
     // Whether a copy of the object can be made and saved: it belongs to StaticObjects.con.
     bool copyable(unsigned id, std::string& error) const;
     // Objects made as one recorded edit (duplicate, paste, replace's new half); they become the selection.

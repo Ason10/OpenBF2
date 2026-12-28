@@ -243,6 +243,8 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
         result = "new gameplay objects go to layer " + describeLayer(*target);
         return true;
     }
+    if (action == "duplicate")
+        return duplicateGameplayLayer(id, result);
     std::string label;
     if (action == "add")
     {
