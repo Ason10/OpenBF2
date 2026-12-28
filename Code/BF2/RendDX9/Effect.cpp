@@ -1209,6 +1209,17 @@ static void* compileEffectFromFileWithErrors(const char* rawPath, void** errorsO
     applyModPrefix(path, sizeof(path), rawPath);
 
     ::renddx9abi::EngineFileData file = ::renddx9abi::readEngineFile(path);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The editor's renderer only [CHOSEN, not recovered]: the retail editor keeps effects of its own, such as
+    // TerrainEditorShader.fx, in bf2editor/shaders. The mod prefix hides that folder from the loose-file search, so
+    // an effect missing under the prefix is looked up again without it.
+    if (!file.ok())
+    {
+        file = ::renddx9abi::readEngineFile(rawPath);
+        if (file.ok())
+            ::_snprintf_s(path, sizeof(path), _TRUNCATE, "%s", rawPath);
+    }
+#endif
     if (!file.ok())
     {
         ::renddx9abi::logf("compileEffectFromFile(\"%s\"): NOT FOUND through the FileManager. The "
