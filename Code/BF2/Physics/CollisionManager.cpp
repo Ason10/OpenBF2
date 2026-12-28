@@ -225,6 +225,9 @@ void CollisionManager::init()
 void CollisionManager::preLevelLoad()
 {
     init();                                                         // 0x83987DA, virtual
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    m_useDeferredLoading = true;                                    // postLevelLoad ends it
+#endif
 
     for (std::map<std::string, std::vector<CollisionMeshTemplate*>,
                   NoCaseStringCompare>::iterator it = m_collisionMeshTemplates.begin();
@@ -256,10 +259,12 @@ void CollisionManager::postLevelLoad()
     eventManager->postEvent(static_cast<EventCategory>(2), 7u,
                             const_cast<char*>("Loading Collision Meshes.."), 0.0f);
 
+#if !(defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR)
     // Prunes templates that were registered but never requested by instantiated objects.
     for (Registry::iterator it = m_collisionMeshTemplates.begin();
          it != m_collisionMeshTemplates.end(); )
         it = erase(it);
+#endif
 
     // 3. group by directory
     std::map<std::string, Registry::iterator, NoCaseStringCompare> byFolder;
@@ -267,6 +272,11 @@ void CollisionManager::postLevelLoad()
          it != m_collisionMeshTemplates.end(); ++it)
     {
         CollisionMeshTemplate* first = it->second[0];             // [0], unchecked, as read
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // [CHOSEN, not recovered] The editor keeps the unrequested entries, for objects placed later.
+        if (!first->m_loadRequested)
+            continue;
+#endif
         std::string folder = getLowerCase(getFixPath(first->m_directory, '/') + first->m_name);
         goUpInPath(folder);
         byFolder.insert(std::make_pair(folder, it));
@@ -286,6 +296,10 @@ void CollisionManager::postLevelLoad()
     for (std::map<std::string, Registry::iterator, NoCaseStringCompare>::iterator g = byFolder.begin();
          g != byFolder.end(); ++g)
         load(g->second->second);                                   // -> the parser
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    m_useDeferredLoading = false;                                  // getCollisionMeshPart loads from here on
+#endif
 
     // 6. the shipped quit-after-load tool mode
     if (*s_collisionConfigPtr)
@@ -632,6 +646,12 @@ ICollisionMesh* CollisionManager::getCollisionMeshPart(const std::string& name, 
     }
 
     std::vector<CollisionMeshTemplate*>& parts = it->second;    // unguarded in the ELF, see above
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] An object placed in an open level is not drawn without its collision mesh.
+    if (!m_useDeferredLoading && !parts.empty() && parts[0])
+        load(parts);
+#endif
 
     if (part >= static_cast<int>(parts.size()))
         parts.resize(part + 1);                                 // null-filled growth
