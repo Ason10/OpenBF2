@@ -128,6 +128,10 @@ EditorCamera.frameSelection
 
 EditorGizmo.mode <0 select | 1 move | 2 rotate> | space <0 world | 1 local>
 
+renderer.drawTerrain | drawSky | drawFog | drawRoads | drawStaticMeshes | drawBundledMeshes | drawOvergrowth |
+              drawParticles [0|1]
+              (parts of the world left out of the view; nothing is saved. Without a value: whether it is drawn)
+
 EditorView.markers <0|1> | combatAreas <0|1>       (the gameplay markers and combat areas)
 
 EditorView.panel <name> <0|1>                      (Log, Engine, Resources, Selection, Objects,

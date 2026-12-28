@@ -36,8 +36,19 @@ bool rendererGetDrawHud();
 void rendererSetDrawHud(bool on);
 int rendererGetDrawFps();
 void rendererSetDrawFps(int value);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// PostProductionFrameWork.cpp
+bool postProductionGetDrawFog();
+void postProductionSetDrawFog(bool on);
+#endif
 
 namespace {
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The parts of the world the editor's Render menu shows and hides.
+template <DrawPart part> bool getDrawPart()        { return rendererGetDrawPart(part); }
+template <DrawPart part> void setDrawPart(bool on) { rendererSetDrawPart(part, on); }
+#endif
 
 // Stands in for the original's file-scope list (the static at 0x10241668).
 const char kRendererConsoleTag[] = "dx9rend.renderer";
@@ -140,6 +151,25 @@ BF2_CONSOLE_PROPERTY_FN(forceBundledMeshLod, int, g_Renderer != 0,
 // drawHud - ctor 0x1005CB70 (type "bool"), active while g_Renderer exists (0x1005B930).
 BF2_CONSOLE_PROPERTY_FN(drawHud, bool, g_Renderer != 0,
                         rendererGetDrawHud(), rendererSetDrawHud, kRendererConsoleTag)
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+BF2_CONSOLE_PROPERTY_FN(drawTerrain, bool, g_Renderer != 0,
+                        getDrawPart<DrawTerrain>(), setDrawPart<DrawTerrain>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawSky, bool, g_Renderer != 0,
+                        getDrawPart<DrawSky>(), setDrawPart<DrawSky>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawRoads, bool, g_Renderer != 0,
+                        getDrawPart<DrawRoads>(), setDrawPart<DrawRoads>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawStaticMeshes, bool, g_Renderer != 0,
+                        getDrawPart<DrawStaticMeshes>(), setDrawPart<DrawStaticMeshes>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawBundledMeshes, bool, g_Renderer != 0,
+                        getDrawPart<DrawBundledMeshes>(), setDrawPart<DrawBundledMeshes>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawOvergrowth, bool, g_Renderer != 0,
+                        getDrawPart<DrawOvergrowth>(), setDrawPart<DrawOvergrowth>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawParticles, bool, g_Renderer != 0,
+                        getDrawPart<DrawParticles>(), setDrawPart<DrawParticles>, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawFog, bool, g_Renderer != 0,
+                        postProductionGetDrawFog(), postProductionSetDrawFog, kRendererConsoleTag)
+#endif
 
 BF2_CONSOLE_OBJECT("renderer", 1, 0)
 BF2_CONSOLE_PROPERTY_FN(drawFps, int, g_Renderer != 0,
