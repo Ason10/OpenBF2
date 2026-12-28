@@ -871,11 +871,12 @@ void ClassicLayout::spawnerEntries(EditSession& session, const std::vector<EditS
 }
 
 // The supply line from the selected control point to the one right-clicked, for either team.
-void ClassicLayout::connectEntries(EditSession& session, const std::vector<EditSession::SupplyPoint>& supply,
+void ClassicLayout::connectEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints,
+                                   const std::vector<EditSession::SupplyPoint>& supply,
                                    const EditSession::SupplyPoint& selected)
 {
     const EditSession::LevelObjectRow* const other =
-        m_menuOnGround ? session.nearestOwner(session.controlPoints(), m_menuPoint, selected.layer) : 0;
+        m_menuOnGround ? session.nearestOwner(controlPoints, m_menuPoint, selected.layer) : 0;
     if (!other || selected.group < 0 || other->name == selected.name)
         return;
     for (size_t i = 0; i < supply.size(); ++i)
@@ -955,7 +956,7 @@ void ClassicLayout::viewportMenu()
             run("EditorGameplay.ungroupControlPoints", "supply");
         if (item("Disconnect All Supply Lines", "", false, grouped))
             run("EditorGameplay.disconnectSupply " + std::to_string(supply[i].group), "supply");
-        connectEntries(*s, supply, supply[i]);
+        connectEntries(*s, controlPoints, supply, supply[i]);
         ImGui::Separator();
         break;
     }
