@@ -5,15 +5,17 @@
 // system with an editable one (UndergrowthSystemEditable). The editor keeps the level's density map itself
 // (Framework/UndergrowthMap) and paints it as the 2006 editable's paint hook did - a disc of one material
 // id, or 0 - one undoable edit per stroke, and writes Undergrowth.raw whole with the level. The renderer
-// keeps the map it loaded, so the painted undergrowth grows when the level loads again.
+// loads the edited files again after each edit, from a staging folder, so what is painted grows at once.
 // Editor-only code (D3).
 #include "Framework/EditorConfig.h"
 #include "App/EditSession.h"
 
 #include "App/LevelDocument.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SourceControl.h"
+#include "App/StagingFolder.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -51,6 +53,9 @@ bool EditSession::loadUndergrowth(std::string& error)
     std::string why;
     if (ObjectLibrary::readTextFile(folder + "Undergrowth.cfg", config, why) && !m_undergrowthConfig.parse(config, why))
         logLine(LogLevel::Warning, "undergrowth: Undergrowth.cfg: %s", why.c_str());
+    std::string data;
+    if (ObjectLibrary::readTextFile(folder + "Undergrowth.dat", data, why) && !m_undergrowthData.parse(data, why))
+        logLine(LogLevel::Warning, "undergrowth: %s", why.c_str());
     m_undergrowthSaved = raw;
     m_undergrowthConfigSaved = m_undergrowthConfig.render();
     m_undergrowthLoaded = true;
@@ -59,6 +64,40 @@ bool EditSession::loadUndergrowth(std::string& error)
                   m_undergrowth.size(), static_cast<unsigned>(m_undergrowthConfig.materials.size()));
     logLine(LogLevel::Info, "undergrowth: %s", text);
     return true;
+}
+
+// The renderer's undergrowth loaded again from the maps and settings as they are edited. The level's own files stay as
+// they are until it is saved.
+void EditSession::growUndergrowth()
+{
+    std::string levelDirectory, levelPath, error;
+    if (!lightingLevel(levelDirectory, levelPath, error)
+        || (m_undergrowthStaging.empty() && !makeStagingFolder("undergrowth", m_undergrowthStaging, error)))
+    {
+        logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", error.c_str());
+        return;
+    }
+    if (!m_undergrowthData.loaded())
+    {
+        logLine(LogLevel::Warning, "undergrowth: not shown as edited: the level has no readable Undergrowth.dat");
+        return;
+    }
+    if (undergrowthConfigChanged() && !m_undergrowthData.apply(m_undergrowthConfig, error))
+        logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
+    const std::string staged = m_undergrowthStaging + "/" + levelPath + "/";
+    if (!ObjectLibrary::writeTextFile(staged + "Undergrowth.raw", m_undergrowth.bytes(), error)
+        || !ObjectLibrary::writeTextFile(staged + "Undergrowth.cfg", m_undergrowthConfig.render(), error)
+        || !ObjectLibrary::writeTextFile(staged + "Undergrowth.dat", m_undergrowthData.render(), error))
+    {
+        logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", error.c_str());
+        return;
+    }
+    const StagingRedirect redirect(m_undergrowthStaging);
+    // The simple shader has the ground colour in its vertices, read as DXT1, which the editable terrain does not use.
+    runConsoleLine("undergrowth.simpleShaderEnable 0");
+    const ConsoleLineResult loaded = runConsoleLine("undergrowth.load " + levelPath + "/");
+    if (loaded.failed)
+        logLine(LogLevel::Warning, "undergrowth: undergrowth.load: %s", loaded.output.c_str());
 }
 
 const UndergrowthMap* EditSession::undergrowthMap()
@@ -102,7 +141,8 @@ bool EditSession::recordUndergrowthConfig(const std::string& before, const std::
     entry.undoScript = line;
     m_history.record(entry);
     logLine(LogLevel::Info, "edit: %s", label.c_str());
-    result = label + " (Undergrowth.cfg; the undergrowth takes it when the level loads again)";
+    result = label;
+    growUndergrowth();
     return true;
 }
 
@@ -208,7 +248,10 @@ bool EditSession::applyUndergrowthConfig(int id, const std::string& state, std::
         error = "no Undergrowth.cfg edit with that id, or the state is not before or after";
         return false;
     }
-    return m_undergrowthConfig.parse(state == "after" ? found->second.second : found->second.first, error);
+    if (!m_undergrowthConfig.parse(state == "after" ? found->second.second : found->second.first, error))
+        return false;
+    growUndergrowth();
+    return true;
 }
 
 bool EditSession::undergrowthInfo(std::string& result)
@@ -335,6 +378,7 @@ void EditSession::endUndergrowthStroke()
     // Made already, stroke by stroke, so the history records it as done.
     m_history.record(entry);
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    growUndergrowth();
 }
 
 bool EditSession::undergrowthDab(float x, float z, bool erase, std::string& result)
@@ -361,6 +405,7 @@ bool EditSession::applyUndergrowthChange(int id, const std::string& state, std::
         return false;
     }
     m_undergrowth.apply(found->second, state == "after");
+    growUndergrowth();
     return true;
 }
 
@@ -377,6 +422,11 @@ void EditSession::planUndergrowth(SavePlan& plan)
         part.add(configPath, text);
         part.onWritten([this, text]() { m_undergrowthConfigSaved = text; });
         answer = "saved " + configPath;
+        std::string error;
+        if (m_undergrowthData.apply(m_undergrowthConfig, error))
+            part.add(m_document->levelDirectory() + "Undergrowth.dat", m_undergrowthData.render());
+        else
+            answer += " but not Undergrowth.dat, which the game reads the plants from: " + error;
     }
     if (m_undergrowth.bytes() != m_undergrowthSaved)
     {
