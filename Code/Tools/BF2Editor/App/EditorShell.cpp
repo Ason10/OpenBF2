@@ -156,9 +156,12 @@ void EditorShell::draw(const ShellStatus& status)
     // The central node passes through: nothing is drawn there, so the scene behind it stays visible.
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiID dockspace = ImGui::GetID("BF2EditorDockSpace");
-    if (!ImGui::DockBuilderGetNode(dockspace))
+    // A minimised window has no area to lay out: the first-run layout waits until it is restored.
+    const bool hasArea = viewport->WorkSize.x > 0.0f && viewport->WorkSize.y > 0.0f;
+    if (hasArea && !ImGui::DockBuilderGetNode(dockspace))
         buildDefaultLayout(dockspace, viewport);
-    ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (ImGui::DockBuilderGetNode(dockspace))
+        ImGui::DockSpaceOverViewport(dockspace, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
     const ImGuiDockNode* centre = ImGui::DockBuilderGetCentralNode(dockspace);
     m_view[0] = centre ? centre->Pos.x : viewport->WorkPos.x;
     m_view[1] = centre ? centre->Pos.y : viewport->WorkPos.y;
