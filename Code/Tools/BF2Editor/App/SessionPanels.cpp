@@ -1126,9 +1126,11 @@ void SessionPanels::drawCombatAreas(EditSession& session)
             std::snprintf(line, sizeof(line), "EditorCombatArea.set %s inverted %d", area.name.c_str(), inverted ? 1 : 0);
             session.runCommand(line, "combat areas");
         }
-        ImGui::TextDisabled("%u points: drag one in the view to move it, Alt+click an edge to add one, Delete",
-                            static_cast<unsigned>(area.points.size()));
-        ImGui::TextDisabled("removes the selected one.");
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%u points: drag one in the view to move it, Alt+click an edge to add one, %s removes the "
+                            "selected one.", static_cast<unsigned>(area.points.size()),
+                            session.combatAreaToolActive() ? "Backspace" : "Delete");
+        ImGui::PopTextWrapPos();
         ImGui::BeginChild("areaPoints", ImVec2(0, 150.0f), ImGuiChildFlags_Borders);
         for (size_t i = 0; i < area.points.size(); ++i)
         {

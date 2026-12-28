@@ -2481,6 +2481,24 @@ bool EditSession::combatAreaInfo(const std::string& name, std::string& result)
 
 bool EditSession::createCombatArea(const std::string& name, const Vec3& centre, float size, std::string& result)
 {
+    if (!(size > 1.0f))
+    {
+        result = "a new combat area needs a size above 1 m";
+        return false;
+    }
+    // [CHOSEN] a square around the point, its corners the first four points.
+    const float h = size * 0.5f;
+    std::vector<std::pair<float, float> > points;
+    points.push_back(std::make_pair(centre.x - h, centre.z - h));
+    points.push_back(std::make_pair(centre.x + h, centre.z - h));
+    points.push_back(std::make_pair(centre.x + h, centre.z + h));
+    points.push_back(std::make_pair(centre.x - h, centre.z + h));
+    return createCombatAreaOf(name, points, result);
+}
+
+bool EditSession::createCombatAreaOf(const std::string& name, const std::vector<std::pair<float, float> >& points,
+                                     std::string& result)
+{
     LevelObjectFile::CombatAreaData existing;
     if (!combatAreaEditable(name, false, existing, result))
         return false;
@@ -2489,20 +2507,10 @@ bool EditSession::createCombatArea(const std::string& name, const Vec3& centre, 
         result = "a combat area named '" + name + "' exists already";
         return false;
     }
-    if (!(size > 1.0f))
-    {
-        result = "a new combat area needs a size above 1 m";
-        return false;
-    }
-    // [CHOSEN] a square around the point, its corners the first four points, on the layer the
-    // level's other areas use (else the gameplay layer's objects').
+    // [CHOSEN] on the layer the level's other areas use (else the gameplay layer's objects').
     LevelObjectFile::CombatAreaData area;
     area.name = name;
-    const float h = size * 0.5f;
-    area.points.push_back(std::make_pair(centre.x - h, centre.z - h));
-    area.points.push_back(std::make_pair(centre.x + h, centre.z - h));
-    area.points.push_back(std::make_pair(centre.x + h, centre.z + h));
-    area.points.push_back(std::make_pair(centre.x - h, centre.z + h));
+    area.points = points;
     size_t file = 0;
     m_document->gameplayFile(file);
     const std::vector<LevelObjectFile::CombatAreaData> areas = combatAreas();
@@ -2524,6 +2532,65 @@ bool EditSession::createCombatArea(const std::string& name, const Vec3& centre, 
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
     result = entry.label + " (" + m_document->fileName(file) + ")";
     return true;
+}
+
+bool EditSession::setCombatAreaTool(bool on, std::string& result)
+{
+    m_combatAreaTool = on;
+    m_combatOutline.clear();
+    if (on && !setCombatAreasShown(true, result))
+        return false;
+    result = on ? "combat area tool on: click a point to select its area, Alt+click the ground to draw a new one"
+                : "combat area tool off";
+    return true;
+}
+
+bool EditSession::addCombatOutlinePoint(float x, float z, std::string& result)
+{
+    if (!m_combatAreaTool)
+    {
+        result = "the combat area tool is off (EditorCombatArea.tool 1)";
+        return false;
+    }
+    m_combatOutline.push_back(std::make_pair(x, z));
+    m_activeCombatArea.clear();
+    m_activeCombatPoint = -1;
+    result = "point " + std::to_string(m_combatOutline.size()) + " of the new combat area";
+    return true;
+}
+
+bool EditSession::undoCombatOutlinePoint(std::string& result)
+{
+    if (m_combatOutline.empty())
+    {
+        result = "no new combat area is being drawn";
+        return false;
+    }
+    m_combatOutline.pop_back();
+    result = std::to_string(m_combatOutline.size()) + " points in the new combat area";
+    return true;
+}
+
+bool EditSession::closeCombatOutline(std::string& result)
+{
+    if (m_combatOutline.size() < 3)
+    {
+        result = "a new combat area needs at least three points";
+        return false;
+    }
+    if (!createCombatAreaOf(freeCombatAreaName(), m_combatOutline, result))
+        return false;
+    m_combatOutline.clear();
+    return true;
+}
+
+std::string EditSession::freeCombatAreaName()
+{
+    LevelObjectFile::CombatAreaData area;
+    int number = 0;
+    while (engineCombatArea("CombatArea_" + std::to_string(number), area))
+        ++number;
+    return "CombatArea_" + std::to_string(number);
 }
 
 bool EditSession::copyCombatArea(const std::string& name, std::string& result)

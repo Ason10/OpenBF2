@@ -290,6 +290,17 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         m_pressed = false;
         handleSplines(session, viewProjection);
     }
+    else if (session.combatAreaToolActive())
+    {
+        // The combat area tool has the mouse: no gizmo, no object picks.
+        if (m_dragging)
+            finishDrag(session);
+        m_soundDrag = false;
+        m_gizmoShown = false;
+        m_pressed = false;
+        if (!handleCombatAreas(session, viewProjection))
+            handleCombatAreaTool(session, viewProjection);
+    }
     // The template preview's parts take a press first while they are shown: a mark picks a part, and a picked part
     // has the gizmo.
     else if (handlePreviewParts(session, worldToView, projection->m, viewProjection))
@@ -537,6 +548,87 @@ void ViewportTools::drawCombatAreas(EditSession& session, const float viewProjec
                 list->AddCircle(at, 9.0f, IM_COL32(255, 170, 40, 255), 16, 2.0f);
         }
     }
+    // The new area being drawn, its first point ringed: a click there closes it.
+    const std::vector<std::pair<float, float> >& outline = session.combatOutline();
+    ImVec2 previous;
+    bool previousVisible = false;
+    for (size_t i = 0; i < outline.size(); ++i)
+    {
+        ImVec2 at;
+        const bool visible = areaPointOnScreen(session, outline[i], viewProjection, at);
+        if (visible && previousVisible)
+            list->AddLine(previous, at, IM_COL32(255, 255, 255, 255), 2.0f);
+        if (visible)
+            list->AddCircleFilled(at, 4.0f, IM_COL32(255, 255, 255, 255));
+        if (visible && i == 0)
+            list->AddCircle(at, 9.0f, IM_COL32(255, 170, 40, 255), 16, 2.0f);
+        previous = at;
+        previousVisible = visible;
+    }
+}
+
+void ViewportTools::handleCombatAreaTool(EditSession& session, const float viewProjection[16])
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    if (pointerOverUi() || ImGui::GetDragDropPayload())
+        return;
+    const auto onPoint = [&](const std::pair<float, float>& point) {
+        ImVec2 at;
+        if (!areaPointOnScreen(session, point, viewProjection, at))
+            return false;
+        const float dx = at.x - io.MousePos.x, dy = at.y - io.MousePos.y;
+        return dx * dx + dy * dy <= kCentreRadius * kCentreRadius;
+    };
+    char line[200];
+    const std::vector<std::pair<float, float> >& outline = session.combatOutline();
+    if (!io.WantTextInput && !io.KeyAlt)
+    {
+        if (!outline.empty() && ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+        {
+            session.runCommand("EditorCombatArea.outlineClose", "combat area tool");
+            return;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+        {
+            if (!outline.empty())
+                session.runCommand("EditorCombatArea.outlineUndo", "combat area tool");
+            else if (session.activeCombatPoint() >= 0)
+            {
+                std::snprintf(line, sizeof(line), "EditorCombatArea.removePoint %s %d", session.activeCombatArea().c_str(),
+                              session.activeCombatPoint());
+                session.runCommand(line, "combat area tool");
+            }
+            return;
+        }
+    }
+    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        return;
+    if (io.KeyAlt)
+    {
+        float at[3];
+        if (outline.size() >= 3 && onPoint(outline[0]))
+            session.runCommand("EditorCombatArea.outlineClose", "combat area tool");
+        else if (session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
+        {
+            std::snprintf(line, sizeof(line), "EditorCombatArea.outlineAdd %.3f %.3f", at[0], at[2]);
+            session.runCommand(line, "combat area tool");
+        }
+        return;
+    }
+    // A point of any area selects that area; a click anywhere else deselects.
+    session.selection().clear();
+    const std::vector<LevelObjectFile::CombatAreaData> areas = EditSession::combatAreas();
+    for (size_t a = 0; a < areas.size(); ++a)
+        for (size_t i = 0; i < areas[a].points.size(); ++i)
+            if (onPoint(areas[a].points[i]))
+            {
+                std::string result;
+                session.selectCombatArea(areas[a].name, static_cast<int>(i), result);
+                handleCombatAreas(session, viewProjection);     // the same press drags the point
+                return;
+            }
+    if (!session.activeCombatArea().empty())
+        session.runCommand("EditorCombatArea.deselect", "combat area tool");
 }
 
 bool ViewportTools::handleCombatAreas(EditSession& session, const float viewProjection[16])
@@ -1854,7 +1946,12 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
     if (pressed("edit.delete"))
     {
         // A selected combat area point goes before any object: clicking the point cleared the objects.
-        if (session.activeCombatPoint() >= 0 && !session.activeCombatArea().empty())
+        if (session.combatAreaToolActive())
+        {
+            if (!session.activeCombatArea().empty())
+                session.runCommand("EditorCombatArea.delete " + session.activeCombatArea(), "combat area tool");
+        }
+        else if (session.activeCombatPoint() >= 0 && !session.activeCombatArea().empty())
         {
             char line[200];
             std::snprintf(line, sizeof(line), "EditorCombatArea.removePoint %s %d", session.activeCombatArea().c_str(),

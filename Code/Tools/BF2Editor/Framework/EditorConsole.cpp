@@ -1685,6 +1685,15 @@ std::string viewOverlay(const std::string& name, const std::string& value) { ret
 std::string helpDocumentsList() { return hostToolAction("helpDocuments", ""); }
 std::string helpOpen(const std::string& name) { return hostToolAction("helpOpen", name); }
 std::string helpDescribe(const std::string& command) { return hostToolAction("helpDescribe", command); }
+std::string combatTool(int on) { return hostToolAction("areaTool", on ? "1" : "0"); }
+std::string combatOutlineAdd(float x, float z)
+{
+    char text[64];
+    std::snprintf(text, sizeof(text), "%.3f %.3f", x, z);
+    return hostToolAction("areaOutlineAdd", text);
+}
+std::string combatOutlineUndo() { return hostToolAction("areaOutlineUndo", ""); }
+std::string combatOutlineClose() { return hostToolAction("areaOutlineClose", ""); }
 std::string combatCopy(const std::string& name) { return hostToolAction("copyArea", name); }
 std::string gameplaySelectSpawners() { return hostToolAction("selectSpawners", ""); }
 std::string gameplaySupplyGroups() { return hostToolAction("supplyGroups", ""); }
@@ -2980,6 +2989,10 @@ BF2_CONSOLE_METHOD_0_RET_ACTIVE(list, combatList, std::string, g_commands != 0, 
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(info, combatInfo, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(create, combatCreate, std::string, g_commands != 0, std::string, Vec3, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(createHere, combatCreateHere, std::string, g_commands != 0, std::string, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(tool, combatTool, std::string, g_commands != 0, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(outlineAdd, combatOutlineAdd, std::string, g_commands != 0, float, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(outlineUndo, combatOutlineUndo, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(outlineClose, combatOutlineClose, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(copy, combatCopy, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(paste, combatPaste, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(delete, combatDelete, std::string, g_commands != 0, std::string, kEditorConsoleTag)

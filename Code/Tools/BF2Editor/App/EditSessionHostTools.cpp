@@ -788,6 +788,18 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         result = argument + ": " + (description->empty() ? std::string("(no description)") : *description);
         return true;
     }
+    if (action == "areaTool")
+        return setCombatAreaTool(argument == "1", result);
+    if (action == "areaOutlineAdd")
+    {
+        float x = 0.0f, z = 0.0f;
+        std::istringstream(argument) >> x >> z;
+        return addCombatOutlinePoint(x, z, result);
+    }
+    if (action == "areaOutlineUndo")
+        return undoCombatOutlinePoint(result);
+    if (action == "areaOutlineClose")
+        return closeCombatOutline(result);
     if (action == "copyArea")
         return copyCombatArea(argument, result);
     if (action == "pasteArea")
