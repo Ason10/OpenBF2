@@ -310,6 +310,9 @@ void videoOptionsChangeResolution(VideoOptions* vo, const Mode40* mode)
             0.0f, 0.0f, width, height);                                                 // +0x50, +0x10
     }
 
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] Not in the editor: its window is created at the right size, and this call would change
+    // the size and raise the window.
     // 8 - the three metrics in this order, then the resize. The
     //     sizing frame is added whatever the window's style (a fixed-frame or fullscreen popup
     //     window gets the same arithmetic), and hWndInsertAfter is 0 (HWND_TOP) without
@@ -321,6 +324,7 @@ void videoOptionsChangeResolution(VideoOptions* vo, const Mode40* mode)
     const int windowHeight = caption + sizeFrameY * 2 + b->modeHeight;
     ::SetWindowPos(static_cast<HWND>(*b->hwndFirst), 0, 0, 0, windowWidth, windowHeight,
                    SWP_NOMOVE);                                         // window list unguarded
+#endif
 
     // 9 - EventManager (PE +0x10) postEvent(11, 3, 0, 0.0f). With no delay
     //     and no dispatch in progress the host delivers it at once, to every category-11 handler.
