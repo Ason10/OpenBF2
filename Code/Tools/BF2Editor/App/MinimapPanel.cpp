@@ -112,10 +112,11 @@ bool MinimapPanel::load(IDirect3DDevice9* device, const std::string& level, cons
     for (int i = 0; i < 4; ++i)
         m_bounds[i] = bounds[i];
     m_shown.clear();
-    // The editor's own picture when the level has one (the retail navigator's), else the HUD map.
-    const std::string picture = "Levels/" + level + "/minimap.dds";
-    if (dice::hfe::io::fileManager && !dice::hfe::io::fileManager->fileExistsEx(picture, false).empty() && loadFile(picture))
-        return true;
+    // The editor's own picture when the level has one: this editor's capture, then the Editor folder's, else the HUD map.
+    const std::string pictures[] = { "Levels/" + level + "/minimap.dds", "Levels/" + level + "/Editor/minimap.dds" };
+    for (const std::string& picture : pictures)
+        if (dice::hfe::io::fileManager && !dice::hfe::io::fileManager->fileExistsEx(picture, false).empty() && loadFile(picture))
+            return true;
     return loadFile("Levels/" + level + "/Hud/Minimap/ingameMap.dds");
 }
 
