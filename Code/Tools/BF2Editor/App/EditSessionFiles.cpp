@@ -39,6 +39,28 @@ bool readFileBytes(const std::string& path, std::string& bytes)
     return ok;
 }
 
+// buildNewLevel with the terrain LOD block of the first level under `levels` that has a usable loose terraindata.raw: the
+// block is the same in every such file of the 128-cell patch grid.
+bool buildFromAnyLevel(const std::string& levels, const NewLevelSettings& settings, const NewLevelContent& content,
+                       std::vector<NewLevelFile>& files, std::string& error)
+{
+    error = "no level under " + levels + " has a loose terraindata.raw to take the terrain LOD block from";
+    WIN32_FIND_DATAA found;
+    const HANDLE h = FindFirstFileA((levels + "/*").c_str(), &found);
+    if (h == INVALID_HANDLE_VALUE)
+        return false;
+    bool built = false;
+    do
+    {
+        std::string bytes;
+        TerrainRawFile lodSource;
+        built = readFileBytes(levels + "/" + found.cFileName + "/terraindata.raw", bytes)
+                && lodSource.parse(bytes, error) && buildNewLevel(settings, content, lodSource, files, error);
+    } while (!built && FindNextFileA(h, &found));
+    FindClose(h);
+    return built;
+}
+
 } // namespace
 
 bool EditSession::packLevel(const std::string& modFolder, std::string& result)
@@ -158,33 +180,26 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
 {
     NewLevelSettings settings;
     settings.name = name;
+    char team1[64] = "", team2[64] = "";
     if (_stricmp(terrain.c_str(), "default") != 0)
     {
         char tail = 0;
-        if (std::sscanf(terrain.c_str(), "%d/%d/%d/%d%c", &settings.size, &settings.scale, &settings.defaultHeight,
-                        &settings.lowResSize, &tail) != 4)
+        const int read = std::sscanf(terrain.c_str(), "%d/%d/%d/%d/%63[^/]/%63[^/]%c", &settings.size, &settings.scale,
+                                     &settings.defaultHeight, &settings.lowResSize, team1, team2, &tail);
+        if (read != 4 && read != 6)
         {
-            result = "the terrain is size/scale/height/lowResSize (for example 1024/2/25/256) or default";
+            result = "the terrain is size/scale/height/lowResSize (for example 1024/2/25/256), with /faction1/faction2 "
+                     "after it for a mod with factions, or default";
             return false;
         }
     }
     std::string error;
-    if (!checkNewLevelSettings(settings, error))
+    if (!checkNewLevelSettings(settings, error) || !applyModFactions(m_modFolder, team1, team2, settings, error))
     {
         result = error;
         return false;
     }
-    if (!m_document || !m_document->isOpen())
-    {
-        result = "no level document: a new level is made beside the open one";
-        return false;
-    }
-    // "mods/<mod>/Levels/<open>/" -> the open level's folder and the Levels folder holding it.
-    std::string relative = m_document->levelDirectory();
-    while (!relative.empty() && (relative[relative.size() - 1] == '/' || relative[relative.size() - 1] == '\\'))
-        relative.erase(relative.size() - 1);
-    const size_t slash = relative.find_last_of("/\\");
-    const std::string parent = slash == std::string::npos ? std::string(".") : relative.substr(0, slash);
+    const std::string parent = m_modFolder + "/Levels";
     char target[MAX_PATH];
     if (!GetFullPathNameA((parent + "/" + name).c_str(), MAX_PATH, target, 0))
     {
@@ -208,16 +223,8 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
             return false;
         }
     }
-    // The terrain LOD block, the same in every terraindata.raw of the 128-cell patch grid: the open level's.
-    std::string bytes;
-    TerrainRawFile lodSource;
-    if (!readFileBytes(relative + "/terraindata.raw", bytes) || !lodSource.parse(bytes, error))
-    {
-        result = "the open level has no loose terraindata.raw to take the terrain LOD block from";
-        return false;
-    }
     std::vector<NewLevelFile> files;
-    if (!buildNewLevel(settings, content, lodSource, files, error) || !writeNewLevel(target, files, error))
+    if (!buildFromAnyLevel(parent, settings, content, files, error) || !writeNewLevel(target, files, error))
     {
         result = error;
         return false;

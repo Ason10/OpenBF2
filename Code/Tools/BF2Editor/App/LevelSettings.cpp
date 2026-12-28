@@ -17,6 +17,9 @@ typedef LevelSettingsFile LSF;
 // The rows the Level settings panel shows, in its order. The labels are the editor's own.
 const SettingSpec kSettings[] = {
     // Init.con: the teams
+    // A mod with shared faction scripts names its teams' factions here instead of the rows below.
+    { "team1.faction", "Teams", "Team 1 faction", "Init.con", "run", "../../Factions/faction_init.con 1", LSF::Always, 0, SettingKind::Quoted, 0, false },
+    { "team2.faction", "Teams", "Team 2 faction", "Init.con", "run", "../../Factions/faction_init.con 2", LSF::Always, 0, SettingKind::Quoted, 0, false },
     { "team1.name", "Teams", "Team 1 name", "Init.con", "gameLogic.setTeamName", "1", LSF::Always, 0, SettingKind::Quoted, 0, false },
     { "team2.name", "Teams", "Team 2 name", "Init.con", "gameLogic.setTeamName", "2", LSF::Always, 0, SettingKind::Quoted, 0, false },
     { "team1.language", "Teams", "Team 1 language", "Init.con", "gameLogic.setTeamLanguage", "1", LSF::Always, 0, SettingKind::Quoted, 0, false },

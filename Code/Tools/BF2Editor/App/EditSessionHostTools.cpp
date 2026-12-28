@@ -806,17 +806,10 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return pasteCombatArea(argument, result);
     if (action == "levels" || action == "open")
     {
-        std::string levelDir, levelPath, error;
-        lightingLevel(levelDir, levelPath, error);
-        // mods/<mod>/Levels/<name>/: the level folders beside the open one.
-        std::string levels = levelDir;
-        while (!levels.empty() && (levels[levels.size() - 1] == '/' || levels[levels.size() - 1] == '\\'))
-            levels.erase(levels.size() - 1);
-        const size_t slash = levels.find_last_of("/\\");
-        levels = slash == std::string::npos ? std::string() : levels.substr(0, slash);
+        const std::string levels = m_modFolder + "/Levels";
         std::vector<std::string> names;
         WIN32_FIND_DATAA found;
-        HANDLE h = levels.empty() ? INVALID_HANDLE_VALUE : FindFirstFileA((levels + "/*").c_str(), &found);
+        HANDLE h = FindFirstFileA((levels + "/*").c_str(), &found);
         if (h != INVALID_HANDLE_VALUE)
         {
             do

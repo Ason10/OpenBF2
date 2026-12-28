@@ -257,6 +257,8 @@ void checkSwitchRules()
           == "+loadMod bf2 +loadLevel Strike_at_Karkand +szx 1600 +gameMode gpm_coop +layerSize 16");
     CHECK(relaunchCommandLine("+loadLevel \"My Level\" +windowHidden", "sp1", 32)
           == "+loadLevel \"My Level\" +windowHidden +gameMode sp1 +layerSize 32");
+    CHECK(relaunchCommandLine("+szx 1600", "", 0, "New_Level") == "+szx 1600 +loadLevel New_Level");
+    CHECK(relaunchCommandLine("+loadMod bf2", "", 0, "", "xpack") == "+loadMod xpack");
     o = parseCommandLine("+cameraAt 1,2,3,4");
     CHECK(hasText(o.errors, "+cameraAt takes x,y,z,yaw,pitch") && !o.cameraGiven);
     o = parseCommandLine("+cameraAt 1,2,3,4,5,6");
@@ -3418,6 +3420,98 @@ void checkTerrainLowDetail()
     }
 }
 
+// A new level's Init.con in a mod with shared faction scripts, and its five usual sizes compiled. With
+// BF2EDITOR_NEWLEVEL_MOD (a mod folder) set, every script such a level runs by a path outside itself exists in that mod.
+void checkNewLevelFactions(NewLevelSettings settings, const NewLevelContent& content, const TerrainRawFile& lod)
+{
+    const auto script = [](const std::vector<NewLevelFile>& files, const std::string& path) {
+        for (size_t i = 0; i < files.size(); ++i)
+            if (files[i].path == path)
+                return *files[i].bytes;
+        return std::string();
+    };
+    std::string error;
+    std::vector<NewLevelFile> files;
+    char tempRoot[MAX_PATH];
+    if (GetTempPathA(MAX_PATH, tempRoot))
+    {
+        const std::string mod = std::string(tempRoot) + "bf2editor_newlevelmod_" + std::to_string(GetCurrentProcessId());
+        const std::string factionScript = mod + "/Factions/faction_init.con";
+        CreateDirectoryA(mod.c_str(), 0);
+        NewLevelSettings plain = settings;
+        CHECK(modFactions(mod).empty() && applyModFactions(mod, "", "", plain, error) && plain.factions[0].empty());
+        CHECK(!applyModFactions(mod, "red", "blue", plain, error));
+        CreateDirectoryA((mod + "/Factions").c_str(), 0);
+        FILE* const file = std::fopen(factionScript.c_str(), "wb");
+        CHECK(file != 0);
+        if (file)
+        {
+            std::fputs("if v_arg2 == \"red\"\r\nelseIf v_arg2 == \"red_sp\"\r\nelseIf v_arg2 == \"blue\"\r\nendIf\r\n", file);
+            std::fclose(file);
+        }
+        const std::vector<std::string> names = modFactions(mod);
+        CHECK(names.size() == 2 && names[0] == "red" && names[1] == "blue");
+        NewLevelSettings chosen = settings;
+        CHECK(applyModFactions(mod, "blue", "red", chosen, error) && chosen.factions[0] == "blue"
+              && chosen.factions[1] == "red" && !chosen.coop && !chosen.lockDistances);
+        CHECK(!applyModFactions(mod, "blue", "green", chosen, error) && error.find("green") != std::string::npos);
+        DeleteFileA(factionScript.c_str());
+        RemoveDirectoryA((mod + "/Factions").c_str());
+        RemoveDirectoryA(mod.c_str());
+    }
+
+    settings.factions[0] = "red";
+    settings.factions[1] = "blue";
+    settings.lockDistances = settings.coop = true;
+    CHECK(buildNewLevel(settings, content, lod, files, error));
+    const std::string init = script(files, "Init.con"), coop = script(files, "init_sp.con");
+    CHECK(init.find("run ../../Factions/faction_init.con 1 \"red\"\r\nrun ../../Factions/faction_init.con 2 \"blue\"\r\n")
+              != std::string::npos
+          && init.find("setTeamName") == std::string::npos && init.find("setKit") == std::string::npos
+          && init.find("GameLogic.MaximumLevelViewDistance 850\r\nrun ../../objects/weapons/common/lockDistances.tweak v_arg1\r\n")
+              != std::string::npos
+          && init.find("\t\tinclude init_sp.con\r\n") != std::string::npos);
+    CHECK(coop.find("faction_init.con 1 \"red_sp\"\r\n") != std::string::npos
+          && coop.find("faction_init.con 2 \"blue_sp\"\r\n") != std::string::npos);
+    LevelSettingsFile edited;
+    edited.parse(init);
+    std::string value;
+    CHECK(edited.value("run", "../../Factions/faction_init.con 2", LevelSettingsFile::Always, value) && value == "\"blue\"");
+
+    const int sizes[][2] = { { 1024, 4 }, { 1024, 2 }, { 1024, 1 }, { 512, 1 }, { 256, 1 } };
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
+    {
+        settings.size = sizes[i][0];
+        settings.scale = sizes[i][1];
+        settings.lowResSize = 256;
+        TerrainRawFile raw;
+        CHECK(buildNewLevel(settings, content, lod, files, error)
+              && raw.parse(script(files, "terraindata.raw"), error)
+              && raw.patches.size() == static_cast<size_t>(settings.patchCount() * settings.patchCount())
+              && raw.primaryScale[0] == static_cast<float>(settings.scale)
+              && script(files, "HeightmapPrimary.raw").size()
+                     == static_cast<size_t>(settings.size + 1) * (settings.size + 1) * 2);
+    }
+
+    const char* const mod = std::getenv("BF2EDITOR_NEWLEVEL_MOD");
+    if (!mod || !*mod)
+        return;
+    NewLevelSettings real;
+    real.name = "Real";
+    real.size = 256;
+    real.scale = 1;
+    CHECK(applyModFactions(mod, "", "", real, error) && buildNewLevel(real, content, lod, files, error));
+    std::printf("[new level] %s: %u factions, %s against %s, lock distances %s, co-op %s\n", mod,
+                static_cast<unsigned>(modFactions(mod).size()), real.factions[0].c_str(), real.factions[1].c_str(),
+                real.lockDistances ? "yes" : "no", real.coop ? "yes" : "no");
+    const std::string text = script(files, "Init.con") + script(files, "init_sp.con");
+    for (size_t at = text.find("../../"); at != std::string::npos; at = text.find("../../", at + 1))
+    {
+        const std::string path = std::string(mod) + "/" + text.substr(at + 6, text.find_first_of(" \r", at) - at - 6);
+        CHECK(GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES);
+    }
+}
+
 // A new level (NewLevel.h): the retail dialog's rules; the files of a small level (256 cells at 1 m, 10 m high, low-res
 // 128) against a stand-in LOD block; and, with BF2_EDITOR_NEWLEVEL_GOLDEN (the retail editor's new level: 1024 cells at
 // 2 m, 25 m high, low-res 256), BF2_EDITOR_TERRAIN_CONTENT (its default content) and the staged Karkand (the LOD block)
@@ -3478,6 +3572,7 @@ void checkNewLevel()
     std::vector<NewLevelFile> files;
     CHECK(!buildNewLevel(small, content, TerrainRawFile(), files, error) && files.empty());
     CHECK(buildNewLevel(small, content, lod, files, error));
+    checkNewLevelFactions(small, content, lod);
     const auto file = [&files](const std::string& path) -> const std::string* {
         for (size_t i = 0; i < files.size(); ++i)
         {

@@ -516,10 +516,14 @@ std::string relaunchCommandLine(const std::string& commandLine, const std::strin
         const bool quote = token.find_first_of(" \t") != std::string::npos;
         out += (out.empty() ? "" : " ") + (quote ? "\"" + token + "\"" : token);
     }
-    char size[16];
-    std::snprintf(size, sizeof(size), "%d", layerSize);
-    return out + (out.empty() ? "" : " ") + (mod.empty() ? std::string() : "+loadMod " + mod + " ")
-           + (level.empty() ? std::string() : "+loadLevel " + level + " ") + "+gameMode " + gameMode + " +layerSize " + size;
+    const std::string added[] = { mod.empty() ? std::string() : "+loadMod " + mod,
+                                  level.empty() ? std::string() : "+loadLevel " + level,
+                                  gameMode.empty() ? std::string()
+                                                   : "+gameMode " + gameMode + " +layerSize " + std::to_string(layerSize) };
+    for (size_t i = 0; i < sizeof(added) / sizeof(added[0]); ++i)
+        if (!added[i].empty())
+            out += (out.empty() ? "" : " ") + added[i];
+    return out;
 }
 
 } // namespace bf2editor
