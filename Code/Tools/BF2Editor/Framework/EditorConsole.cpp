@@ -1661,6 +1661,16 @@ std::string measureUndoPoint() { return hostToolAction("measureUndo", ""); }
 std::string measureFinishLine() { return hostToolAction("measureFinish", ""); }
 std::string gameplaySpawnerPresets() { return hostToolAction("spawnerPresets", ""); }
 std::string gameplaySpawnerPreset(const std::string& spawner, const std::string& preset) { return hostToolAction("spawnerPreset", spawner + "\n" + preset); }
+std::string gameplayVehicles() { return hostToolAction("vehicles", ""); }
+std::string gameplaySpawnerVehicles(const std::string& spawner, const std::string& team1, const std::string& team2)
+{
+    return hostToolAction("spawnerVehicles", spawner + "\n" + team1 + "\n" + team2);
+}
+std::string gameplayCreateSpawner(const std::string& name, const std::string& team1, const std::string& team2,
+                                  const std::string& position)
+{
+    return hostToolAction("createSpawner", name + "\n" + team1 + "\n" + team2 + "\n" + position);
+}
 std::string levelSettingsTeams() { return hostToolAction("teams", ""); }
 std::string levelSettingsTeam(const std::string& number, const std::string& name) { return hostToolAction("team", number + "\n" + name); }
 std::string descriptionAction(const std::string& action, const std::string& which, const std::string& field,
@@ -2968,6 +2978,9 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyGroup, gameplayApplyGroup, std::string, g_c
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(applySupply, gameplayApplySupply, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(spawnerPresets, gameplaySpawnerPresets, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(spawnerPreset, gameplaySpawnerPreset, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(vehicles, gameplayVehicles, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_RET_ACTIVE(spawnerVehicles, gameplaySpawnerVehicles, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_4_RET_ACTIVE(createSpawner, gameplayCreateSpawner, std::string, g_commands != 0, std::string, std::string, std::string, std::string, std::string(), kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(create, gameplayCreate, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(createHere, gameplayCreateHere, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(createEffectArea, gameplayCreateEffectArea, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)

@@ -178,6 +178,7 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/EditSessionMaterials.cpp"
     "${BF2_EDITOR_ROOT}/App/EditSessionAnimation.cpp"
     "${BF2_EDITOR_ROOT}/App/EditSessionSupply.cpp"
+    "${BF2_EDITOR_ROOT}/App/EditSessionVehicles.cpp"
     "${BF2_EDITOR_ROOT}/App/EditSessionLayers.cpp"
     "${BF2_EDITOR_ROOT}/App/EditSessionLightSetup.cpp"
     "${BF2_EDITOR_ROOT}/App/GameplayLayerModel.cpp"
@@ -235,6 +236,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/PropertyPickers.h"
     "${BF2_EDITOR_ROOT}/App/TexturePalette.cpp"
     "${BF2_EDITOR_ROOT}/App/TexturePalette.h"
+    "${BF2_EDITOR_ROOT}/App/VehicleChoice.cpp"
+    "${BF2_EDITOR_ROOT}/App/VehicleChoice.h"
     "${BF2_EDITOR_ROOT}/App/ViewportTools.cpp"
     "${BF2_EDITOR_ROOT}/App/ViewportTools.h"
 )

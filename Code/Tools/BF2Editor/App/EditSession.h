@@ -445,6 +445,16 @@ public:
     bool createEffectArea(const std::string& name, const std::string& effect, const dice::hfe::Vec3& position,
                           std::string& result);
     bool createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result);
+    // The loaded templates an object spawner can make a vehicle of: every PlayerControlObject that is no part of another
+    // template, by name.
+    static std::vector<std::string> vehicleTemplates();
+    // The vehicles of an object spawner template of the level's files, for team 1 and 2; empty for a team without one.
+    bool spawnerVehicles(const std::string& spawner, std::string vehicles[2]) const;
+    // Sets them. An empty one leaves that team's as it is. One undoable edit.
+    bool setSpawnerVehicles(const std::string& spawner, const std::string vehicles[2], std::string& result);
+    // A new object spawner with its vehicles; an empty one is left out. One undoable edit.
+    bool createSpawner(const std::string& name, const std::string vehicles[2], const dice::hfe::Vec3& position,
+                       std::string& result);
     // A template a level file defines renamed, with its objects (App/EditSessionRename.cpp): the user's
     // edit, one undoable entry whose scripts are the replay both ways. The objects are made again from
     // the new template where they stood, with their properties, and every older id follows them
@@ -1180,9 +1190,13 @@ private:
     // One undoable edit that replaces the area `before` with `after` (same name).
     bool replaceCombatArea(const LevelObjectFile::CombatAreaData& before, const LevelObjectFile::CombatAreaData& after,
                            const std::string& label, std::string& result);
-    // createGameplayObject and createEffectArea: `effect` only for an effect area.
+    static bool validVehicles(const std::string vehicles[2], std::string& error);
+    // createGameplayObject and createEffectArea: `effect` only for an effect area. `added` are further lines of the
+    // template.
     bool makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
-                         const dice::hfe::Vec3& position, std::string& result);
+                         const dice::hfe::Vec3& position, std::string& result,
+                         const std::vector<std::pair<std::string, std::string> >& added =
+                             std::vector<std::pair<std::string, std::string> >());
     // Whether a copy of the object can be made and saved: it belongs to StaticObjects.con.
     bool copyable(unsigned id, std::string& error) const;
     // Objects made as one recorded edit (duplicate, paste, replace's new half); they become the selection.

@@ -223,6 +223,10 @@ EditorSound.list | info <name> | move <name> <x/y/z> | create <name> <file> <x/y
 EditorGameplay.supplyGroups | groupControlPoints | ungroupControlPoints | connectSupply <team> <supply> <group> |
              disconnectSupply <group>   (supply lines and control-point groups on the selected control points'
              templates; undoable, applyGroup / applySupply the replays)
+
+EditorGameplay.vehicles | spawnerVehicles <spawner> <team 1> <team 2> | createSpawner <name> <team 1> <team 2> [x/y/z]
+              (the vehicles of the loaded templates, the two of an object spawner, and a new spawner with its
+              vehicles; "-" leaves a team's as it is; undoable)
 ```
 
 ### Object templates, materials, and animation
