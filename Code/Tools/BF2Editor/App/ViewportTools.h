@@ -56,6 +56,8 @@ private:
     // A press on an ambient sound's marker and its drag; true when they took the mouse this frame.
     bool handleSounds(EditSession& session, const float viewProjection[16]);
     // The selected combat area's point handles; true when they took the mouse this frame.
+    // The combat area tool's mouse and keys (EditSession::setCombatAreaTool).
+    void handleCombatAreaTool(EditSession& session, const float viewProjection[16]);
     bool handleCombatAreas(EditSession& session, const float viewProjection[16]);
     bool areaPointOnScreen(EditSession& session, const std::pair<float, float>& point, const float viewProjection[16],
                            ImVec2& out) const;

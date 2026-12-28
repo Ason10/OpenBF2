@@ -214,6 +214,10 @@ EditorCombatArea.list | info <name> | create <name> <x/y/z> <size> | createHere 
                removePoint <name> <index> | set <name> <team|vehicles|layer|usedByPathFinding|inverted>
                <n> | manager <use|timeAllowedOutside|damage> <value> | select <name> <point> |
                deselect     (undoable edits; sync <name> | syncManager are the replays)
+EditorCombatArea.tool <0|1> | outlineAdd <x> <z> | outlineUndo | outlineClose
+               (the combat area tool: a click on a point selects its area, elsewhere deselects; Alt+click
+               adds a point to a new area's outline, a click on its first point or Enter closes it into an
+               area named CombatArea_<number>, Backspace takes the last point off; Delete deletes the area)
 
 EditorSound.list | info <name> | move <name> <x/y/z> | create <name> <file> <x/y/z> |
                createHere <name> <file> | delete <name> | select <name> | deselect

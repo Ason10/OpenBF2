@@ -1083,6 +1083,16 @@ public:
     bool syncCombatArea(const std::string& name, std::string& error);
     bool syncCombatAreaManager(std::string& error);
     bool selectCombatArea(const std::string& name, int point, std::string& result);   // "" deselects
+    // The combat area tool (EditorCombatArea.tool): the view's clicks belong to the areas. The outline is the new
+    // area being drawn point by point; closing it makes the area, one undoable edit.
+    bool setCombatAreaTool(bool on, std::string& result);
+    bool combatAreaToolActive() const { return m_combatAreaTool; }
+    bool addCombatOutlinePoint(float x, float z, std::string& result);
+    bool undoCombatOutlinePoint(std::string& result);
+    bool closeCombatOutline(std::string& result);
+    const std::vector<std::pair<float, float> >& combatOutline() const { return m_combatOutline; }
+    // The first name CombatArea_<number> no area of the level has.
+    static std::string freeCombatAreaName();
     const std::string& activeCombatArea() const { return m_activeCombatArea; }
     int activeCombatPoint() const { return m_activeCombatPoint; }
     // Whether the view and the minimap draw the areas (EditorView.combatAreas).
@@ -1428,6 +1438,10 @@ private:
     int                           m_nextMaterialEdit;
     bool                          m_commonArchivesMounted;
     float                         m_clipboardOrigin[3];     // where the copied primary stood (paste in place)
+    // A new area with these points, on the layer the level's other areas use.
+    bool createCombatAreaOf(const std::string& name, const std::vector<std::pair<float, float> >& points, std::string& result);
+    bool        m_combatAreaTool = false;
+    std::vector<std::pair<float, float> > m_combatOutline;
     LevelObjectFile::CombatAreaData m_copiedArea;           // EditorCombatArea.copy
     bool                          m_hasCopiedArea;
     std::string                   m_panelTemplate;      // EditorObjectTemplate.show, for the panel
