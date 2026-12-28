@@ -243,6 +243,7 @@ set(bf2_editor_app_sources
 # BF2_IMAGE_EDITOR=1. Each one holds an editor-only region and is filtered out of
 # the editor's copy of bf2_client_objects below, so the link sees exactly one definition.
 #   Game/Main/BF2Engine.cpp       - SingleInstanceGuard takes no Battlefield2_Instance_Mutex (WP3).
+#   Game/Main/BF2Render.cpp       - resizeView, for a window whose size changes.
 #   Core/ModuleRegistry.cpp       - ModuleGame::handleEvent drives no menu or loading screen (WP4).
 #   Game/Main/BF2EngineSetup.cpp  - no profile-console module, the HUD's only with +hud 1 (WP4); the
 #                                   "HeightmapCluster" singleton is the editable class (WP8).
@@ -251,6 +252,7 @@ set(bf2_editor_app_sources
 #   Menu/Bf2TransformNode.cpp     - tells the HUD editor where each script-made HUD node stands (App/HudEditor).
 set(bf2_editor_shared_sources
     "${BF2_ROOT}/Game/Main/BF2Engine.cpp"
+    "${BF2_ROOT}/Game/Main/BF2Render.cpp"
     "${BF2_ROOT}/Core/ModuleRegistry.cpp"
     "${BF2_ROOT}/Game/Main/BF2EngineSetup.cpp"
     "${BF2_ROOT}/Physics/HeightmapCluster.cpp"
@@ -259,7 +261,7 @@ set(bf2_editor_shared_sources
 )
 # Matches the object path of each shared TU inside $<TARGET_OBJECTS:bf2_client_objects>.
 set(bf2_editor_shared_object_regex
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
+    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
 
 # Dear ImGui (docking) and ImGuizmo are vendored under Code/BF2/External.
 # Only the Win32 and D3D9 backends are built.
