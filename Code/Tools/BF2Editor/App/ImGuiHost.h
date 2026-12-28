@@ -62,6 +62,13 @@ private:
 // keyboardForView accepts keys when text entry is inactive and UI focus does not need them.
 bool pointerOverUi();
 bool keyboardForView();
+// The camera's movement keys: everywhere, over panels and menus too, unless text is typed or a modal window is open.
+bool keyboardForCamera();
+// Whether a look button pressed now starts the camera's look: over the view, and also over the menu bar, an open menu
+// and the bars at the window's edges, which have no use for it. Panels keep their context menus.
+bool lookStartsHere();
+// Closes the open menus, for a look that starts over one.
+void closeMenus();
 // A tool drawn over the view (the HUD editor's outlines) takes the view's mouse while `claimed`: pointerOverUi then
 // answers true, so the world's own tools step back.
 void claimViewMouse(bool claimed);

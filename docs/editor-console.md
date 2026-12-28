@@ -126,6 +126,7 @@ EditorObject.recreate <id> <template> <matrix> <layer> | remove <id>   (the hist
 The editor has two layouts, chosen in the View menu: one with the windows, toolbar, menus and shortcuts where the original BF2 Editor has them (the default), and its own. Each keeps its own open panels and window positions. In the original's layout, an item this editor cannot do yet is disabled and says so. Its toolbar pictures are read from the installed original editor; without that editor the buttons show their names. A hidden run starts in the editor's own layout.
 
 The original layout's TweakerBar lists every property the console describes for the selected object's template, in the console's own groups, and edits it in place. View > Reset layout opens every panel in its place.
+The movement keys work wherever the pointer is, unless text is typed or a modal window is open. A look button also starts looking over the menu bar, an open menu and the bars; panels keep their context menus.
 
 These commands control navigation and the editor shell. The mixed host-command row retains fully qualified names where the command family changes.
 

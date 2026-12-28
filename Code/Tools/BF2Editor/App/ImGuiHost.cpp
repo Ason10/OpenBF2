@@ -6,10 +6,13 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"     // ClearIniSettings
+#include "imgui_internal.h"     // the hovered window and the popups
 #include "imgui_impl_dx9.h"
 #include "imgui_impl_win32.h"
 
 #include <d3d9.h>
+
+#include <cstring>
 
 // Declared by imgui_impl_win32.h only under a guard the header leaves to the application.
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -173,6 +176,30 @@ bool keyboardForView()
     if (io.WantTextInput)
         return false;
     return !io.WantCaptureKeyboard || !pointerOverUi();
+}
+
+bool keyboardForCamera()
+{
+    return !ImGui::GetIO().WantTextInput && !ImGui::GetTopMostPopupModal();
+}
+
+bool lookStartsHere()
+{
+    if (g_viewMouseClaimed || ImGui::GetTopMostPopupModal())
+        return false;
+    const ImGuiWindow* window = ImGui::GetCurrentContext()->HoveredWindow;
+    if (!window)
+        return true;
+    window = window->RootWindow;
+    if (window->Flags & ImGuiWindowFlags_Popup)
+        return std::strncmp(window->Name, "##Menu_", 7) == 0;
+    const ImGuiWindowFlags bar = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove;
+    return !window->DockNode && (window->Flags & bar) == bar;
+}
+
+void closeMenus()
+{
+    ImGui::ClosePopupsExceptModals();
 }
 
 } // namespace bf2editor
