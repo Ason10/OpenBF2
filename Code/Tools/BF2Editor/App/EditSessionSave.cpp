@@ -105,8 +105,13 @@ std::string describePlan(const SavePlan& plan, const std::string& backups)
                     + part.name() + "] " + plannedChange(part.files()[i]);
     }
     for (size_t p = 0; p < plan.parts().size(); ++p)
-        if (plan.parts()[p].refused())
-            text += "; " + plan.parts()[p].refusal();
+    {
+        const SavePart& part = plan.parts()[p];
+        if (part.refused())
+            text += "; " + part.refusal();
+        else if (part.changed() && !part.warning().empty())
+            text += "; WARNING: " + part.warning();
+    }
     return text;
 }
 

@@ -3197,6 +3197,46 @@ void checkTerrainRawCompile()
     CHECK(out.ring.size() == 1 && out.ring[0].slot == 1 && out.ring[0].maxY == 100.0f && out.ring[0].minY == 100.0f
           && out.ring[0].heights.size() == 4 * out.ringVertexCount(1) && out.ring[0].normals.size() == 12 * out.ringVertexCount(1));
 
+    // With the heights before the edits: a level whose compiled ground its weight maps no longer hold, with a finer
+    // quadtree and a hand-set word, comes back byte for byte; a raised place changes its own vertices and keeps the
+    // ground; a painted patch follows the maps, and groundMissingFromWeights counts what they lack.
+    {
+        TerrainRawFile level = out;
+        TerrainRawPatchLayer& ground = level.patches[0].layers[0];
+        ground.int30 = 7;
+        orderLayerTriangles(ground.indices, 128, 340, ground.lodWords, 8);
+        const std::function<const unsigned char*(int)> noMap = [](int) -> const unsigned char* { return nullptr; };
+        CHECK(ground.lodWords.size() == 340 * 6);
+        CHECK(groundMissingFromWeights(level.patches[0], 128, source.weights ? [&weights](int layer) -> const unsigned char* {
+                  return layer == 0 ? &weights[0] : nullptr; } : noMap, 512) == 0);
+        CHECK(groundMissingFromWeights(level.patches[0], 128, noMap, 512) == 8);
+        TerrainCompileSource edit = source;
+        edit.weights = [](int, int) -> const unsigned char* { return nullptr; };
+        edit.heightBefore = source.height;
+        TerrainRawFile kept;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.render() == level.render());
+
+        edit.height = [](float x, float z) { return x == 100.0f && z == 150.0f ? 130.0f : 100.0f; };
+        CHECK(compileTerrainRaw(level, edit, kept, error));
+        int changed = 0;
+        for (size_t at = 0; at < level.patches[0].vertices.size(); at += 24)
+            changed += level.patches[0].vertices.compare(at, 24, kept.patches[0].vertices, at, 24) != 0;
+        CHECK(changed > 0 && changed <= 25 && kept.patches[0].maxHeight == 130.0f && kept.maxHeight == 130.0f);
+        CHECK(kept.patches[0].layers.size() == 1 && kept.patches[0].layers[0].indices == ground.indices
+              && kept.patches[0].layers[0].int30 == 7 && kept.culler.size() == level.culler.size());
+
+        edit.height = source.height;
+        edit.painted = [](int) { return true; };
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.empty());
+
+        // The sea risen over everything and gone again: the ground goes under with it, and the water record comes.
+        edit.painted = nullptr;
+        edit.seaWaterLevel = 200.0f;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.size() == 1
+              && kept.patches[0].layers[0].detailIndex == 6 && kept.patches[0].layers[0].indices.size() == 128 * 128 * 6
+              && kept.patches[0].layers[0].lodWords.size() == 340 * 6);
+    }
+
     const char* const level = std::getenv("BF2_EDITOR_KARKAND_DIR");
     std::string bytes;
     TerrainRawFile raw;

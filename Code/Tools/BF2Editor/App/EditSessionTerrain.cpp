@@ -702,11 +702,16 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
         return;
     }
     std::vector<std::pair<std::string, std::string> > files;
-    std::string note;
-    if (!m_editableTerrain.compileTerrain(files, note))
+    std::string note, warning;
+    if (!m_editableTerrain.compileTerrain(m_terrain, files, note, warning))
     {
         part.refuse("terrain NOT saved: " + note);
         return;
+    }
+    if (!warning.empty())
+    {
+        logLine(LogLevel::Warning, "terrain: %s", warning.c_str());
+        part.warn(warning);
     }
     const size_t compiledFiles = files.size();
     if (heights)

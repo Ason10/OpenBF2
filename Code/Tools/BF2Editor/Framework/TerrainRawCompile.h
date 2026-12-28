@@ -7,6 +7,8 @@
 // (heights and normals over the stepped side or corner grid as the game places them, the height range and bounding
 // sphere of the full grid) and the culler (a quadtree over the map: squares, neighbours, height ranges, flags). The
 // rest of the header, the terrain LOD block and the vertex format come from a template: the level's current file.
+// With `heightBefore` everything the edits do not reach stays as the template has it [CHOSEN, not recovered: the retail
+// save rebuilds the whole file].
 // Engine-independent: heights come through a callback. Editor-only code.
 #ifndef BF2EDITOR_FRAMEWORK_TERRAINRAWCOMPILE_H
 #define BF2EDITOR_FRAMEWORK_TERRAINRAWCOMPILE_H
@@ -36,6 +38,14 @@ struct TerrainCompileSource
     // null when the patch has no such map (no weight anywhere).
     std::function<const unsigned char*(int patch, int layer)> weights;
     int weightSize = 512;
+    // The heights and the sea level before the edits, as `height` and `seaWaterLevel` answered then. When set, only what
+    // they change is written over the template [CHOSEN, not recovered]: vertices, bounds, surrounding sectors and culler
+    // nodes that come out the same keep the template's bytes and quadtree depth, and a patch `painted` does not name keeps
+    // its ground - its weight maps are asked only for cells the template draws no ground in. A level's weight maps can hold
+    // less ground than its compiled file.
+    std::function<double(float x, float z)> heightBefore;
+    float seaWaterLevelBefore = 0.0f;
+    std::function<bool(int patch)> painted;
     // The surrounding sectors to write, slots 0..7 in ascending order (the sectors whose heightmap exists).
     std::vector<int> ringSlots;
     // When set, the header's detail textures and far terrain values are replaced (the ground properties).
@@ -56,9 +66,14 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
 // One patch layer's records from its triangles (indices into the (patchSize + 1)^2 vertices, in the writer's scan
 // order: cells row by row, per cell (a, b, c) then (c, b, d)): the triangles reordered into the quadtree (each node's
 // triangles that fit a child quadrant moved to the front, children recursing down to squares of patchSize / 8
-// cells) and the LOD records in level order from the root, six words each, `recordCount` of them.
+// cells, or of `leaf` when given) and the LOD records in level order from the root, six words each, `recordCount` of them.
 void orderLayerTriangles(std::vector<unsigned short>& indices, int patchSize, int recordCount,
-                         std::vector<unsigned>& lodWords);
+                         std::vector<unsigned>& lodWords, int leaf = 0);
+
+// How many ground triangles the patch draws in cells where `weights` (as in TerrainCompileSource, for this patch) has none
+// of their layer: the ground a compile from those maps leaves out.
+unsigned groundMissingFromWeights(const TerrainRawPatch& patch, int patchSize,
+                                  const std::function<const unsigned char*(int layer)>& weights, int weightSize);
 
 // The normal packing of a vertex: 0xFF000000 | x << 16 | y << 8 | z, each component as (int)(c * 127) + 127.
 unsigned packTerrainNormal(float x, float y, float z);

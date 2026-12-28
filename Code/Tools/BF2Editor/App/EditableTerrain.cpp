@@ -938,10 +938,12 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
     return true;
 }
 
-bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::string> >& files, std::string& result)
+bool EditableTerrain::compileTerrain(const TerrainEditing& saved, std::vector<std::pair<std::string, std::string> >& files,
+                                     std::string& result, std::string& warning)
 {
     using namespace dice::hfe;
     files.clear();
+    warning.clear();
     if (!m_editable)
     {
         result = "the terrain is not editable (start with +editableTerrain 1)";
@@ -1022,6 +1024,11 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
     primary->getSize(sizeX, sizeZ);
     source.heightmapSize = sizeX;
     source.weightSize = kEditorDetailmapSize;
+    source.heightBefore = [&saved](float x, float z) { return saved.savedHeight(x, z); };
+    source.seaWaterLevelBefore = saved.savedSeaLevel();
+    source.painted = [this, &templ](int patch) {
+        return m_detailPainted.count(std::make_pair(templ.patches[patch].gridX, templ.patches[patch].gridZ)) != 0;
+    };
     source.weights = [&weights](int patch, int layer) -> const unsigned char* {
         const std::vector<unsigned char>& w = weights[static_cast<size_t>(patch) * 6 + layer];
         return w.empty() ? 0 : &w[0];
@@ -1059,6 +1066,37 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
     source.farTopTilingHi = m_ground.misc.farTopTilingHi;
     source.farTopTilingLow = m_ground.misc.farTopTilingLow;
     source.farYOffset = m_ground.misc.farYOffset;
+
+    // The painted patches whose paint maps, as the level has them, lack ground its compiled terrain draws.
+    int poorPatches = 0;
+    unsigned lost = 0;
+    for (size_t p = 0; p < templ.patches.size(); ++p)
+    {
+        if (!source.painted(static_cast<int>(p)))
+            continue;
+        std::vector<unsigned char> maps[6];
+        for (int k = 0; k < 2; ++k)
+        {
+            char name[32];
+            std::snprintf(name, sizeof(name), "%02ix%02i_%i.dds", templ.patches[p].gridX + half, templ.patches[p].gridZ + half,
+                          k + 1);
+            std::string data, ignored;
+            DdsImage image;
+            if (!readEngineFile(detailBase + name, data) || !image.read(data, ignored) || image.width != kEditorDetailmapSize
+                || image.height != kEditorDetailmapSize)
+                continue;
+            for (int c = 0; c < 3; ++c)
+                for (size_t t = 0; t < image.pixels.size(); ++t)
+                    maps[3 * k + c].push_back(static_cast<unsigned char>(image.pixels[t] >> (8 * c)));
+        }
+        const unsigned missing = groundMissingFromWeights(templ.patches[p], static_cast<int>(templ.patchSize),
+            [&maps](int layer) { return maps[layer].empty() ? 0 : &maps[layer][0]; }, kEditorDetailmapSize);
+        poorPatches += missing ? 1 : 0;
+        lost += missing;
+    }
+    if (lost)
+        warning = "the level's paint maps do not match the terrain the game draws: " + std::to_string(poorPatches) +
+                  " of the painted patches can lose ground (" + std::to_string(lost) + " triangles the maps do not hold)";
 
     TerrainRawFile compiled;
     if (!compileTerrainRaw(templ, source, compiled, error))
@@ -1223,6 +1261,8 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
                   static_cast<unsigned>(compiled.culler.size()), detailMaps, detailMaps == 1 ? "" : "s", colormaps,
                   colormaps == 1 ? "" : "s", lowDetailMaps, lowDetailMaps == 1 ? "" : "s", lowDetailNote);
     result = text;
+    if (!warning.empty())
+        result += "; WARNING: " + warning;
     return true;
 }
 

@@ -62,6 +62,9 @@ public:
     void refuse(const std::string& reason);
     bool refused() const { return !m_refusal.empty(); }
     const std::string& refusal() const { return m_refusal; }
+    // Something to know before the part is written: the preview shows it, and the log.
+    void warn(const std::string& text) { m_warning = text; }
+    const std::string& warning() const { return m_warning; }
 
     const std::vector<PlannedFile>& files() const { return m_files; }
     std::vector<PlannedFile>& files() { return m_files; }
@@ -85,6 +88,7 @@ private:
     std::vector<std::function<void()> >           m_replaced;
     std::function<std::string(const SavePart&)>   m_report;
     std::string                                   m_refusal;
+    std::string                                   m_warning;
 };
 
 class SavePlan

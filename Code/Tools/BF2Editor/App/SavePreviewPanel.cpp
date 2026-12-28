@@ -135,6 +135,11 @@ void SavePreviewPanel::drawPreview(EditSession& session, bool& previewOption)
     for (size_t p = 0; p < plan->parts().size(); ++p)
         if (plan->parts()[p].refused())
             ImGui::TextColored(kRefused, "Not saved: %s", plan->parts()[p].refusal().c_str());
+    ImGui::PushStyleColor(ImGuiCol_Text, kRefused);
+    for (size_t p = 0; p < plan->parts().size(); ++p)
+        if (!plan->parts()[p].refused() && plan->parts()[p].changed() && !plan->parts()[p].warning().empty())
+            ImGui::TextWrapped("Warning: %s", plan->parts()[p].warning().c_str());
+    ImGui::PopStyleColor();
 
     // The files, then the selected one's diff.
     const float listHeight = ImGui::GetContentRegionAvail().y * 0.38f;
