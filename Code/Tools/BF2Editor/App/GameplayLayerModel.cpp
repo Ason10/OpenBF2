@@ -211,7 +211,19 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
     return true;
 }
 
-std::vector<std::string> GameplayLayerModel::missingObjectLines(const std::function<bool(const std::string&, bool)>& present) const
+bool GameplayLayerModel::editorFileCovers(const std::string& gameMode, int layerSize) const
+{
+    if (!m_active || !m_editorFileExists)
+        return false;
+    const std::string players = std::to_string(layerSize);
+    for (size_t i = 0; i < m_layers.size(); ++i)
+        if (m_layers[i].id != 1 && m_layers[i].takes(gameMode, players))
+            return true;
+    return false;
+}
+
+std::vector<std::string> GameplayLayerModel::missingObjectLines(const std::function<bool(const std::string&, bool)>& present,
+                                                                bool placed) const
 {
     std::vector<std::string> lines;
     GameplaySet set;
@@ -222,6 +234,8 @@ std::vector<std::string> GameplayLayerModel::missingObjectLines(const std::funct
     std::vector<bool> missing(objects.size());
     for (size_t i = 0; i < objects.size(); ++i)
         missing[i] = !present(objects[i].name, objects[i].section == GameplaySection::CombatArea);
+    if (!placed)
+        lines = set.manager();
     // Templates before instances, section by section, in the file's order.
     const GameplaySection order[3] = { GameplaySection::Spawner, GameplaySection::SpawnPoint, GameplaySection::ControlPoint };
     for (int k = 0; k < 3; ++k)
@@ -234,7 +248,7 @@ std::vector<std::string> GameplayLayerModel::missingObjectLines(const std::funct
                 lines.insert(lines.end(), block.begin(), block.end());
             }
         for (size_t t = 0; t < set.instanceOrder[s].size(); ++t)
-            if (missing[static_cast<size_t>(set.instanceOrder[s][t])])
+            if (!placed || missing[static_cast<size_t>(set.instanceOrder[s][t])])
             {
                 const std::vector<std::string>& block = objects[static_cast<size_t>(set.instanceOrder[s][t])].instanceLines;
                 lines.insert(lines.end(), block.begin(), block.end());

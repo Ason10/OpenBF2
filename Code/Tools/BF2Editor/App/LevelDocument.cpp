@@ -85,6 +85,45 @@ bool sameTransform(const Mat4& a, const Mat4& b)
     return std::memcmp(a.m, b.m, sizeof(a.m)) == 0;
 }
 
+std::string lowered(std::string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+// Removes the objects and combat areas the engine's load made from a game-mode file: the ones the file at `path` creates.
+// Its templates stay. Returns the number of objects removed.
+int removeGameModeObjects(const std::string& path, const std::function<void(const std::vector<std::string>&)>& runLines)
+{
+    std::string text;
+    LevelObjectFile file;
+    if (!dice::hfe::world::objectManager || !readWhole(path, text))
+        return 0;
+    file.parse(text);
+    std::set<std::string> names;
+    for (size_t r = 0; r < file.recordCount(); ++r)
+        names.insert(lowered(file.placement(r).templateName));
+    // Collected first: removal changes the map they come from.
+    std::vector<IObject*> doomed;
+    const std::map<unsigned int, IObject*>& roots = dice::hfe::world::objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
+        if (it->second && it->second->getTemplate() && names.count(lowered(it->second->getTemplate()->getName())))
+            doomed.push_back(it->second);
+    for (size_t i = 0; i < doomed.size(); ++i)
+        doomed[i]->forceDestroy();
+    if (!doomed.empty())
+        dice::hfe::world::objectManager->destroyObjects();
+    std::vector<std::string> lines;
+    for (size_t a = 0; a < file.combatAreaCount(); ++a)
+    {
+        lines.push_back("CombatArea.active " + file.combatArea(a).name);
+        lines.push_back("CombatArea.deleteActiveCombatArea");
+    }
+    if (!lines.empty())
+        runLines(lines);
+    return static_cast<int>(doomed.size());
+}
+
 } // namespace
 
 LevelDocument::LevelDocument()
@@ -463,7 +502,26 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             logLine(LogLevel::Info, "document: gameplay layers: left as it is - %s", layers->notes()[i].c_str());
         if (layers->active())
         {
-            // The other layers' objects, which the engine's load of one game-mode file did not make.
+            File file;
+            file.path = layers->editorPath();
+            file.name = file.path.substr(m_levelDirectory.size());
+            file.text = layers->editorText();
+            file.objects.parse(file.text);
+            const bool writable = file.objects.render() == file.text;
+            // The editor file is what the level is edited from, so its objects stand in the view: those of the loaded
+            // game-mode file, which the game places by itself, make way for them. [CHOSEN, not recovered] A game mode
+            // no layer takes is shown from its own file.
+            const bool fromEditorFile = writable && runLines && layers->editorFileCovers(gameMode, layerSize);
+            if (fromEditorFile)
+            {
+                char loaded[128];
+                std::snprintf(loaded, sizeof(loaded), "GameModes/%s/%d/GamePlayObjects.con", gameMode.c_str(), layerSize);
+                std::string path;
+                const int removed = onDisk(m_levelDirectory + loaded, path) ? removeGameModeObjects(path, runLines) : 0;
+                logLine(LogLevel::Info, "document: the gameplay objects come from %s; %d objects of %s removed from the view",
+                        file.name.c_str(), removed, loaded);
+            }
+            // The objects the engine has not got: the other layers', or every layer's.
             const std::vector<std::string> lines = layers->missingObjectLines([](const std::string& name, bool area) {
                 if (area)
                 {
@@ -474,15 +532,10 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
                     return false;
                 }
                 return dice::hfe::world::objectTemplateManager && dice::hfe::world::objectTemplateManager->getTemplate(name) != 0;
-            });
+            }, !fromEditorFile);
             if (!lines.empty() && runLines)
                 runLines(lines);
-            File file;
-            file.path = layers->editorPath();
-            file.name = file.path.substr(m_levelDirectory.size());
-            file.text = layers->editorText();
-            file.objects.parse(file.text);
-            if (file.objects.render() == file.text)
+            if (writable)
             {
                 m_files.push_back(file);
                 editorFile = true;

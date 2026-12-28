@@ -31,8 +31,13 @@ public:
     bool editorFileExists() const { return m_editorFileExists; }
     const std::string& editorText() const { return m_editorText; }
     const std::string& editorPath() const { return m_editorPath; }     // on disk (it may not exist yet)
+    // Whether the level's own editor file has the game mode's objects: a layer other than the Default takes it.
+    bool editorFileCovers(const std::string& gameMode, int layerSize) const;
     // The lines that make the objects the engine has not got (`present` answers for a template's or an area's name).
-    std::vector<std::string> missingObjectLines(const std::function<bool(const std::string&, bool)>& present) const;
+    // `placed` false: no object of the level's gameplay stands yet, so every object is placed and the combat area
+    // settings are set, and `present` only spares the templates.
+    std::vector<std::string> missingObjectLines(const std::function<bool(const std::string&, bool)>& present,
+                                                bool placed) const;
     std::vector<GameplayLayer>& layers() { return m_layers; }
     const std::vector<GameplayLayer>& layers() const { return m_layers; }
     const GameplayLayer* layer(int id) const;
