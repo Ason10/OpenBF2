@@ -161,7 +161,9 @@ void claimViewMouse(bool claimed)
 
 bool pointerOverUi()
 {
-    return g_viewMouseClaimed || ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)
+    // Also while a panel's item is pressed: a button is the active item from the press on.
+    return g_viewMouseClaimed
+        || ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)
         || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 }
 
