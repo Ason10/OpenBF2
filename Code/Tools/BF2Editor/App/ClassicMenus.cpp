@@ -854,19 +854,8 @@ void ClassicLayout::spawnerEntries(EditSession& session, const std::vector<EditS
         if (item("Enter Spawn Point"))
             run("EditorCamera.fromSelection", "camera");
     }
-    else if (submenu("Change Vehicle Type"))
-    {
-        const std::vector<SpawnerPreset>& presets = session.levelEditorLists().spawnerPresets();
-        if (presets.empty())
-            ImGui::TextDisabled("No vehicle types: the mod has no bf2editor/mods/<mod>/LevelEditor/ObjectSpawnerDef.con");
-        for (size_t i = 0; i < presets.size(); ++i)
-        {
-            if (item(presets[i].name.c_str()))
-                run("EditorGameplay.spawnerPreset " + name + " " + presets[i].name, "spawner");
-            ImGui::SetItemTooltip("%s / %s", presets[i].team1.c_str(), presets[i].team2.c_str());
-        }
-        ImGui::EndMenu();
-    }
+    else if (item("Change Vehicle Type..."))
+        m_shell.panels().askVehicle(session, name);
     ImGui::Separator();
 }
 

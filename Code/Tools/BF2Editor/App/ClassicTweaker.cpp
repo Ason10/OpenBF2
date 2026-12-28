@@ -732,10 +732,10 @@ void ClassicLayout::tweakUndergrowth(EditSession& session)
         run(line, "undergrowth");
 }
 
-// Shown only: changing them regenerates the overgrowth, which this editor does not do from here yet.
+// Each change grows the plants again.
 void ClassicLayout::tweakOvergrowth(EditSession& session)
 {
-    const OvergrowthScript& script = overgrowth(session);
+    const OvergrowthScript& script = session.overgrowth();
     const OvergrowthMaterial* const material = script.material(m_growthMaterial);
     const OvergrowthType* type = 0;
     for (size_t i = 0; material && i < material->types.size(); ++i)
@@ -744,22 +744,35 @@ void ClassicLayout::tweakOvergrowth(EditSession& session)
     static const char* const kGeneral[] = { "ViewDistance", "ViewDistanceScale", "CloseDistPercentage" };
     static const char* const kType[] = { "Geometry", "Density", "NormalScale", "RotationScale", "MinRadiusToSame",
                                          "MinRadiusToOthers", "RandomScale" };
-    std::string typed;
-    Grid grid(session, "overgrowth");
+    std::string line, typed;       // the line runs after the list: it changes what is being drawn
+    Grid grid(session, "overgrowth" + std::to_string(m_growthMaterial) + m_growthType);
     grid.begin();
     if (grid.group("Default", "overgrowth", true))
     {
-        const auto shown = [&](const OvergrowthValues& values, const char* name) {
-            grid.row(name, name, overgrowthValue(values, name), Kind::Text, typed, true);
+        // A value the level's file does not have is shown empty and stays as the game has it.
+        const auto edited = [&](const OvergrowthValues& values, const char* name) {
+            const bool geometry = std::strcmp(name, "Geometry") == 0;
+            const std::string value = overgrowthValue(values, name);
+            return grid.row(name, geometry ? "overgrowth geometry" : name, value, geometry ? Kind::Text : Kind::Number, typed,
+                            value.empty());
         };
         if (m_target == Target::OvergrowthGeneral)
             for (size_t i = 0; i < sizeof(kGeneral) / sizeof(kGeneral[0]); ++i)
-                shown(script.settings, kGeneral[i]);
+            {
+                if (edited(script.settings, kGeneral[i]))
+                    line = std::string("EditorOvergrowth.set ") + kGeneral[i] + " " + typed;
+            }
         else if (type)
             for (size_t i = 0; i < sizeof(kType) / sizeof(kType[0]); ++i)
-                shown(type->values, kType[i]);
+            {
+                if (edited(type->values, kType[i]))
+                    line = "EditorOvergrowth.type " + std::to_string(m_growthMaterial) + " " + type->name + " " + kType[i]
+                         + " " + typed;
+            }
     }
     grid.end();
+    if (!line.empty())
+        run(line, "overgrowth");
 }
 
 void ClassicLayout::tweakRoad(EditSession& session)

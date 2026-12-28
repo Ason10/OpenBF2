@@ -8,6 +8,7 @@
 #include "App/EditorShell.h"
 #include "App/FreeCamera.h"
 #include "App/LevelDocument.h"
+#include "App/PropertyPickers.h"
 #include "App/RetailIcons.h"
 #include "App/TerrainPanel.h"
 #include "App/TestHarness.h"
@@ -526,7 +527,6 @@ void ClassicLayout::chooseLevelTool(LevelTool tool)
 void ClassicLayout::chooseTerrainTool(TerrainTool tool)
 {
     m_terrainTool = tool;
-    m_overgrowthLevel.clear();
     m_sections[kTerrainTools[static_cast<int>(tool)].section] = true;
     EditSession* const s = session();
     if (!s)
@@ -769,6 +769,8 @@ void ClassicLayout::drawResources(const std::string& mod)
         list.begin("tree", false);
         drawTree(mod, list);
         list.end();
+        if (EditSession* const s = session())
+            growthDialog(*s);
     }
     ImGui::End();
 }
@@ -899,7 +901,7 @@ void ClassicLayout::terrainTree(EditSession& session, ClassicList& list)
     if (m_terrainTool == TerrainTool::Overgrowth && top("Overgrowth Properties"))
     {
         general(Target::OvergrowthGeneral);
-        growthMaterials(list, overgrowth(session).materials, Target::OvergrowthMaterial, Target::OvergrowthType);
+        growthMaterials(list, session.overgrowth().materials, Target::OvergrowthMaterial, Target::OvergrowthType);
         if (list.leaf("ShadowMap", "ShadowMap", Icon::Document, m_target == Target::OvergrowthShadow))
         {
             m_target = Target::OvergrowthShadow;
@@ -913,16 +915,29 @@ template <class Material>
 void ClassicLayout::growthMaterials(ClassicList& list, const std::vector<Material>& materials, Target material, Target type)
 {
     typedef RetailIcons::Small Icon;
-    const auto addMenu = [&](const char* id, const char* label) {
+    const bool overgrowth = type == Target::OvergrowthType;
+    // The undergrowth's materials and types cannot be added or removed yet.
+    const auto menu = [&](const char* id, const char* add, GrowthAsk ask, const char* remove, const auto& choose) {
         if (!list.visible() || !ImGui::BeginPopupContextItem(id))
             return;
-        unavailable(label);
+        if (!overgrowth)
+            unavailable(add ? add : remove);
+        else if (add && item(add))
+        {
+            choose();
+            askGrowth(ask);
+        }
+        else if (remove && item(remove))
+        {
+            choose();
+            askGrowth(GrowthAsk::Remove);
+        }
         ImGui::EndPopup();
     };
     const bool open = list.branch("Material", "Material", Icon::Folder, false, true, true);
     if (list.clicked())
         m_target = Target::Nothing;
-    addMenu("add material", "Add Material...");
+    menu("add material", "Add Material...", GrowthAsk::AddMaterial, 0, [] {});
     if (!open)
         return;
     for (size_t i = 0; i < materials.size(); ++i)
@@ -934,7 +949,8 @@ void ClassicLayout::growthMaterials(ClassicList& list, const std::vector<Materia
                                        !entry.types.empty());
         if (list.clicked())
             chooseGrowth(material, entry.id, std::string());
-        addMenu(label.c_str(), "Add Type...");
+        menu(label.c_str(), "Add Type...", GrowthAsk::AddType, "Remove Material",
+             [&] { chooseGrowth(material, entry.id, std::string()); });
         if (!types)
             continue;
         for (size_t k = 0; k < entry.types.size(); ++k)
@@ -942,6 +958,7 @@ void ClassicLayout::growthMaterials(ClassicList& list, const std::vector<Materia
             const std::string& name = entry.types[k].name;
             if (list.leaf(name.c_str(), name, Icon::Document, chosen && m_target == type && m_growthType == name))
                 chooseGrowth(type, entry.id, name);
+            menu(name.c_str(), 0, GrowthAsk::Nothing, "Remove Type", [&] { chooseGrowth(type, entry.id, name); });
         }
         list.close();
     }
@@ -962,18 +979,85 @@ void ClassicLayout::chooseGrowth(Target target, int material, const std::string&
     }
 }
 
-const OvergrowthScript& ClassicLayout::overgrowth(EditSession& session)
+void ClassicLayout::askGrowth(GrowthAsk ask)
 {
-    const std::string level = session.document() ? session.document()->levelDirectory() : std::string();
-    if (level != m_overgrowthLevel)
+    m_growthAsk = ask;
+    m_growthAskOpens = true;
+    m_newGrowthName[0] = 0;
+    m_newGrowthGeometry.clear();
+    m_newGrowthId = 1;
+    while (ask == GrowthAsk::AddMaterial && m_newGrowthId < 15 && session()->overgrowth().material(m_newGrowthId))
+        ++m_newGrowthId;
+}
+
+void ClassicLayout::growthDialog(EditSession& session)
+{
+    static const char kTitle[] = "Overgrowth";
+    if (m_growthAskOpens)
+        ImGui::OpenPopup(kTitle);
+    m_growthAskOpens = false;
+    if (!ImGui::BeginPopupModal(kTitle, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const std::string material = std::to_string(m_growthMaterial);
+    const bool type = m_target == Target::OvergrowthType;
+    std::string line;
+    bool ready = true;
+    if (m_growthAsk == GrowthAsk::Remove)
     {
-        m_overgrowthLevel = level;
-        std::string text, error;
-        if (!ObjectLibrary::readTextFile(level + "Overgrowth/Overgrowth.con", text, error))
-            logLine(LogLevel::Info, "overgrowth: %s", error.c_str());
-        m_overgrowth = OvergrowthScript::parse(text);
+        ImGui::TextUnformatted(type ? "Are you sure you want to remove the selected type?"
+                                    : "Are you sure you want to remove the selected material and its types?");
+        line = type ? "EditorOvergrowth.removeType " + material + " " + m_growthType
+                    : "EditorOvergrowth.removeMaterial " + material;
     }
-    return m_overgrowth;
+    else
+    {
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        ImGui::InputText("Name", m_newGrowthName, sizeof(m_newGrowthName));
+        const std::string name = m_newGrowthName;
+        ready = !name.empty();
+        if (m_growthAsk == GrowthAsk::AddMaterial)
+        {
+            // The number is the colour the material is painted with; one another material has cannot be chosen.
+            for (int id = 1; id <= 15; ++id)
+            {
+                ImGui::PushID(id);
+                ImGui::BeginDisabled(session.overgrowth().material(id) != 0);
+                if (ImGui::ColorButton("##colour", ImGui::ColorConvertU32ToFloat4(materialColour(id)),
+                                       ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop))
+                    m_newGrowthId = id;
+                ImGui::EndDisabled();
+                ImGui::PopID();
+                if (id < 15)
+                    ImGui::SameLine();
+            }
+            ImGui::Text("Colour %d", m_newGrowthId);
+            ready = ready && !session.overgrowth().material(m_newGrowthId);
+            line = "EditorOvergrowth.addMaterial " + name + " " + std::to_string(m_newGrowthId);
+        }
+        else
+        {
+            ImGui::AlignTextToFramePadding();
+            ImGui::Text("Geometry: %s", m_newGrowthGeometry.c_str());
+            ImGui::SameLine();
+            PropertyPickers::button("geometry", "overgrowth geometry", m_newGrowthGeometry, session, m_newGrowthGeometry);
+            ready = ready && !m_newGrowthGeometry.empty();
+            line = "EditorOvergrowth.addType " + material + " " + name + " " + m_newGrowthGeometry;
+        }
+    }
+    ImGui::BeginDisabled(!ready);
+    const bool accepted = ImGui::Button(m_growthAsk == GrowthAsk::Remove ? "Yes" : "OK");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool refused = ImGui::Button(m_growthAsk == GrowthAsk::Remove ? "No" : "Cancel");
+    if (accepted || refused)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    if (!accepted)
+        return;
+    if (m_growthAsk == GrowthAsk::Remove)
+        m_target = Target::OvergrowthGeneral;
+    run(line, "overgrowth");
 }
 
 void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
@@ -1279,7 +1363,7 @@ void ClassicLayout::generalSection(EditSession& session)
     caption("Rotation Speed");
     ImGui::BeginDisabled();
     int rotationSpeed = 50;
-    stripedSlider("##rotationSpeed", rotationSpeed, 0, 100);
+    stripedSlider("##rotationSpeed", rotationSpeed, 1, 100);
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("Not needed: an object turns exactly with the pointer.");
@@ -1457,8 +1541,10 @@ void ClassicLayout::roadSection(EditSession& session)
     ImGui::BeginDisabled(spline < 0);
     if (ImGui::Button("Delete Spline", ImVec2(half, 0.0f)))
         run("EditorRoad.splineDelete " + std::to_string(spline), "roads");
+    if (ImGui::Button("Snap Spline", ImVec2(-1.0f, 0.0f)))
+        run("EditorRoad.splineSnap " + std::to_string(spline), "roads");
     ImGui::EndDisabled();
-    unavailableButton("Snap Spline", -1.0f);
+    ImGui::SetItemTooltip("Put every point of the spline on the ground and keep it there.");
     ImGui::BeginDisabled(session.activeSplinePoint() < 0);
     if (ImGui::Button("Merge Copy", ImVec2(half, 0.0f)))
         run("EditorRoad.splineMark", "roads");
@@ -1548,7 +1634,7 @@ void ClassicLayout::overgrowthSection(EditSession& session)
     }
     else
     {
-        const OvergrowthMaterial* const material = overgrowth(session).material(brush.overgrowthMaterial);
+        const OvergrowthMaterial* const material = session.overgrowth().material(brush.overgrowthMaterial);
         materialBox(brush.overgrowthMaterial, material ? material->name : std::string());
     }
     if (fullButton("Generate All##overgrowth"))

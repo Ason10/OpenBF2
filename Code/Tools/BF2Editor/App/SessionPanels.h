@@ -36,8 +36,6 @@ public:
     SessionPanels();
 
     void draw(EditSession& session);
-    // Asks for the vehicles of an object spawner's template.
-    void askVehicle(EditSession& session, const std::string& spawner);
     // `resourceTemplate`: the template of the file selected in the Resources panel ("" for none), for
     // Replace.
     void editMenu(EditSession& session, const std::string& resourceTemplate);
@@ -63,6 +61,8 @@ public:
     // Asks for the name of a new object of the console's `kind` (EditorGameplay.create), made at `at`; under the
     // middle of the view when 0.
     void askNewGameplay(const char* kind, const std::string& resourceTemplate, const float* at);
+    // Asks for the vehicles of an object spawner's template.
+    void askVehicle(EditSession& session, const std::string& spawner);
     // Asks for a new name for the gameplay object's template.
     void askRename(const std::string& name);
     TerrainPanel& terrainPanel() { return m_terrain; }

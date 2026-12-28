@@ -8,7 +8,6 @@
 #include "Framework/EditorConfig.h"
 
 #include "App/EditSession.h"
-#include "Framework/OvergrowthScript.h"
 
 #include <functional>
 #include <map>
@@ -164,8 +163,10 @@ private:
     template <class Material>
     void growthMaterials(ClassicList& list, const std::vector<Material>& materials, Target material, Target type);
     void chooseGrowth(Target target, int material, const std::string& type);
-    // The level's Overgrowth.con, read again after the tool is chosen or another level opens.
-    const OvergrowthScript& overgrowth(EditSession& session);
+    // Asks for a new overgrowth material or type, or whether to remove the chosen one.
+    enum class GrowthAsk { Nothing, AddMaterial, AddType, Remove };
+    void askGrowth(GrowthAsk ask);
+    void growthDialog(EditSession& session);
     void drawTweaker();
     // App/ClassicTweaker.cpp
     void drawTweak(EditSession& session);
@@ -224,8 +225,11 @@ private:
     int          m_groundLayer = 0;
     int          m_growthMaterial = 0;      // the undergrowth or overgrowth material m_target is about
     std::string  m_growthType;              // and its type
-    OvergrowthScript m_overgrowth;
-    std::string  m_overgrowthLevel;         // whose m_overgrowth is; "" to read it again
+    GrowthAsk    m_growthAsk = GrowthAsk::Nothing;
+    bool         m_growthAskOpens = false;
+    char         m_newGrowthName[64] = "";
+    std::string  m_newGrowthGeometry;
+    int          m_newGrowthId = 1;
     int          m_roadTexture = 0;
     int          m_gameplaySize = 0;        // the players of Target::GameplaySettings; 0 the General ones
     int          m_layer = 1;               // the one the Layers menu works on
