@@ -10,6 +10,7 @@
 #include "Framework/AnimationSystemFile.h"
 #include "Framework/ArchiveRewrite.h"
 #include "Framework/BafHeader.h"
+#include "Framework/CaptureRoutes.h"
 #include "Framework/GameplayLayers.h"
 #include "Framework/LightSetupFile.h"
 #include "Framework/GroundPropertiesFile.h"
@@ -1381,6 +1382,51 @@ void checkMapDescription()
     CHECK(mapDescriptionLayers(z).size() == 4 && mapDescriptionLayers(z)[3].first == "sp2");
     std::string none = "<map></map>";
     CHECK(!addMapDescriptionLayer(none, "gpm_cq", 16) && none == "<map></map>");
+}
+
+CapturePoint capturePoint(const char* name, int group, bool capturable)
+{
+    CapturePoint point;
+    point.name = name;
+    point.supplyGroupId = group;
+    point.capturable = capturable;
+    return point;
+}
+
+// Capture routes: the id's three numbers, the groups of each route, and the findings.
+void checkCaptureRoutes()
+{
+    const CaptureId three = parseCaptureId(312), one = parseCaptureId(4), five = parseCaptureId(22301), six = parseCaptureId(990000);
+    CHECK(three.order == 3 && three.pick == 1 && three.route == 2);
+    CHECK(one.order == 4 && one.pick == 0 && one.route == 0);
+    CHECK(five.order == 2 && five.pick == 23 && five.route == 1);
+    CHECK(six.order == 99 && parseCaptureId(-1).order == 0);
+
+    std::vector<CapturePoint> points;
+    points.push_back(capturePoint("main", 1, false));
+    points.push_back(capturePoint("shared", 2, true));
+    points.push_back(capturePoint("a1", 311, true));
+    points.push_back(capturePoint("a2", 311, true));
+    points.push_back(capturePoint("b", 302, true));
+    points.push_back(capturePoint("last", 402, true));
+    const CapturePlan plan = planCaptureRoutes(points);
+    CHECK(plan.notes.empty() && plan.routes.size() == 2);
+    CHECK(plan.routes[0].number == 1 && plan.routes[0].groups.size() == 2);
+    CHECK(plan.routes[0].groups[0].shared && plan.routes[0].groups[0].points == std::vector<int>(1, 1));
+    CHECK(plan.routes[0].groups[1].keep == 1 && plan.routes[0].groups[1].points.size() == 2);
+    CHECK(plan.routes[1].groups.size() == 3 && plan.routes[1].groups[2].points == std::vector<int>(1, 5));
+
+    points.push_back(capturePoint("none", -1, true));       // can be taken, no order
+    points.push_back(capturePoint("shared4", 4, true));     // replaced by route 2's order 4
+    points.push_back(capturePoint("far", 601, true));       // route 1 goes from 4 to 6
+    points.push_back(capturePoint("always", 990000, true));
+    const CapturePlan faults = planCaptureRoutes(points);
+    CHECK(faults.notes.size() == 3 && faults.always == std::vector<int>(1, 9));
+    int minor = 0;
+    for (size_t i = 0; i < faults.notes.size(); ++i)
+        minor += faults.notes[i].minor ? 1 : 0;
+    CHECK(minor == 1);
+    CHECK(planCaptureRoutes(std::vector<CapturePoint>(1, capturePoint("none", -1, true))).notes.empty());
 }
 
 // Comparing gameplay layers (phase C): a layer summarised from its file; control points matched across
@@ -4848,6 +4894,7 @@ int main()
     checkLevelSettingsFile();
     checkMapDescription();
     checkLayerSummary();
+    checkCaptureRoutes();
     checkTextDiff();
     checkSavePlan();
     checkArchiveRewrite();

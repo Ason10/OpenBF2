@@ -113,6 +113,29 @@ bool EditSession::setOverlay(const std::string& name, const std::string& value, 
         result = markers ? std::string("sound markers ") + sizes[number] : std::string("sound reach: ") + reach[number];
         return true;
     }
+    if (_stricmp(name.c_str(), "captureRoutes") == 0)
+    {
+        if (!integer || number < 0 || number > 2)
+        {
+            result = "captureRoutes is 0 (off), 1 (one route) or 2 (every route)";
+            return false;
+        }
+        static const char* const shown[] = { "off", "one route", "every route" };
+        m_overlays.captureRoutes = static_cast<int>(number);
+        result = std::string("capture routes: ") + shown[number];
+        return true;
+    }
+    if (_stricmp(name.c_str(), "captureRoute") == 0)
+    {
+        if (!integer || number < 0)
+        {
+            result = "captureRoute is a route's number";
+            return false;
+        }
+        m_overlays.captureRoute = static_cast<int>(number);
+        result = "overlay captureRoute " + std::to_string(number);
+        return true;
+    }
     result = "no overlay '" + name + "' (EditorView.overlays lists them)";
     return false;
 }
@@ -122,8 +145,9 @@ std::string EditSession::overlayList() const
     std::string text;
     for (size_t i = 0; i < sizeof(kFlags) / sizeof(kFlags[0]); ++i)
         text += std::string(i ? ", " : "") + kFlags[i].name + ((m_overlays.*kFlags[i].flag) ? " 1" : " 0");
-    char numbers[64];
-    std::snprintf(numbers, sizeof(numbers), ", soundMarkers %d, soundReach %d", m_overlays.soundMarkers, m_overlays.soundReach);
+    char numbers[96];
+    std::snprintf(numbers, sizeof(numbers), ", captureRoutes %d, soundMarkers %d, soundReach %d", m_overlays.captureRoutes,
+                  m_overlays.soundMarkers, m_overlays.soundReach);
     return text + numbers;
 }
 

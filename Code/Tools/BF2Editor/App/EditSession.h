@@ -11,6 +11,7 @@
 #ifndef BF2EDITOR_APP_EDITSESSION_H
 #define BF2EDITOR_APP_EDITSESSION_H
 
+#include "Framework/CaptureRoutes.h"
 #include "Framework/EditorConfig.h"
 
 #include "Framework/CommandHistory.h"
@@ -37,6 +38,7 @@
 #include "Math/Mat4.h"
 #include "Math/Vec3.h"
 
+#include <array>
 #include <map>
 #include <memory>
 #include <set>
@@ -409,6 +411,8 @@ public:
         bool hoverBox;              // a yellow box round the object under the cursor (retail's Draw Selection Box)
         bool supplyLines;           // control points of one supply group joined, and each one's lines to the groups
                                     // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine)
+        int  captureRoutes = 0;     // the capture order of the control points: 0 off, 1 one route, 2 every route
+        int  captureRoute = 0;      // the one route's number; the first one when the layer has no such route
         int  soundMarkers;          // 0 off, 1 small, 2 medium, 3 large
         int  soundReach;            // 0 none, 1 the selected sound's, 2 every sound's
         OverlayOptions();
@@ -424,6 +428,20 @@ public:
     struct OverlayLink { unsigned from; unsigned to; int kind = 0; };
     struct OverlayCircle { unsigned id; float radius; };
     void overlayGeometry(std::vector<OverlayLink>& links, std::vector<OverlayCircle>& circles);
+    // The capture routes of the shown layer; read from the level files again after an edit, when its findings go to
+    // the log. The plan's indices and the mains are into `objects`.
+    struct CaptureOverlay
+    {
+        std::string           layer;        // "aas64, gpm_cq 64"; "" without the layer model
+        std::vector<unsigned> objects;      // 0 for a point whose record has no object
+        std::vector<std::array<float, 3> > places;  // each one's, as its record has it
+        int                   mains[2] = { -1, -1 };    // each team's main: of its points that cannot be taken, the
+                                                        // one with the most spawners and spawn points
+        CapturePlan           plan;
+    };
+    const CaptureOverlay& captureOverlay();
+    const CaptureRoute* shownCaptureRoute();    // the one route, 0 when the layer has none
+    int nextCaptureRoute();                     // the number of the route after it, round to the first
 
     // Templates the level files define (phase C)
     bool setTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
@@ -523,12 +541,15 @@ public:
     {
         std::string            name;        // the control point's template
         unsigned               object;      // its object in the level (0 when it has none)
-        int                    layer = 1;   // its object's Object.layer
+        int                    layer = 1;   // its object's Object.layer, its record's when it has none
+        std::array<float, 3>   position;    // its record's
         int                    group;       // supplyGroupId, -1 none
         std::vector<int>       needs[2];    // the groups team 1 / team 2 need supplied
         std::vector<int>       needed[2];   // each one's third word (supplyGroupNeeded <team> <group> <needed>)
     };
     std::vector<SupplyPoint> supplyPoints() const;
+    std::vector<SupplyPoint> largestOrderedMode(const std::vector<SupplyPoint>& points, const GameplayLayer* only,
+                                                std::string& title) const;
 
     // Gameplay layers (phase C)
     // The level's layers on disk ("gpm_cq 16, gpm_cq 32, *gpm_cq 64" - the open one starred); a switch to
@@ -1162,6 +1183,13 @@ private:
     unsigned                   m_visibilityRevision = 0;   // bumped when a layer is shown or hidden
     std::vector<OverlayLink>   m_overlayLinks;
     std::vector<OverlayCircle> m_overlayCircles;
+    CaptureOverlay             m_capture;
+    std::string                m_captureReport;     // the findings last logged
+    bool                       m_captureCached = false;
+    unsigned                   m_captureRevision = 0;
+    size_t                     m_captureObjects = 0;
+    unsigned                   m_captureVisibility = 0;
+    int                        m_captureLayer = 0;
     // The engine's own .con lines make the object: Object.create, then its matrix and layer.
     bool makeObject(const std::string& templateName, const dice::hfe::Mat4& transform, int layer, unsigned& id,
                     std::string& error);
