@@ -223,6 +223,8 @@ EditorSound.list | info <name> | move <name> <x/y/z> | create <name> <file> <x/y
 EditorGameplay.supplyGroups | groupControlPoints | ungroupControlPoints | connectSupply <team> <supply> <group> |
              disconnectSupply <group>   (supply lines and control-point groups on the selected control points'
              templates; undoable, applyGroup / applySupply the replays)
+
+EditorGameplay.reassign <control point>   (gives the selected spawn points and object spawners to it; undoable)
 ```
 
 ### Object templates, materials, and animation

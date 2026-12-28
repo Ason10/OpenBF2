@@ -468,6 +468,10 @@ public:
     };
     std::vector<LevelObjectRow> levelObjectsOf(const char* className, const char* idKey) const;
     std::vector<LevelObjectRow> controlPoints() const;
+    // The nearest of `owners` to a place that has an id and whose layer meets `layer` (layersMeet); 0 when none does.
+    const LevelObjectRow* nearestOwner(const std::vector<LevelObjectRow>& owners, const float position[3], int layer) const;
+    // Gives the selected spawn points and object spawners to the control point of this template. One undoable edit.
+    bool reassignSpawners(const std::string& controlPoint, std::string& result);
     // Supply lines and control-point groups: "supplyGroups" (the
     // level's), "groupControlPoints" / "ungroupControlPoints" (the selected ones), "connectSupply" <team supply
     // group>, "disconnectSupply" <group>, and the history's replays "applyGroup" <template id> and "applySupply"

@@ -356,6 +356,8 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         result = text;
         return true;
     }
+    if (action == "reassignSpawners")
+        return reassignSpawners(argument, result);
     if (action == "terrainView")
     {
         result = m_editableTerrain.describe();

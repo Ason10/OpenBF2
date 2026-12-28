@@ -2027,6 +2027,23 @@ std::vector<EditSession::LevelObjectRow> EditSession::controlPoints() const
     return levelObjectsOf("ControlPoint", "controlpointid");
 }
 
+const EditSession::LevelObjectRow* EditSession::nearestOwner(const std::vector<LevelObjectRow>& owners,
+                                                             const float position[3], int layer) const
+{
+    const LevelObjectRow* nearest = 0;
+    float best = FLT_MAX;
+    for (size_t i = 0; i < owners.size(); ++i)
+    {
+        const float dx = owners[i].position[0] - position[0], dz = owners[i].position[2] - position[2];
+        if (owners[i].id >= 0 && dx * dx + dz * dz < best && layersMeet(layer, owners[i].layer))
+        {
+            best = dx * dx + dz * dz;
+            nearest = &owners[i];
+        }
+    }
+    return nearest;
+}
+
 bool EditSession::validEffectContainer(const std::string& name, std::string& error)
 {
     // AmbientEffectArea's client constructor stops the game on a linked effect that is missing or
@@ -2124,19 +2141,12 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     // area); a new control point or trigger gets an id of its own, one above the level's highest.
     const std::vector<LevelObjectRow> owners = ambient ? levelObjectsOf("Trigger", "triggerid") : controlPoints();
     const char* ownerLabel = ambient ? "trigger" : "control point";
-    const LevelObjectRow* nearest = 0;
-    float best = FLT_MAX;
+    const int layer = newObjectLayer(file);
+    const float at[3] = { position.x, position.y, position.z };
+    const LevelObjectRow* const nearest = nearestOwner(owners, at, layer);
     int highest = 0;
     for (size_t i = 0; i < owners.size(); ++i)
-    {
         highest = std::max(highest, owners[i].id);
-        const float dx = owners[i].position[0] - position.x, dz = owners[i].position[2] - position.z;
-        if (owners[i].id >= 0 && dx * dx + dz * dz < best)
-        {
-            best = dx * dx + dz * dz;
-            nearest = &owners[i];
-        }
-    }
     const bool spawner = cls == "ObjectSpawner";
     const bool ownsId = cls == "ControlPoint" || cls == "Trigger";
     char number[32];
@@ -2230,7 +2240,6 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     transform.m[12] = position.x;
     transform.m[13] = position.y;
     transform.m[14] = position.z;
-    const int layer = newObjectLayer(file);
     unsigned id = 0;
     if (!makeObject(name, transform, layer, id, result))
         return false;
@@ -2268,7 +2277,79 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
         result += ", id " + newId;
     else
         result += nearest ? std::string(" for ") + ownerLabel + " " + nearest->name + " (id " + ownerId + ")"
-                          : std::string(" - the level has no ") + ownerLabel + " for it yet";
+                          : std::string(" - no ") + ownerLabel + " of its layer to belong to yet";
+    return true;
+}
+
+bool EditSession::reassignSpawners(const std::string& controlPoint, std::string& result)
+{
+    const std::vector<LevelObjectRow> points = controlPoints();
+    const LevelObjectRow* owner = 0;
+    for (size_t i = 0; i < points.size() && !owner; ++i)
+        if (points[i].id >= 0 && _stricmp(points[i].name.c_str(), controlPoint.c_str()) == 0)
+            owner = &points[i];
+    if (!owner)
+    {
+        result = "'" + controlPoint + "' is no control point of the level with an id";
+        return false;
+    }
+    const std::string id = std::to_string(owner->id);
+    HistoryEntry entry;
+    size_t reassigned = 0, eligible = 0;
+    for (size_t i = 0; i < m_selection.ids().size(); ++i)
+    {
+        const unsigned objectId = m_selection.ids()[i];
+        IObject* const o = object(objectId);
+        LevelDocument::RecordRef record;
+        if (!o || !o->getTemplate() || !m_document || !m_document->recordOf(objectId, record))
+            continue;
+        // An object spawner keeps its control point in its record, a spawn point in its template.
+        const ObjectProperties now = propertiesOf(o);
+        if (now.isSpawner)
+        {
+            ++eligible;
+            if (now.controlPointId == owner->id)
+                continue;
+            const std::string activate = "EditorObject.activate " + std::to_string(objectId) + "\nObject.setControlPointId ";
+            entry.doScript += activate + id + "\n";
+            entry.undoScript = activate + std::to_string(now.controlPointId) + "\n" + entry.undoScript;
+            ++reassigned;
+            continue;
+        }
+        const std::string name = o->getTemplate()->getName();
+        size_t file = 0;
+        std::string className;
+        if (!m_document->templateFile(name, file, className) || _stricmp(className.c_str(), "SpawnPoint") != 0)
+            continue;
+        ++eligible;
+        std::string old;
+        const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(file, name);
+        for (size_t l = 0; l < lines.size(); ++l)
+            if (lines[l].key == "setcontrolpointid")
+                old = lines[l].value;
+        if (old == id)
+            continue;
+        entry.doScript += "EditorTemplate.apply " + name + " setControlPointId \"" + id + "\"\n";
+        entry.undoScript = (old.empty() ? "EditorTemplate.remove " + name + " \"setcontrolpointid\"\n"
+                                        : "EditorTemplate.apply " + name + " setControlPointId \"" + old + "\"\n")
+                         + entry.undoScript;
+        ++reassigned;
+    }
+    if (eligible == 0)
+    {
+        result = "select a spawn point or an object spawner of the level's files first";
+        return false;
+    }
+    if (reassigned == 0)
+    {
+        result = "the selection belongs to " + owner->name + " already";
+        return true;
+    }
+    entry.label = "Reassign " + std::to_string(reassigned) + (reassigned == 1 ? " spawner" : " spawners") + " to " + owner->name;
+    if (!m_history.execute(entry, result))
+        return false;
+    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    result = entry.label + " (id " + id + ")";
     return true;
 }
 

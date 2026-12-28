@@ -1687,6 +1687,7 @@ std::string helpOpen(const std::string& name) { return hostToolAction("helpOpen"
 std::string helpDescribe(const std::string& command) { return hostToolAction("helpDescribe", command); }
 std::string combatCopy(const std::string& name) { return hostToolAction("copyArea", name); }
 std::string gameplaySelectSpawners() { return hostToolAction("selectSpawners", ""); }
+std::string gameplayReassign(const std::string& controlPoint) { return hostToolAction("reassignSpawners", controlPoint); }
 std::string gameplaySupplyGroups() { return hostToolAction("supplyGroups", ""); }
 std::string lightingLightSetup() { return hostToolAction("lightSetup", ""); }
 std::string lightingLightSetupMode(const std::string& mode) { return hostToolAction("lightSetupMode", mode); }
@@ -2959,6 +2960,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(describe, helpDescribe, std::string, g_commands 
 
 BF2_CONSOLE_OBJECT("EditorGameplay", 2, 0)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(selectSpawners, gameplaySelectSpawners, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(reassign, gameplayReassign, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(supplyGroups, gameplaySupplyGroups, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(groupControlPoints, gameplayGroupControlPoints, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(ungroupControlPoints, gameplayUngroupControlPoints, std::string, g_commands != 0, kEditorConsoleTag)
