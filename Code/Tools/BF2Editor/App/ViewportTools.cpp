@@ -21,6 +21,8 @@
 #include "imgui.h"
 #include "ImGuizmo.h"
 
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -80,6 +82,36 @@ void splineSegment(const SplineRecord& spline, size_t i, int steps, std::vector<
         catmullRom(p0, p1, p2, p3, static_cast<float>(k) / static_cast<float>(steps), &p[0]);
         out.push_back(p);
     }
+}
+
+float distanceSquaredToLine(float x, float y, float ax, float ay, float bx, float by)
+{
+    const float vx = bx - ax, vy = by - ay, lengthSquared = vx * vx + vy * vy;
+    float t = lengthSquared > 0.0f ? ((x - ax) * vx + (y - ay) * vy) / lengthSquared : 0.0f;
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    const float dx = ax + vx * t - x, dy = ay + vy * t - y;
+    return dx * dx + dy * dy;
+}
+
+// The square of the distance on the map from `at` to the spline's curve, and the segment it is nearest to.
+float distanceSquaredToSpline(const SplineRecord& spline, const float at[3], size_t& segment)
+{
+    float best = FLT_MAX;
+    std::vector<std::vector<float> > samples;
+    for (size_t i = 0; i + 1 < spline.points.size(); ++i)
+    {
+        splineSegment(spline, i, 8, samples);
+        for (size_t k = 0; k + 1 < samples.size(); ++k)
+        {
+            const float d = distanceSquaredToLine(at[0], at[2], samples[k][0], samples[k][2], samples[k + 1][0], samples[k + 1][2]);
+            if (d < best)
+            {
+                best = d;
+                segment = i;
+            }
+        }
+    }
+    return best;
 }
 
 // A world point to window pixels through view * projection; false when it lies behind the camera.
@@ -279,7 +311,7 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         m_pressed = false;
         handleMeasure(session);
     }
-    else if (session.roadToolActive() || m_splineDrag)
+    else if (session.roadToolActive() || m_splineDrag || m_splineShifted)
     {
         // The road tool has the mouse: no gizmo, no object picks.
         if (m_dragging)
@@ -288,7 +320,7 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         m_soundDrag = false;
         m_gizmoShown = false;
         m_pressed = false;
-        handleSplines(session, viewProjection);
+        handleSplines(session, worldToView, projection->m, viewProjection);
     }
     else if (session.combatAreaToolActive())
     {
@@ -737,7 +769,7 @@ void ViewportTools::drawSplines(EditSession& session, const float viewProjection
     const ImGuiIO& io = ImGui::GetIO();
     ImDrawList* list = ImGui::GetBackgroundDrawList();
     const int active = session.activeSpline();
-    const int activePoint = session.activeSplinePoint();
+    const std::vector<int> selectedPoints = session.activeSplinePoints();
     const std::vector<int> ids = roads.splineIds();
     std::vector<std::vector<float> > samples;
     for (size_t s = 0; s < ids.size(); ++s)
@@ -746,11 +778,9 @@ void ViewportTools::drawSplines(EditSession& session, const float viewProjection
         if (!roads.splineRecord(ids[s], spline) || spline.points.empty())
             continue;
         const size_t n = spline.points.size();
-        if (m_splineDrag && m_splineMoved && m_splineTargetValid && ids[s] == m_splineDragId && m_splineDragPoint >= 0
-            && static_cast<size_t>(m_splineDragPoint) < n)
-            for (int k = 0; k < 3; ++k)
-                spline.points[static_cast<size_t>(m_splineDragPoint)].position[k] = m_splineTarget[k];
         const bool isActive = ids[s] == active;
+        if (isActive && m_splineShifted)
+            session.moveSplinePoints(spline, selectedPoints, m_splineShift);
         const std::string road = roads.roadOnSpline(ids[s]);
         const ImU32 colour = isActive ? IM_COL32(255, 200, 40, 255)
                                       : !road.empty() ? IM_COL32(120, 200, 255, 220) : IM_COL32(210, 210, 210, 200);
@@ -774,7 +804,7 @@ void ViewportTools::drawSplines(EditSession& session, const float viewProjection
             ImVec2 at;
             if (!project(viewProjection, spline.points[i].position, io.DisplaySize.x, io.DisplaySize.y, at))
                 continue;
-            const bool selected = isActive && static_cast<int>(i) == activePoint;
+            const bool selected = isActive && std::binary_search(selectedPoints.begin(), selectedPoints.end(), static_cast<int>(i));
             const float radius = selected ? 6.0f : isActive ? 4.5f : 3.0f;
             list->AddCircleFilled(at, radius, selected ? IM_COL32(60, 255, 60, 255) : colour);
             list->AddCircle(at, radius, IM_COL32(0, 0, 0, 200));
@@ -789,54 +819,163 @@ void ViewportTools::drawSplines(EditSession& session, const float viewProjection
     }
 }
 
-bool ViewportTools::handleSplines(EditSession& session, const float viewProjection[16])
+void ViewportTools::pointGizmo(const float view[16], const float projection[16], const float start[3], bool enabled)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGuizmo::BeginFrame();
+    ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
+    ImGuizmo::SetOrthographic(false);
+    ImGuizmo::AllowAxisFlip(false);
+    ImGuizmo::SetRect(0.0f, 0.0f, io.DisplaySize.x, io.DisplaySize.y);
+    if (!m_pointDragging)
+    {
+        for (int i = 0; i < 16; ++i)
+            m_pointPivot.m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
+        for (int k = 0; k < 3; ++k)
+            m_pointPivot.m[12 + k] = start[k];
+    }
+    const float snap[3] = { m_moveSnap, m_moveSnap, m_moveSnap };
+    ImGuizmo::Enable(m_pointDragging || enabled);
+    ImGuizmo::Manipulate(view, projection, ImGuizmo::TRANSLATE, ImGuizmo::WORLD, m_pointPivot.m, 0,
+                         (m_snap != io.KeyShift) ? snap : 0);
+    m_pointDragging = ImGuizmo::IsUsing();
+}
+
+void ViewportTools::handleSplines(EditSession& session, const float view[16], const float projection[16],
+                                  const float viewProjection[16])
 {
     RoadNetwork& roads = session.roads();
     const ImGuiIO& io = ImGui::GetIO();
-    if (!roads.isOpen())
+    const int active = session.activeSpline();
+    const std::vector<int> selected = session.activeSplinePoints();
+    SplineRecord current;
+    const int point = session.activeSplinePoint();
+    const bool pointKnown = roads.isOpen() && roads.splineRecord(active, current) && point >= 0
+                         && static_cast<size_t>(point) < current.points.size();
+    if (!pointKnown)
     {
         m_splineDrag = false;
-        return false;
+        m_pointDragging = false;
+        m_splineShifted = false;
+    }
+    if (!roads.isOpen())
+    {
+        m_splineBox = false;
+        return;
     }
     char line[256];
+    // The selected points moved together: one undoable edit when the button comes up.
+    const auto finishShift = [&]() {
+        if (m_splineShifted)
+        {
+            std::string points;
+            for (size_t i = 0; i < selected.size(); ++i)
+                points += (i ? "," : "") + std::to_string(selected[i]);
+            std::snprintf(line, sizeof(line), " %.3f/%.3f/%.3f", m_splineShift[0], m_splineShift[1], m_splineShift[2]);
+            session.runCommand("EditorRoad.splineMoveBy " + std::to_string(active) + " " + points + line, "road tool");
+        }
+        m_splineShifted = false;
+    };
+    const auto shiftTo = [&](const float target[3]) {
+        m_splineShifted = true;
+        for (int k = 0; k < 3; ++k)
+            m_splineShift[k] = target[k] - current.points[static_cast<size_t>(point)].position[k];
+    };
     if (m_splineDrag)
     {
+        pointGizmo(view, projection, m_splineMoved && m_splineTargetValid ? m_splineTarget
+                                                                          : current.points[static_cast<size_t>(point)].position, false);
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
         {
             const float dx = io.MousePos.x - m_splinePress[0], dy = io.MousePos.y - m_splinePress[1];
             if (dx * dx + dy * dy > kBoxThreshold * kBoxThreshold)
                 m_splineMoved = true;
             if (m_splineMoved)
+            {
                 m_splineTargetValid = session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, m_splineTarget);
-            return true;
+                if (m_splineTargetValid)
+                    shiftTo(m_splineTarget);
+            }
+            return;
         }
-        // Released: moved, one undoable edit; in place, the point is selected.
+        // Released: moved, one edit; in place, the point is the one selected.
         m_splineDrag = false;
-        session.setActiveSpline(m_splineDragId, m_splineDragPoint);
-        if (m_splineMoved && m_splineTargetValid)
+        if (!m_splineMoved)
+            session.setActiveSpline(active, point);
+        finishShift();
+        return;
+    }
+    // A press on the selected point itself drags it over the ground; the gizmo's arrows move it along an axis.
+    bool overPoint = false;
+    if (pointKnown)
+    {
+        const float* const at = current.points[static_cast<size_t>(point)].position;
+        ImVec2 centre;
+        if (project(viewProjection, at, io.DisplaySize.x, io.DisplaySize.y, centre))
         {
-            std::snprintf(line, sizeof(line), "EditorRoad.splineMove %d %d %.3f/%.3f/%.3f", m_splineDragId,
-                          m_splineDragPoint, m_splineTarget[0], m_splineTarget[1], m_splineTarget[2]);
-            session.runCommand(line, "road tool");
+            const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
+            overPoint = dx * dx + dy * dy <= kCentreRadius * kCentreRadius;
         }
-        return true;
+        const bool wasDragging = m_pointDragging;
+        pointGizmo(view, projection, at, !overPoint && !pointerOverUi() && !m_splineBox && !io.KeyAlt && !io.KeyCtrl);
+        if (m_pointDragging)
+        {
+            shiftTo(&m_pointPivot.m[12]);
+            return;
+        }
+        if (wasDragging)
+        {
+            finishShift();
+            return;
+        }
+    }
+    if (m_splineBox)
+    {
+        handleSplineBox(session, viewProjection);
+        return;
     }
     if (pointerOverUi() || ImGui::GetDragDropPayload())
-        return false;
-    const int active = session.activeSpline();
-    // Delete: the selected point goes.
-    if (active >= 0 && session.activeSplinePoint() >= 0 && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
+        return;
+    // The original's keys: Backspace takes the selected points off, Delete the whole spline, Enter deselects.
+    if (active >= 0 && !io.WantTextInput)
     {
-        std::snprintf(line, sizeof(line), "EditorRoad.splineRemovePoint %d %d", active, session.activeSplinePoint());
-        session.runCommand(line, "road tool");
-        session.setActiveSpline(active, -1);
-        return true;
+        if (!selected.empty() && ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+        {
+            std::string points;
+            for (size_t i = 0; i < selected.size(); ++i)
+                points += (i ? "," : "") + std::to_string(selected[i]);
+            session.runCommand("EditorRoad.splineRemovePoint " + std::to_string(active) + " " + points, "road tool");
+            session.setActiveSpline(active, -1);
+            return;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Delete, false))
+        {
+            session.runCommand("EditorRoad.splineDelete " + std::to_string(active), "road tool");
+            return;
+        }
+        if (!io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+        {
+            session.setActiveSpline(-1, -1);
+            return;
+        }
     }
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-        return false;
-    // A press on any spline's point: Ctrl removes it, otherwise it is dragged (and its spline becomes the active one).
-    int bestSpline = -1, bestPoint = -1;
-    float best = 8.0f * 8.0f;
+        return;
+    // Alt adds a point and Ctrl inserts one; a plain click only selects.
+    if (io.KeyAlt || io.KeyCtrl)
+    {
+        float at[3];
+        if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
+            return;
+        if (io.KeyAlt)
+            addSplinePoint(session, at);
+        else
+            insertSplinePoint(session, at);
+        return;
+    }
+    // A press on a spline's point selects and drags it, one on its curve selects the spline, any other starts a box.
+    int bestSpline = -1, bestPoint = -1, curveSpline = -1;
+    float best = 8.0f * 8.0f, bestCurve = 8.0f * 8.0f;
     const std::vector<int> ids = roads.splineIds();
     for (size_t s = 0; s < ids.size(); ++s)
     {
@@ -856,70 +995,128 @@ bool ViewportTools::handleSplines(EditSession& session, const float viewProjecti
                 bestPoint = static_cast<int>(i);
             }
         }
-    }
-    if (bestSpline >= 0)
-    {
-        session.selection().clear();
-        if (io.KeyCtrl)
-        {
-            std::snprintf(line, sizeof(line), "EditorRoad.splineRemovePoint %d %d", bestSpline, bestPoint);
-            session.runCommand(line, "road tool");
-            session.setActiveSpline(bestSpline, -1);
-            return true;
-        }
-        m_splineDrag = true;
-        m_splineMoved = false;
-        m_splineTargetValid = false;
-        m_splineDragId = bestSpline;
-        m_splineDragPoint = bestPoint;
-        m_splinePress[0] = io.MousePos.x;
-        m_splinePress[1] = io.MousePos.y;
-        session.setActiveSpline(bestSpline, bestPoint);
-        return true;
-    }
-    float at[3];
-    if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
-        return false;
-    // Alt+click near the active spline's curve: a point inserted in that segment.
-    SplineRecord current;
-    if (io.KeyAlt && active >= 0 && roads.splineRecord(active, current) && current.points.size() >= 2)
-    {
-        int segment = -1;
-        best = 10.0f * 10.0f;
         std::vector<std::vector<float> > samples;
-        for (size_t i = 0; i + 1 < current.points.size(); ++i)
+        for (size_t i = 0; i + 1 < spline.points.size(); ++i)
         {
-            splineSegment(current, i, 8, samples);
+            splineSegment(spline, i, 8, samples);
             for (size_t k = 0; k + 1 < samples.size(); ++k)
             {
                 ImVec2 a, b;
                 if (!project(viewProjection, &samples[k][0], io.DisplaySize.x, io.DisplaySize.y, a)
                     || !project(viewProjection, &samples[k + 1][0], io.DisplaySize.x, io.DisplaySize.y, b))
                     continue;
-                const float vx = b.x - a.x, vy = b.y - a.y;
-                const float lengthSquared = vx * vx + vy * vy;
-                float t = lengthSquared > 0.0f ? ((io.MousePos.x - a.x) * vx + (io.MousePos.y - a.y) * vy) / lengthSquared
-                                               : 0.0f;
-                t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-                const float px = a.x + vx * t - io.MousePos.x, py = a.y + vy * t - io.MousePos.y;
-                if (px * px + py * py < best)
+                const float d = distanceSquaredToLine(io.MousePos.x, io.MousePos.y, a.x, a.y, b.x, b.y);
+                if (d < bestCurve)
                 {
-                    best = px * px + py * py;
-                    segment = static_cast<int>(i);
+                    bestCurve = d;
+                    curveSpline = ids[s];
                 }
             }
         }
-        if (segment >= 0)
+    }
+    m_splinePress[0] = io.MousePos.x;
+    m_splinePress[1] = io.MousePos.y;
+    if (bestSpline < 0 && curveSpline < 0)
+    {
+        m_splineBox = true;
+        return;
+    }
+    session.selection().clear();
+    if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    {
+        // The whole spline, its points moving together.
+        SplineRecord whole;
+        const int id = bestSpline < 0 ? curveSpline : bestSpline;
+        roads.splineRecord(id, whole);
+        std::vector<int> points;
+        for (size_t i = 0; i < whole.points.size(); ++i)
+            points.push_back(static_cast<int>(i));
+        session.setActiveSplinePoints(id, points, std::max(bestPoint, 0));
+        return;
+    }
+    if (bestSpline < 0)
+    {
+        session.setActiveSpline(curveSpline, -1);
+        return;
+    }
+    const bool among = bestSpline == active && std::binary_search(selected.begin(), selected.end(), bestPoint);
+    if (io.KeyShift && bestSpline == active)
+    {
+        // Shift adds the point to the selected ones, or takes it out.
+        std::vector<int> points = selected;
+        if (among)
+            points.erase(std::find(points.begin(), points.end(), bestPoint));
+        else
+            points.push_back(bestPoint);
+        session.setActiveSplinePoints(active, points, !among ? bestPoint : points.empty() ? -1 : points.back());
+        return;
+    }
+    m_splineDrag = true;
+    m_splineMoved = false;
+    m_splineTargetValid = false;
+    session.setActiveSplinePoints(bestSpline, among ? selected : std::vector<int>(1, bestPoint), bestPoint);
+}
+
+void ViewportTools::handleSplineBox(EditSession& session, const float viewProjection[16])
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    const ImVec2 low(std::min(m_splinePress[0], io.MousePos.x), std::min(m_splinePress[1], io.MousePos.y));
+    const ImVec2 high(std::max(m_splinePress[0], io.MousePos.x), std::max(m_splinePress[1], io.MousePos.y));
+    const bool box = high.x - low.x > kBoxThreshold || high.y - low.y > kBoxThreshold;
+    if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    {
+        if (box)
         {
-            std::snprintf(line, sizeof(line), "EditorRoad.splineInsert %d %d %.3f/%.3f/%.3f", active, segment + 1, at[0],
-                          at[1], at[2]);
-            session.runCommand(line, "road tool");
-            session.setActiveSpline(active, segment + 1);
-            return true;
+            ImDrawList* const list = ImGui::GetBackgroundDrawList();
+            list->AddRectFilled(low, high, IM_COL32(255, 170, 40, 40));
+            list->AddRect(low, high, IM_COL32(255, 170, 40, 220), 0.0f, 1.5f);
+        }
+        return;
+    }
+    m_splineBox = false;
+    if (!box)
+        return;
+    // One spline has selected points: the active one when the box holds any of its points, else the one with the most.
+    const int active = session.activeSpline();
+    const std::vector<int> ids = session.roads().splineIds();
+    int found = -1;
+    std::vector<int> points;
+    for (size_t s = 0; s < ids.size() && (found != active || points.empty()); ++s)
+    {
+        SplineRecord spline;
+        std::vector<int> inside;
+        session.roads().splineRecord(ids[s], spline);
+        for (size_t i = 0; i < spline.points.size(); ++i)
+        {
+            ImVec2 at;
+            if (project(viewProjection, spline.points[i].position, io.DisplaySize.x, io.DisplaySize.y, at)
+                && at.x >= low.x && at.x <= high.x && at.y >= low.y && at.y <= high.y)
+                inside.push_back(static_cast<int>(i));
+        }
+        if (inside.size() > points.size() || (ids[s] == active && !inside.empty()))
+        {
+            found = ids[s];
+            points = inside;
         }
     }
-    // A click on the ground: a point at the end of the active spline, a new spline when there is none.
-    int target = active;
+    if (points.empty())
+        return;
+    if (io.KeyShift && found == active)
+    {
+        const std::vector<int> before = session.activeSplinePoints();
+        for (size_t i = 0; i < before.size(); ++i)
+            if (std::find(points.begin(), points.end(), before[i]) == points.end())
+                points.push_back(before[i]);
+    }
+    session.selection().clear();
+    session.setActiveSplinePoints(found, points, points.front());
+}
+
+void ViewportTools::addSplinePoint(EditSession& session, const float at[3])
+{
+    RoadNetwork& roads = session.roads();
+    char line[256];
+    int target = session.activeSpline();
     if (target < 0)
     {
         target = roads.nextSplineId();
@@ -928,7 +1125,7 @@ bool ViewportTools::handleSplines(EditSession& session, const float viewProjecti
         if (made.failed || !roads.hasSpline(target))
         {
             logLine(LogLevel::Warning, "road tool: %s", made.output.c_str());
-            return true;
+            return;
         }
     }
     SplineRecord before;
@@ -936,7 +1133,46 @@ bool ViewportTools::handleSplines(EditSession& session, const float viewProjecti
     std::snprintf(line, sizeof(line), "EditorRoad.splineAdd %d %.3f/%.3f/%.3f", target, at[0], at[1], at[2]);
     session.runCommand(line, "road tool");
     session.setActiveSpline(target, static_cast<int>(before.points.size()));
-    return true;
+}
+
+void ViewportTools::insertSplinePoint(EditSession& session, const float at[3])
+{
+    const int active = session.activeSpline();
+    SplineRecord spline;
+    if (active < 0 || !session.roads().splineRecord(active, spline) || spline.points.size() < 2)
+    {
+        logLine(LogLevel::Warning, "road tool: select a spline with two points or more to insert one");
+        return;
+    }
+    size_t segment = 0;
+    distanceSquaredToSpline(spline, at, segment);
+    const int index = static_cast<int>(segment) + 1;
+    char line[256];
+    std::snprintf(line, sizeof(line), "EditorRoad.splineInsert %d %d %.3f/%.3f/%.3f", active, index, at[0], at[1], at[2]);
+    session.runCommand(line, "road tool");
+    session.setActiveSpline(active, index);
+}
+
+int ViewportTools::splineNear(EditSession& session, const float at[3])
+{
+    const float kReach = 10.0f;
+    float best = kReach * kReach;
+    int nearest = -1;
+    const std::vector<int> ids = session.roads().splineIds();
+    for (size_t i = 0; i < ids.size(); ++i)
+    {
+        SplineRecord spline;
+        size_t segment = 0;
+        if (!session.roads().splineRecord(ids[i], spline))
+            continue;
+        const float d = distanceSquaredToSpline(spline, at, segment);
+        if (d < best)
+        {
+            best = d;
+            nearest = ids[i];
+        }
+    }
+    return nearest;
 }
 
 // Ambient sounds (phase C)

@@ -949,17 +949,21 @@ public:
                      std::string& result);
     void planRoads(SavePlan& plan, bool force);
     bool saveRoads(bool force, std::string& result);
-    // The view's road tool (EditorRoad.tool): while it is on, a click on the ground adds a point to the active spline
-    // (a new spline when there is none), a press on a spline's point makes that spline active and drags the point,
-    // Alt+click near the active spline's curve inserts a point there, a right click on a point - or Delete with one
-    // selected - removes it. Every one is an undoable EditorRoad edit. Turning it on turns the brushes off.
+    // The view's road tool (EditorRoad.tool): while it is on, the mouse and the original editor's road keys select and
+    // edit the splines' points (ViewportTools::handleSplines). Every change is an undoable EditorRoad edit. Turning it
+    // on turns the brushes off.
     bool roadToolActive() const { return m_roadTool; }
     bool setRoadTool(bool active, std::string& result);
     // The spline the road tool and the Roads panel edit, and its selected point (-1 for none). A spline that no longer
     // exists (deleted, undone) counts as none.
     int activeSpline() const { return m_roads.hasSpline(m_activeSpline) ? m_activeSpline : -1; }
     int activeSplinePoint() const { return activeSpline() >= 0 ? m_activeSplinePoint : -1; }
-    void setActiveSpline(int id, int point) { m_activeSpline = id; m_activeSplinePoint = point; }
+    void setActiveSpline(int id, int point);
+    // The active spline's selected points in ascending order, activeSplinePoint() among them.
+    std::vector<int> activeSplinePoints() const;
+    void setActiveSplinePoints(int id, const std::vector<int>& points, int point);
+    // Moves points of a record by the same distance; a spline that snaps moved points keeps them on the ground.
+    void moveSplinePoints(SplineRecord& spline, const std::vector<int>& points, const float by[3]) const;
     // Whether the view draws the splines (EditorRoad.showSplines; the retail ToggleSpline).
     bool splinesShown() const { return m_splinesShown; }
     void setSplinesShown(bool shown) { m_splinesShown = shown; }
@@ -1494,6 +1498,7 @@ private:
     bool                          m_roadTool = false;
     int                           m_activeSpline = -1;
     int                           m_activeSplinePoint = -1;
+    std::vector<int>              m_activeSplinePoints;
     bool                          m_splinesShown = true;
     int                           m_copiedSpline = -1;            // EditorRoad.splineCopy's spline
     float                         m_splinePasteOffset = 1.0f;     // the next paste's sideways offset in metres

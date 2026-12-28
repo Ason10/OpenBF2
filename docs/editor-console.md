@@ -387,7 +387,9 @@ EditorRoad.info | splines | roads | templates | spline <id> | road <name> | temp
 EditorRoad.splineCreate | splineCreateAs <id>   (an empty spline; new splines snap added and moved
               points to the ground - snap modes 3) | splineAdd <id> <x/y/z> |
               splineInsert <id> <index> <x/y/z> | splineMove <id> <index> <x/y/z> |
-              splineRemovePoint <id> <index> | splineSet <id> <snapModes|lineWidth|stepSize> <value> |
+              splineMoveBy <id> <indices|*> <x/y/z>   (points moved by the same distance; indices are
+              separated by commas) | splineRemovePoint <id> <indices|*> |
+              splineSet <id> <snapModes|lineWidth|stepSize> <value> |
               splinePoint <id> <index> <speed|delay|direction|sound> <value> |
               splineDelete <id>   (with the road on it)
               (snap bits: 1 added points, 2 moved points, 4 curve samples, 8 ribbon edges. A road
@@ -436,11 +438,11 @@ EditorRoad.cleanFolder [0|1]   (the retail Clean Road Folder's search: the level
               which on a stock level was every road - and with 1 moved into Roads/Unused; nothing is deleted)
 
 EditorRoad.tool <0|1> | activeSpline <id|-1> [<point>] | showSplines <0|1>
-              (the view's road tool: a click on the ground adds a point to the active spline - a new spline
-              without one -, a press on a point makes its spline active and drags the point, Ctrl+click or
-              Delete removes a point, Alt+click near the active spline's curve inserts one; every one an
-              undoable edit. The splines are drawn as their curves and points; the Roads panel lists the
-              splines, roads and templates with their settings)
+              (the view's road tool, with the retail editor's keys: a click selects a point or a spline and
+              a drag moves the point, Alt+click adds a point to the active spline - a new spline without
+              one -, Ctrl+click inserts one, Backspace removes the point, Delete the whole spline, Enter
+              deselects; every change an undoable edit. The splines are drawn as their curves and points;
+              the Roads panel lists the splines, roads and templates with their settings)
 
 EditorRoad.save   (the roads alone, every editable road compiled even unchanged; EditorLevel.save
               writes them when they changed, as does +saveRoadAndClose and +saveAndClose)
