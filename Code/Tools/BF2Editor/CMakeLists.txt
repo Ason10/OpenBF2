@@ -112,6 +112,8 @@ set(bf2_editor_framework_sources
     "${BF2_EDITOR_ROOT}/Framework/TextureEncode.h"
     "${BF2_EDITOR_ROOT}/Framework/DdsImage.cpp"
     "${BF2_EDITOR_ROOT}/Framework/DdsImage.h"
+    "${BF2_EDITOR_ROOT}/Framework/TgaImage.cpp"
+    "${BF2_EDITOR_ROOT}/Framework/TgaImage.h"
     "${BF2_EDITOR_ROOT}/Framework/TemplateFile.h"
     "${BF2_EDITOR_ROOT}/Framework/Matrix4.h"
     "${BF2_EDITOR_ROOT}/Framework/VisibleMesh.cpp"

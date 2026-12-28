@@ -19,6 +19,7 @@
 #include "Framework/TerrainRawCompile.h"
 #include "Framework/TerrainRawFile.h"
 #include "Framework/TextureEncode.h"
+#include "Framework/TgaImage.h"
 #include "Framework/TerrainRawLayers.h"
 #include "Framework/TerrainLowDetail.h"
 #include "Framework/DdsImage.h"
@@ -3307,6 +3308,47 @@ double meanChannelError(const DdsImage& a, const DdsImage& b)
 }
 }
 
+void checkTgaImport()
+{
+    // 4 x 4, 24-bit, stored bottom row first: red counts the columns, green the stored rows.
+    std::string tga(18, '\0');
+    tga[2] = 2;
+    tga[12] = tga[14] = 4;
+    tga[16] = 24;
+    for (int row = 0; row < 4; ++row)
+        for (int column = 0; column < 4; ++column)
+        {
+            tga += '\x07';
+            tga += static_cast<char>(row);
+            tga += static_cast<char>(column);
+        }
+    DdsImage image;
+    std::string error;
+    CHECK(readTga(tga, image, error) && image.width == 4 && image.height == 4
+          && image.pixels[0] == 0xFF000307u && image.pixels[15] == 0xFF030007u);
+    const DdsImage southEast = terrainTile(image, 2, 1, 0), northWest = terrainTile(image, 2, 0, 1);
+    CHECK(southEast.width == 2 && southEast.pixels.size() == 4 && southEast.pixels[0] == 0xFF020007u
+          && southEast.pixels[3] == 0xFF030107u);
+    CHECK(northWest.pixels[0] == 0xFF000207u && northWest.pixels[3] == 0xFF010307u);
+
+    std::string topFirst = tga;
+    topFirst[17] = 0x20;
+    CHECK(readTga(topFirst, image, error) && image.pixels[0] == 0xFF000007u);
+
+    // Run-length encoded grey: three of 9, then one of 5.
+    std::string packed(18, '\0');
+    packed[2] = 11;
+    packed[12] = packed[14] = 2;
+    packed[16] = 8;
+    packed += "\x82\x09";
+    packed += std::string("\0\x05", 2);
+    CHECK(readTga(packed, image, error) && image.pixels[2] == 0xFF090909u && image.pixels[1] == 0xFF050505u);
+
+    CHECK(!readTga(tga.substr(0, tga.size() - 1), image, error) && !readTga("TGA", image, error));
+    tga[16] = 16;
+    CHECK(!readTga(tga, image, error));
+}
+
 void checkTextureEncode()
 {
     DdsImage square;
@@ -5325,6 +5367,7 @@ int main()
     checkTerrainRawFile();
     checkTerrainRawCompile();
     checkTextureEncode();
+    checkTgaImport();
     checkTerrainLowDetail();
     checkNewLevel();
     checkRoadFootprintHeights();

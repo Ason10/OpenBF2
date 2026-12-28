@@ -10,6 +10,7 @@
 #include "Framework/TerrainRawCompile.h"
 #include "Framework/TerrainRawLayers.h"
 #include "Framework/TextureEncode.h"
+#include "Framework/TgaImage.h"
 
 #include "Core/ClassManager.h"
 #include "Core/SettingsRepostitory.h"
@@ -815,6 +816,114 @@ bool EditableTerrain::clearEdits(TerrainPaintMode mode, std::string& result)
         m_editable->clearColorMapEdits();
     result = std::string("cleared the unmerged ") + (mode == TerrainPaintMode::Both ? "detail and colour"
              : mode == TerrainPaintMode::Detail ? "detail" : "colour") + " edits";
+    return true;
+}
+
+int EditableTerrain::stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
+                                std::string& error) const
+{
+    using namespace dice::hfe;
+    if (!m_editable)
+    {
+        error = "the terrain is not editable (start with +editableTerrain 1)";
+        return 0;
+    }
+    const std::string name = file.empty() ? "Levels/" + m_level + "/" + levelFile : file;
+    world::IHeightmapCluster* const cluster =
+        classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
+    const world::IHeightmap* const heightmap = cluster ? cluster->getPrimaryHeightmap() : 0;
+    int sizeX = 0, sizeZ = 0;
+    if (heightmap)
+        heightmap->getSize(sizeX, sizeZ);
+    const int patchSize = m_editable->getPatchSize();
+    const int patches = patchSize > 0 ? sizeX / patchSize : 0;
+    if (patches < 1 || sizeX != sizeZ)
+    {
+        error = "the primary heightmap does not divide into terrain patches";
+        return 0;
+    }
+    DdsImage picture;
+    {
+        std::string bytes;
+        if (!(file.empty() ? readEngineFile(name, bytes) : readWholeFile(name, bytes)))
+        {
+            error = "cannot read " + name;
+            return 0;
+        }
+        if (!readTga(bytes, picture, error))
+        {
+            error = name + ": " + error;
+            return 0;
+        }
+    }
+    if (picture.width != picture.height || picture.width % patches != 0)
+    {
+        error = name + " is " + std::to_string(picture.width) + " x " + std::to_string(picture.height)
+              + ": it must be square, with sides that " + std::to_string(patches) + " divides";
+        return 0;
+    }
+    const std::string folder = m_staging + "/import/" + levelFile.substr(0, levelFile.find('.'));
+    for (int z = 0; z < patches; ++z)
+    {
+        for (int x = 0; x < patches; ++x)
+        {
+            const DdsImage tile = terrainTile(picture, patches, x, z);
+            char tileName[32];
+            std::snprintf(tileName, sizeof(tileName), "/tx%02ix%02i.dds", x, z);
+            if (!writeWhole(folder + tileName, (tile.width == size ? tile : tile.scaled(size, size)).write()))
+            {
+                error = "cannot write " + folder + tileName;
+                return 0;
+            }
+        }
+    }
+    target = folder + ".tga";
+    return patches;
+}
+
+bool EditableTerrain::importDetailLayers(int first, const std::string& file, std::string& result)
+{
+    if (first != 0 && (first < 3 || first > 5))
+    {
+        result = "the detail layers to import are base (1 to 3), 4, 5 or 6";
+        return false;
+    }
+    std::string target;
+    const int patches = stageTiles(file, first == 0 ? "BaseDetailLayers.tga" : "DetailLayers345.tga",
+                                   kEditorDetailmapSize, target, result);
+    if (!patches)
+        return false;
+    if (first == 0)
+        m_editable->importBaseDetailLayers(target);
+    else
+        m_editable->importDetailLayer(first, target);
+    for (int z = 0; z < patches; ++z)
+    {
+        for (int x = 0; x < patches; ++x)
+        {
+            m_detailPainted.insert(std::make_pair(x - patches / 2, z - patches / 2));
+            if (first != 0)
+                m_detailUnmerged.insert(std::make_pair(x - patches / 2, z - patches / 2));
+        }
+    }
+    m_painted = true;
+    result = first == 0 ? std::string("imported detail layers 1 to 3")
+                        : "imported detail layer " + std::to_string(first + 1);
+    return true;
+}
+
+bool EditableTerrain::importColorMap(const std::string& file, std::string& result)
+{
+    std::string target;
+    const int patches = stageTiles(file, "ColorMap.tga", m_editable ? m_editable->getPatchColormapSize() : 0, target, result);
+    if (!patches)
+        return false;
+    m_editable->importColorMap(target);
+    for (int z = 0; z < patches; ++z)
+        for (int x = 0; x < patches; ++x)
+            m_colorPainted.insert(std::make_pair(x - patches / 2, z - patches / 2));
+    m_painted = true;
+    result = "imported the colour map";
     return true;
 }
 

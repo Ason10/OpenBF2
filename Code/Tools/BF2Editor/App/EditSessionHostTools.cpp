@@ -448,6 +448,22 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return action == "terrainMerge" ? m_editableTerrain.mergeEdits(mode, result)
                                         : m_editableTerrain.clearEdits(mode, result);
     }
+    if (action == "terrainImportDetail" || action == "terrainImportColor")
+    {
+        const size_t line = argument.find('\n');
+        const std::string what = argument.substr(0, line);
+        const std::string file = line == std::string::npos ? std::string() : argument.substr(line + 1);
+        std::string ignored;
+        if (action == "terrainImportColor")
+            return m_editableTerrain.importColorMap(what, result) && m_editableTerrain.setTechnique(0, ignored);
+        if (what != "base" && what != "4" && what != "5" && what != "6")
+        {
+            result = "the detail layers to import are base (1 to 3), 4, 5 or 6";
+            return false;
+        }
+        return m_editableTerrain.importDetailLayers(what == "base" ? 0 : what[0] - '1', file, result)
+            && m_editableTerrain.setTechnique(3, ignored);
+    }
     if (action == "terrainTechnique")
     {
         std::string error;

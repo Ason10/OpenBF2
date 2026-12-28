@@ -343,6 +343,20 @@ void TerrainPanel::draw(EditSession& session, bool* open)
                 session.runCommand("EditorTerrain.technique 3", "terrain");
             ImGui::SetItemTooltip("Strokes show at once in the detail layers look; the colormap look shows colour after Merge.");
         }
+        ImGui::TextUnformatted("Import picture");
+        static const struct { const char* label; const char* command; } kImports[] = {
+            { "Layers 1-3", "EditorTerrain.importDetailLayers base" }, { "4##import", "EditorTerrain.importDetailLayers 4" },
+            { "5##import", "EditorTerrain.importDetailLayers 5" }, { "6##import", "EditorTerrain.importDetailLayers 6" },
+            { "Color map", "EditorTerrain.importColorMap" },
+        };
+        for (size_t i = 0; i < sizeof(kImports) / sizeof(kImports[0]); ++i)
+        {
+            ImGui::SameLine();
+            char path[MAX_PATH] = "";
+            if (ImGui::SmallButton(kImports[i].label) && pickFile("Targa (*.tga)\0*.tga\0", path, sizeof(path)))
+                session.runCommand(std::string(kImports[i].command) + " \"" + path + "\"", "terrain");
+            ImGui::SetItemTooltip("A TGA of the whole terrain, north at the top. Replaces what was painted; there is no undo.");
+        }
     }
     else
     {
