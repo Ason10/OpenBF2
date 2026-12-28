@@ -1839,6 +1839,31 @@ std::string materialApplyEdit(int id, const std::string& state)
     return outcome(g_commands->applyMaterialEdit(id, state, error), error);
 }
 
+std::string overgrowthAction(const std::string& action, const std::vector<std::string>& args)
+{
+    std::string r;
+    return answered(g_commands->overgrowthCommand(action, args, r), r);
+}
+
+std::string overgrowthInfo() { return overgrowthAction("info", {}); }
+std::string overgrowthSet(const std::string& key, const std::string& value) { return overgrowthAction("set", { key, value }); }
+std::string overgrowthAddMaterial(const std::string& name, int id) { return overgrowthAction("addMaterial", { std::to_string(id), name }); }
+std::string overgrowthRemoveMaterial(int id) { return overgrowthAction("removeMaterial", { std::to_string(id) }); }
+std::string overgrowthAddType(int id, const std::string& name, const std::string& geometry)
+{
+    return overgrowthAction("addType", { std::to_string(id), name, geometry });
+}
+std::string overgrowthRemoveType(int id, const std::string& name) { return overgrowthAction("removeType", { std::to_string(id), name }); }
+void overgrowthType(int id, const std::string& name, const std::string& key, const std::string& value)
+{
+    std::string r;
+    if (!g_commands->overgrowthCommand("type", { std::to_string(id), name, key, value }, r))
+        outcome(false, r);
+    else
+        logLine(LogLevel::Info, "overgrowth: %s", r.c_str());
+}
+std::string overgrowthApply(int id, const std::string& state) { return overgrowthAction("apply", { std::to_string(id), state }); }
+
 std::string layersAction(const std::string& action, const std::vector<std::string>& args)
 {
     std::string r;
@@ -2701,6 +2726,16 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(setting, undergrowthSetting, std::string, g_comm
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(materialHeight, undergrowthMaterialHeight, std::string, g_commands != 0, int, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_4(type, undergrowthType, g_commands != 0, int, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyConfig, undergrowthApplyConfig, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
+
+BF2_CONSOLE_OBJECT("EditorOvergrowth", 2, 0)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(info, overgrowthInfo, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(set, overgrowthSet, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(addMaterial, overgrowthAddMaterial, std::string, g_commands != 0, std::string, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(removeMaterial, overgrowthRemoveMaterial, std::string, g_commands != 0, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_RET_ACTIVE(addType, overgrowthAddType, std::string, g_commands != 0, int, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(removeType, overgrowthRemoveType, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_4(type, overgrowthType, g_commands != 0, int, std::string, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(apply, overgrowthApply, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
 
 BF2_CONSOLE_OBJECT("EditorShortcut", 2, 0)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(list, shortcutList, std::string, true, kEditorConsoleTag)

@@ -19,6 +19,8 @@ namespace PropertyPickers
 bool serves(const std::string& property);
 // The button beside the property's text and its popup; true when something was picked (`out` is the value).
 bool button(const char* id, const std::string& property, const std::string& value, EditSession& session, std::string& out);
+// The far mesh of an object that can grow as overgrowth, "Objects/.../<object>_lod.staticmesh"; "" when it has none.
+std::string overgrowthMesh(const std::string& object);
 
 } // namespace PropertyPickers
 

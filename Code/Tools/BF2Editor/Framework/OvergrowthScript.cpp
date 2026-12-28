@@ -61,6 +61,32 @@ OvergrowthScript OvergrowthScript::parse(const std::string& text)
     return script;
 }
 
+std::string OvergrowthScript::render() const
+{
+    std::ostringstream out;
+    for (size_t i = 0; i < settings.size(); ++i)
+        out << "Overgrowth." << settings[i].first << ' ' << settings[i].second << '\n';
+    for (size_t m = 0; m < materials.size(); ++m)
+    {
+        const OvergrowthMaterial& material = materials[m];
+        out << "Overgrowth.addMaterial " << material.name << ' ' << material.id << '\n'
+            << "Overgrowth.setActiveMaterial " << material.name << '\n';
+        for (size_t t = 0; t < material.types.size(); ++t)
+        {
+            const OvergrowthType& type = material.types[t];
+            out << "Overgrowth.addType " << type.name << '\n' << "Overgrowth.setActiveType " << type.name << '\n';
+            for (size_t v = 0; v < type.values.size(); ++v)
+                out << "OvergrowthType." << type.values[v].first << ' ' << type.values[v].second << '\n';
+        }
+    }
+    return out.str();
+}
+
+OvergrowthMaterial* OvergrowthScript::material(int id)
+{
+    return const_cast<OvergrowthMaterial*>(static_cast<const OvergrowthScript*>(this)->material(id));
+}
+
 const OvergrowthMaterial* OvergrowthScript::material(int id) const
 {
     for (size_t i = 0; i < materials.size(); ++i)

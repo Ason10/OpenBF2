@@ -2387,9 +2387,7 @@ void checkModScaffold()
     RemoveDirectoryA(mods.c_str());
 }
 
-// The undergrowth density map (Framework/UndergrowthMap): square maps only; the renderer's cell mapping
-// (column floor(x / scale) + width / 2, rows running with z); a disc painted over the cells whose centres
-// it covers; the changed rectangle taken since a stroke began, and put back both ways.
+// Overgrowth.con read and written again (Framework/OvergrowthScript).
 void checkOvergrowthScript()
 {
     const OvergrowthScript script = OvergrowthScript::parse(
@@ -2400,8 +2398,14 @@ void checkOvergrowthScript()
     CHECK(script.material(7) && script.material(7)->name == "rocks" && !script.material(2));
     CHECK(overgrowthValue(script.materials[0].types[0].values, "Geometry") == "rock_v2");
     CHECK(overgrowthValue(script.settings, "viewDistance") == "1000" && overgrowthValue(script.settings, "none").empty());
+    const OvergrowthScript again = OvergrowthScript::parse(script.render());
+    CHECK(again.render() == script.render() && again.materials.size() == 2 && again.materials[1].id == 1);
+    CHECK(overgrowthValue(again.materials[0].types[0].values, "density") == "1.5");
 }
 
+// The undergrowth density map (Framework/UndergrowthMap): square maps only; the renderer's cell mapping
+// (column floor(x / scale) + width / 2, rows running with z); a disc painted over the cells whose centres
+// it covers; the changed rectangle taken since a stroke began, and put back both ways.
 void checkUndergrowthMap()
 {
     UndergrowthMap map;

@@ -22,6 +22,7 @@ public:
     {
         bool        alphaTested = false;    // drawn with holes where the texture's alpha is low
         std::string alphaMap;               // that texture, as the file names it
+        std::vector<std::string> maps;      // every texture
     };
     struct Triangle
     {

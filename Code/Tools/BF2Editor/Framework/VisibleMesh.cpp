@@ -167,6 +167,7 @@ bool VisibleMesh::read(const std::string& bytes, bool bundled, std::string& erro
                 const bool detail = !bundled && maps.size() > 1 && technique.find("Detail") != std::string::npos;
                 if (material.alphaTested)
                     material.alphaMap = maps[detail ? 1 : 0];
+                material.maps = maps;
                 const int uvOffset = uv[detail ? 1 : 0];
                 if (uvOffset < 0)
                     material.alphaTested = false;

@@ -829,7 +829,7 @@ void EditSession::planOvergrowth(SavePlan& plan, bool required)
         return;
     }
     addStagedFiles(part, files);
-    part.onWritten([this]() { m_editableTerrain.markOvergrowthSaved(); });
+    part.onWritten([this]() { markOvergrowthSaved(); });
     part.onReport([note](const SavePart& written) {
         char text[256];
         std::snprintf(text, sizeof(text), "overgrowth saved (%d file%s in the level's overgrowth folder; %s)",

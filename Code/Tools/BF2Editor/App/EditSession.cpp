@@ -1021,7 +1021,7 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
     planCompiledTerrain(plan, heightsChanged, surfaceChanged);
     // The painted overgrowth (its maps, regenerated plants and collision script).
-    if (m_editableTerrain.active() && m_editableTerrain.overgrowthPainted())
+    if (m_editableTerrain.active() && overgrowthChanged())
         planOvergrowth(plan, true);
     // The editable roads (their files, the compiled roads and the changed road templates).
     planRoads(plan, false);
@@ -1065,8 +1065,8 @@ std::string EditSession::unsavedSummary()
         text += " The terrain has been painted.";
     if (!m_editableTerrain.lowDetailTexture().empty())
         text += " The low detail texture has changed.";
-    if (m_editableTerrain.overgrowthPainted())
-        text += " The overgrowth has been painted.";
+    if (overgrowthChanged())
+        text += " The overgrowth has changed.";
     if (m_roads.changed())
         text += " The roads changed.";
     if (m_hudDocument)
@@ -1093,7 +1093,7 @@ bool EditSession::hasUnsavedChanges()
     if (m_terrain.changedSinceSave() || !m_templateDocuments.modified().empty() || undergrowthChanged()
         || m_materials.modified() || m_descriptions.modified() || animationsModified()
         || (m_layerModel.active() && m_layerModel.layersChanged()) || m_editableTerrain.groundChanged()
-        || m_editableTerrain.painted() || m_editableTerrain.overgrowthPainted() || m_roads.changed()
+        || m_editableTerrain.painted() || overgrowthChanged() || m_roads.changed()
         || !m_editableTerrain.lowDetailTexture().empty())
         return true;
     if (!m_document || !m_document->isOpen())
@@ -2332,6 +2332,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
             addLine(lines, "triggerId", ownerId);
         addLine(lines, "linkedEffectContainer", effect);
     }
+    lines.insert(lines.end(), added.begin(), added.end());
 
     Mat4 transform;
     for (int i = 0; i < 16; ++i)

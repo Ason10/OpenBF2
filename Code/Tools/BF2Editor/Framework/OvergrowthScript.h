@@ -1,4 +1,4 @@
-// Overgrowth.con, the level's overgrowth settings and its materials with their types, read for display.
+// Overgrowth.con, the level's overgrowth settings and its materials with their types.
 #ifndef BF2EDITOR_FRAMEWORK_OVERGROWTHSCRIPT_H
 #define BF2EDITOR_FRAMEWORK_OVERGROWTHSCRIPT_H
 
@@ -34,7 +34,10 @@ struct OvergrowthScript
 
     // Lines it does not know are left out.
     static OvergrowthScript parse(const std::string& text);
+    // The script with the materials made active as the game needs it; parse reads it back the same.
+    std::string render() const;
     const OvergrowthMaterial* material(int id) const;
+    OvergrowthMaterial* material(int id);
 };
 
 // The value of `name`, in any case; "" when it is not set.
