@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/SessionPanels.h"
 
+#include "App/ClassicList.h"
 #include "App/EditSession.h"
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
@@ -57,6 +58,23 @@ void dockBeside(const char* neighbour)
     ImGuiWindow* window = ImGui::FindWindowByName(neighbour);
     if (window && window->DockId != 0)
         ImGui::SetNextWindowDockID(window->DockId, ImGuiCond_FirstUseEver);
+}
+
+// The level tree's folders of gameplay objects, by the class of their templates; 0 where this editor knows none.
+const struct { const char* parent; const char* label; const char* className; } kGameplayFolders[] = {
+    { "Gameplay", "ControlPoints", "ControlPoint" }, { "Gameplay", "SpawnPoints", "SpawnPoint" },
+    { "Gameplay", "ObjectSpawners", "ObjectSpawner" }, { "Ambient", "AmbientTriggers", "Trigger" },
+    { "Ambient", "AmbientEffects", "AmbientEffectArea" }, { "Ambient", "AmbientSounds", 0 },
+    { "Triggerables", "Triggerables", 0 }, { "Triggerables", "Triggerable Targets", 0 },
+};
+const size_t kGameplayFolderCount = sizeof(kGameplayFolders) / sizeof(kGameplayFolders[0]);
+
+bool isGameplayClass(const std::string& className)
+{
+    for (size_t k = 0; k < kGameplayFolderCount; ++k)
+        if (kGameplayFolders[k].className && className == kGameplayFolders[k].className)
+            return true;
+    return false;
 }
 
 int consoleHistoryCallback(ImGuiInputTextCallbackData* data);
@@ -193,6 +211,25 @@ void SessionPanels::draw(EditSession& session)
         ImGui::EndPopup();
     }
     drawNewGameplay(session);
+    if (m_openRename)
+    {
+        ImGui::OpenPopup("Rename");
+        m_openRename = false;
+    }
+    if (ImGui::BeginPopupModal("Rename", 0, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        bool rename = ImGui::InputText("##name", m_renameTo, sizeof(m_renameTo), ImGuiInputTextFlags_EnterReturnsTrue);
+        rename = ImGui::Button("OK") || rename;
+        ImGui::SameLine();
+        const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
+        if (rename && m_renameTo[0] && m_renameAsked != m_renameTo)
+            session.runCommand("EditorGameplay.rename " + m_renameAsked + " " + m_renameTo, "rename");
+        if (rename || cancel)
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
 }
 
 void SessionPanels::drawNewGameplay(EditSession& session)
@@ -207,9 +244,9 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
     const bool effectArea = std::strcmp(kind.kind, "AmbientEffectArea") == 0;
     ImGui::Text("New %s", kind.label);
-    ImGui::TextDisabled(static_cast<size_t>(m_newGameplayKind) >= kFirstAmbientKind
-                            ? "made under the middle of the view, in AmbientObjects.con, with a template of its own"
-                            : "made under the middle of the view, in the gameplay layer, with a template of its own");
+    ImGui::TextDisabled("made %s, in %s, with a template of its own",
+                        m_newGameplayAt.empty() ? "under the middle of the view" : "where the menu was opened",
+                        static_cast<size_t>(m_newGameplayKind) >= kFirstAmbientKind ? "AmbientObjects.con" : "the gameplay layer");
     if (ImGui::IsWindowAppearing())
         ImGui::SetKeyboardFocusHere();
     bool create = ImGui::InputText("Name", m_newGameplayName, sizeof(m_newGameplayName),
@@ -229,9 +266,11 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     if (create && m_newGameplayName[0])
     {
         // Through the console like every edit, so it is logged and undoable.
-        const std::string line = effectArea
-            ? std::string("EditorGameplay.createEffectAreaHere \"") + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
-            : std::string("EditorGameplay.createHere ") + kind.kind + " \"" + m_newGameplayName + "\"";
+        const std::string here = m_newGameplayAt.empty() ? "Here " : " ";
+        const std::string line = (effectArea
+            ? "EditorGameplay.createEffectArea" + here + "\"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
+            : "EditorGameplay.create" + here + kind.kind + " \"" + m_newGameplayName + "\"")
+            + (m_newGameplayAt.empty() ? "" : " " + m_newGameplayAt);
         const ConsoleLineResult result = runConsoleLine(line);
         logLine(result.failed ? LogLevel::Warning : LogLevel::Info, "gameplay: %s", result.output.c_str());
         if (result.failed)
@@ -453,6 +492,48 @@ void SessionPanels::drawMod(EditSession& session)
     ImGui::End();
 }
 
+void SessionPanels::newGameplayMenu(const std::string& resourceTemplate)
+{
+    if (ImGui::BeginMenu("New gameplay object"))
+    {
+        for (size_t i = 0; i < sizeof(kNewGameplayKinds) / sizeof(kNewGameplayKinds[0]); ++i)
+        {
+            if (i == kFirstAmbientKind)
+                ImGui::SeparatorText("Ambient");
+            const std::string label = std::string(kNewGameplayKinds[i].label) + "...";
+            if (ImGui::MenuItem(label.c_str()))
+                askNewGameplay(kNewGameplayKinds[i].kind, resourceTemplate, 0);
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void SessionPanels::askNewGameplay(const char* kind, const std::string& resourceTemplate, const float* at)
+{
+    for (size_t i = 0; i < sizeof(kNewGameplayKinds) / sizeof(kNewGameplayKinds[0]); ++i)
+    {
+        if (std::strcmp(kNewGameplayKinds[i].kind, kind) != 0)
+            continue;
+        m_newGameplayKind = static_cast<int>(i);
+        m_openNewGameplay = true;
+        m_newGameplayError.clear();
+        char point[96] = "";
+        if (at)
+            std::snprintf(point, sizeof(point), "%.3f/%.3f/%.3f", at[0], at[1], at[2]);
+        m_newGameplayAt = point;
+        std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s", suggestedName(kNewGameplayKinds[i].stem).c_str());
+        // An effect: the Resources panel's selected template, which the dialog lets be changed.
+        std::snprintf(m_newGameplayEffect, sizeof(m_newGameplayEffect), "%s", resourceTemplate.c_str());
+    }
+}
+
+void SessionPanels::askRename(const std::string& name)
+{
+    m_renameAsked = name;
+    m_openRename = true;
+    std::snprintf(m_renameTo, sizeof(m_renameTo), "%s", name.c_str());
+}
+
 void SessionPanels::editMenu(EditSession& session, const std::string& resourceTemplate)
 {
     if (!ImGui::BeginMenu("Edit"))
@@ -498,26 +579,7 @@ void SessionPanels::editMenu(EditSession& session, const std::string& resourceTe
     if (ImGui::MenuItem(replaceLabel.c_str(), 0, false, selected && !resourceTemplate.empty()))
         session.runCommand("EditorSelection.replace " + resourceTemplate, "replace");
     // Gameplay objects (phase C): each with a template of its own, so the dialog asks for its name.
-    if (ImGui::BeginMenu("New gameplay object"))
-    {
-        for (size_t i = 0; i < sizeof(kNewGameplayKinds) / sizeof(kNewGameplayKinds[0]); ++i)
-        {
-            if (i == kFirstAmbientKind)
-                ImGui::SeparatorText("Ambient");
-            const std::string label = std::string(kNewGameplayKinds[i].label) + "...";
-            if (ImGui::MenuItem(label.c_str()))
-            {
-                m_newGameplayKind = static_cast<int>(i);
-                m_openNewGameplay = true;
-                m_newGameplayError.clear();
-                std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s",
-                              suggestedName(kNewGameplayKinds[i].stem).c_str());
-                // An effect: the Resources panel's selected template, which the dialog lets be changed.
-                std::snprintf(m_newGameplayEffect, sizeof(m_newGameplayEffect), "%s", resourceTemplate.c_str());
-            }
-        }
-        ImGui::EndMenu();
-    }
+    newGameplayMenu(resourceTemplate);
     ImGui::Separator();
     if (ImGui::MenuItem("Copy transformation", 0, false, selected))
         session.runCommand("EditorSelection.copyTransform", "transformation");
@@ -1046,11 +1108,13 @@ void SessionPanels::drawLevelTemplate(EditSession& session, LevelDocument& docum
 void SessionPanels::drawCombatAreas(EditSession& session)
 {
     dockBeside("Layers");
-    if (!ImGui::Begin("Combat areas", &m_showCombatAreas))
-    {
-        ImGui::End();
-        return;
-    }
+    if (ImGui::Begin("Combat areas", &m_showCombatAreas))
+        combatAreasContents(session);
+    ImGui::End();
+}
+
+void SessionPanels::combatAreasContents(EditSession& session)
+{
     char line[256];
     bool shown = session.combatAreasShown();
     if (ImGui::Checkbox("Show in the view", &shown))
@@ -1161,7 +1225,6 @@ void SessionPanels::drawCombatAreas(EditSession& session)
         std::snprintf(line, sizeof(line), "EditorCombatArea.createHere %s %g", m_newAreaName, m_newAreaSize);
         session.runCommand(line, "combat areas");
     }
-    ImGui::End();
 }
 
 // Gameplay layers
@@ -1589,11 +1652,156 @@ void SessionPanels::refreshObjects()
         ObjectRow row;
         row.id = it->first;
         row.label = EditSession::describe(it->first);
+        row.name = row.label.substr(0, row.label.rfind(" #"));
         row.lowered = lowered(row.label);
         row.classId = it->second && it->second->getTemplate() ? it->second->getTemplate()->getClassID() : 0;
         row.className = row.classId ? EditSession::className(row.classId) : std::string("-");
         row.layer = it->second ? static_cast<int>(it->second->getLayer()) : 0;
         m_rows.push_back(row);
+    }
+    m_placed.clear();
+    std::map<std::pair<int, std::string>, size_t> places;
+    for (size_t i = 0; i < m_rows.size(); ++i)
+    {
+        if (isGameplayClass(m_rows[i].className))
+            continue;
+        TemplateRows& templates = m_placed[m_rows[i].layer];
+        const auto place = places.insert(std::make_pair(std::make_pair(m_rows[i].layer, m_rows[i].name), templates.size()));
+        if (place.second)
+            templates.push_back(std::make_pair(m_rows[i].name, std::vector<size_t>()));
+        templates[place.first->second].second.push_back(i);
+    }
+}
+
+void SessionPanels::objectItem(EditSession& session, const ObjectRow& row)
+{
+    if (!ImGui::Selectable(row.label.c_str(), session.selection().contains(row.id),
+                           ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
+        return;
+    chooseObject(session, row.id, ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left));
+}
+
+void SessionPanels::chooseObject(EditSession& session, unsigned id, bool twice)
+{
+    // As in the 3D view: Ctrl toggles the object in the selection, Shift adds it.
+    const ImGuiIO& io = ImGui::GetIO();
+    std::string error;
+    if (io.KeyCtrl)
+        session.selection().toggle(id);
+    else if (!session.selectObject(id, io.KeyShift, error))
+        logLine(LogLevel::Warning, "select: %s", error.c_str());
+    if (error.empty() && !io.KeyCtrl && twice && !session.frameSelection(error))
+        logLine(LogLevel::Warning, "frame: %s", error.c_str());
+}
+
+void SessionPanels::refreshChangedObjects(EditSession& session)
+{
+    // An edit may have moved an object to another layer; the rows are read again after one.
+    if (m_rowsStale || m_rowsRevision != session.history().revision())
+    {
+        refreshObjects();
+        m_rowsRevision = session.history().revision();
+    }
+}
+
+bool SessionPanels::revealsObject(EditSession& session) const
+{
+    return session.selection().primary() != 0 && session.selection().primary() != m_shownObject;
+}
+
+void SessionPanels::objectTree(EditSession& session, ClassicList& list)
+{
+    refreshChangedObjects(session);
+    const RetailIcons::Small folder = RetailIcons::Small::Folder;
+    const ObjectRow* shown = 0;
+    if (revealsObject(session))
+        for (size_t i = 0; i < m_rows.size() && !shown; ++i)
+            if (m_rows[i].id == session.selection().primary())
+                shown = &m_rows[i];
+    m_shownObject = session.selection().primary();
+    const auto openNextIf = [&](bool wanted) {
+        if (wanted)
+            list.openNext();
+    };
+    const auto object = [&](const ObjectRow& row, const std::string& label, bool gameplay) {
+        ImGui::PushID(static_cast<int>(row.id));
+        if (list.leaf("object", label, RetailIcons::Small::Dot, session.selection().contains(row.id)))
+        {
+            chooseObject(session, row.id, ImGui::GetIO().MouseClickedLastCount[0] == 2);
+            m_shownObject = session.selection().primary();
+        }
+        if (&row == shown)
+            list.scrollHere();
+        if (gameplay && list.visible() && ImGui::BeginPopupContextItem("menu"))
+        {
+            if (ImGui::MenuItem("Rename"))
+                askRename(row.name);
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
+    };
+
+    const bool showsPlaced = shown && !isGameplayClass(shown->className);
+    openNextIf(showsPlaced);
+    if (list.branch("Objects", "Objects", folder, false, !m_placed.empty()))
+    {
+        for (const auto& layer : m_placed)
+        {
+            openNextIf(showsPlaced && shown->layer == layer.first);
+            if (!list.branch(std::to_string(layer.first).c_str(), session.layerName(layer.first), folder))
+                continue;
+            for (const auto& placed : layer.second)
+            {
+                openNextIf(showsPlaced && shown->layer == layer.first && shown->name == placed.first);
+                if (!list.branch(placed.first.c_str(), placed.first, folder))
+                    continue;
+                for (size_t i = 0; i < placed.second.size(); ++i)
+                {
+                    const ObjectRow& row = m_rows[placed.second[i]];
+                    object(row, row.name + " (" + std::to_string(row.id) + ")", false);
+                }
+                list.close();
+            }
+            list.close();
+        }
+        list.close();
+    }
+    for (size_t k = 0; k < kGameplayFolderCount;)
+    {
+        const char* const parent = kGameplayFolders[k].parent;
+        const auto holdsShown = [&](size_t f) {
+            return shown && kGameplayFolders[f].className && shown->className == kGameplayFolders[f].className;
+        };
+        bool wanted = false;
+        for (size_t f = k; f < kGameplayFolderCount && std::strcmp(kGameplayFolders[f].parent, parent) == 0; ++f)
+            wanted = wanted || holdsShown(f);
+        openNextIf(wanted);
+        const bool open = list.branch(parent, parent, folder);
+        for (; k < kGameplayFolderCount && std::strcmp(kGameplayFolders[k].parent, parent) == 0; ++k)
+        {
+            if (!open)
+                continue;
+            const char* const className = kGameplayFolders[k].className;
+            std::map<int, std::vector<const ObjectRow*>> layers;
+            for (size_t i = 0; className && i < m_rows.size(); ++i)
+                if (m_rows[i].className == className)
+                    layers[m_rows[i].layer].push_back(&m_rows[i]);
+            openNextIf(holdsShown(k));
+            if (!list.branch(kGameplayFolders[k].label, kGameplayFolders[k].label, folder, false, !layers.empty()))
+                continue;
+            for (const auto& layer : layers)
+            {
+                openNextIf(holdsShown(k) && shown->layer == layer.first);
+                if (!list.branch(std::to_string(layer.first).c_str(), session.layerName(layer.first), folder))
+                    continue;
+                for (const ObjectRow* row : layer.second)
+                    object(*row, row->name, true);
+                list.close();
+            }
+            list.close();
+        }
+        if (open)
+            list.close();
     }
 }
 
@@ -1605,12 +1813,7 @@ void SessionPanels::drawObjects(EditSession& session)
         ImGui::End();
         return;
     }
-    // An edit may have moved an object to another layer; the rows are read again after one.
-    if (m_rowsStale || m_rowsRevision != session.history().revision())
-    {
-        refreshObjects();
-        m_rowsRevision = session.history().revision();
-    }
+    refreshChangedObjects(session);
     // A new object of a template, where the middle of the 3D view looks (EditorObject.create).
     ImGui::SetNextItemWidth(-80.0f);
     ImGui::InputTextWithHint("##create", "template to create, e.g. stonefence_l", m_createTemplate,
@@ -1683,20 +1886,7 @@ void SessionPanels::drawObjects(EditSession& session)
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
                 ImGui::PushID(static_cast<int>(row.id));
-                if (ImGui::Selectable(row.label.c_str(), session.selection().contains(row.id),
-                                      ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick))
-                {
-                    // As in the 3D view: Ctrl toggles the object in the selection, Shift adds it.
-                    const ImGuiIO& io = ImGui::GetIO();
-                    std::string error;
-                    if (io.KeyCtrl)
-                        session.selection().toggle(row.id);
-                    else if (!session.selectObject(row.id, io.KeyShift, error))
-                        logLine(LogLevel::Warning, "select: %s", error.c_str());
-                    if (error.empty() && !io.KeyCtrl && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)
-                        && !session.frameSelection(error))
-                        logLine(LogLevel::Warning, "frame: %s", error.c_str());
-                }
+                objectItem(session, row);
                 ImGui::PopID();
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(row.className.c_str());
@@ -1715,11 +1905,13 @@ void SessionPanels::drawObjects(EditSession& session)
 void SessionPanels::drawLayers(EditSession& session)
 {
     dockBeside("History");
-    if (!ImGui::Begin("Layers", &m_showLayers))
-    {
-        ImGui::End();
-        return;
-    }
+    if (ImGui::Begin("Layers", &m_showLayers))
+        layersContents(session);
+    ImGui::End();
+}
+
+void SessionPanels::layersContents(EditSession& session)
+{
     {
         // The markers of objects that have no geometry (EditSession::markerKind).
         bool markers = session.markersShown();
@@ -1941,7 +2133,6 @@ void SessionPanels::drawLayers(EditSession& session)
         }
         ImGui::EndTable();
     }
-    ImGui::End();
 }
 
 // History

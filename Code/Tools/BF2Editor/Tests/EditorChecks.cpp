@@ -48,6 +48,7 @@
 #include "Framework/Selection.h"
 #include "Framework/Shortcuts.h"
 #include "Framework/SourceControl.h"
+#include "Framework/OvergrowthScript.h"
 #include "Framework/UndergrowthConfig.h"
 #include "Framework/UndergrowthMap.h"
 #include "Framework/ZipWriter.h"
@@ -2221,6 +2222,18 @@ void checkModScaffold()
 // The undergrowth density map (Framework/UndergrowthMap): square maps only; the renderer's cell mapping
 // (column floor(x / scale) + width / 2, rows running with z); a disc painted over the cells whose centres
 // it covers; the changed rectangle taken since a stroke began, and put back both ways.
+void checkOvergrowthScript()
+{
+    const OvergrowthScript script = OvergrowthScript::parse(
+        "Overgrowth.viewDistance 1000\r\nOvergrowth.path levels\\a\\overgrowth\\\r\n\r\nOvergrowth.addMaterial rocks 7\r\n"
+        "Overgrowth.setActiveMaterial rocks\r\nOvergrowth.addType 2\r\nOvergrowth.setActiveType 2\r\n"
+        "OvergrowthType.geometry rock_v2\r\nOvergrowthType.density 1.5\r\nOvergrowth.addMaterial empty 1\r\n");
+    CHECK(script.materials.size() == 2 && script.materials[0].types.size() == 1 && script.materials[1].types.empty());
+    CHECK(script.material(7) && script.material(7)->name == "rocks" && !script.material(2));
+    CHECK(overgrowthValue(script.materials[0].types[0].values, "Geometry") == "rock_v2");
+    CHECK(overgrowthValue(script.settings, "viewDistance") == "1000" && overgrowthValue(script.settings, "none").empty());
+}
+
 void checkUndergrowthMap()
 {
     UndergrowthMap map;
@@ -4817,6 +4830,7 @@ int main()
     checkTemplateAddProperty();
     checkObjectArchives();
     checkModScaffold();
+    checkOvergrowthScript();
     checkUndergrowthMap();
     checkWizardRules();
     checkMaterialFiles();

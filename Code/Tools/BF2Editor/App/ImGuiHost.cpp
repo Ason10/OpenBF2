@@ -5,6 +5,7 @@
 #include "Framework/EditorLog.h"
 
 #include "imgui.h"
+#include "imgui_internal.h"     // ClearIniSettings
 #include "imgui_impl_dx9.h"
 #include "imgui_impl_win32.h"
 
@@ -61,6 +62,23 @@ bool ImGuiHost::init(HWND window, IDirect3DDevice9* device, const std::string& i
     m_up = true;
     logLine(LogLevel::Info, "imgui: %s up on the engine's device", IMGUI_VERSION);
     return true;
+}
+
+void ImGuiHost::useLayoutFile(const std::string& iniPath)
+{
+    if (!m_up || m_frameOpen)
+        return;
+    ImGuiIO& io = ImGui::GetIO();
+    const bool running = ImGui::GetFrameCount() > 0;    // before the first frame nothing has been read yet
+    if (running && io.IniFilename)
+        ImGui::SaveIniSettingsToDisk(io.IniFilename);
+    m_iniPath = iniPath;
+    io.IniFilename = m_iniPath.empty() ? 0 : m_iniPath.c_str();
+    if (!running)
+        return;
+    ImGui::ClearIniSettings();
+    if (io.IniFilename)
+        ImGui::LoadIniSettingsFromDisk(io.IniFilename);
 }
 
 void ImGuiHost::shutdown()

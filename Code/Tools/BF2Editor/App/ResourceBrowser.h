@@ -18,6 +18,7 @@
 namespace bf2editor
 {
 
+class ClassicList;
 class EditorSettings;
 
 class ResourceBrowser
@@ -34,6 +35,11 @@ public:
 
     // Draws the "Resources" window (between ImGuiHost::beginFrame and endFrame).
     void draw(bool* open);
+    // The same for the original's layout (App/ClassicLayout), which has a window of its own: the folders that
+    // hold templates as rows of its list, and the search, preview, bookmarks and recent files for a popup.
+    void listMod(ClassicList& list);
+    void listEditorFolder(ClassicList& list);
+    void drawTools();
 
     // Adds a root folder (e.g. the open level's directory) below the archive roots.
     void addRoot(const std::string& path);
@@ -55,6 +61,7 @@ private:
         bool              isDirectory;
         unsigned int      size;
         bool              listed;
+        bool              templates;    // a .con file is somewhere below it, or it is one
         std::vector<Node> children;
     };
 
@@ -70,14 +77,26 @@ private:
 
     void list(Node& node);
     static void flatten(const BuildNode& from, Node& to);
+    void drawControls();    // the search field, Refresh and Preview
+    void drawFound();       // what the search finds
+    void drawMarked();      // bookmarks and recently placed
+    void listNode(ClassicList& list, Node& node);
+    void folderMenu(Node& node);         // on a right click: every template below the folder, to go to
+    void templatesOf(Node& node, std::vector<const Node*>& found);
+    std::string m_reveal;                // the file the tree opens at next
+    void refresh();
     void drawNode(Node& node);
     // One file row: selectable, a drag source for template files, and a context menu to bookmark it.
     void drawFile(const std::string& path, const std::string& label, unsigned int size);
+    // For the last item: the drag onto the level (true while it is dragged) and the bookmark menu.
+    static bool dragTemplate(const std::string& path);
+    void bookmarkMenu(const std::string& path);
     // The filter across every root (each is listed on first use): the matching files' paths.
     void search(Node& node, const std::string& needle, std::vector<const Node*>& found) const;
     static Node makeRoot(const std::string& path);
 
     std::vector<Node>        m_roots;
+    Node                     m_editorFolder;
     std::string              m_selected;
     char                     m_filter[96];
     std::vector<std::string> m_bookmarks;

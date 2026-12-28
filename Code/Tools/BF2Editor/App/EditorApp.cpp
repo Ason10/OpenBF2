@@ -14,6 +14,7 @@
 #include "App/PlayTest.h"
 #include "App/SceneOverlay.h"
 #include "App/TestHarness.h"
+#include "App/RetailIcons.h"
 #include "App/TexturePalette.h"
 #include "App/ViewRecorder.h"
 #include "App/ViewportTools.h"
@@ -469,6 +470,7 @@ int EditorApp::runInteractive()
                     m_options.windowHidden ? std::string() : besideExecutable("BF2Editor.imgui.ini")))
         return ExitEngineFailed;
     m_window.setImGui(&imgui);
+    RetailIcons::setDevice(device);
     TexturePalette::setDevice(device);      // the Object templates panel's texture thumbnails
     EditorShell shell;
     SceneOverlay overlay(imgui, device);
@@ -492,6 +494,21 @@ int EditorApp::runInteractive()
             logLine(LogLevel::Warning, "settings: %s", problems[i].c_str());
     }
     shell.loadSettings(settings);
+    // The original editor's layout until the user picks one; a hidden run keeps this editor's own, which the scripted
+    // tests name panels of.
+    if (!m_options.windowHidden && settings.get("layout.classic", "").empty())
+    {
+        shell.setPanelVisible("Original layout", true);
+        shell.takeLayoutChange();
+    }
+    // The places of the panels: a hidden run keeps them only beside a settings file of its own.
+    const auto layoutFile = [this, &shell] {
+        const char* const name = shell.classicLayout() ? "BF2Editor.classic.imgui.ini" : "BF2Editor.imgui.ini";
+        if (!m_options.windowHidden)
+            return besideExecutable(name);
+        return m_options.settingsFile.empty() ? std::string() : m_options.settingsFile + "." + name;
+    };
+    imgui.useLayoutFile(layoutFile());
     camera.setSpeed(settings.getFloat("camera.speed", camera.speed()));
     camera.setFarPlane(shell.options().viewDistance);
 
@@ -635,6 +652,7 @@ int EditorApp::runInteractive()
     if (level.isOpen() && level.worldBounds(worldBounds))
         shell.minimap().load(device, level.name(), worldBounds);
     tools.setResources(&shell.resources());
+    shell.setViewportTools(&tools);
     const std::string baseTitle = "BF2Editor - mods/" + (m_options.mod.empty() ? std::string("bf2") : m_options.mod)
                                 + (level.isOpen() ? " - " + level.name() : std::string());
     m_window.setTitle(baseTitle);
@@ -783,6 +801,8 @@ int EditorApp::runInteractive()
             frozen.release();
         const bool oneFrame = level.isOpen() && shell.renderPaused() && shell.takeOneFrame();
         const bool frozenFrame = level.isOpen() && shell.renderPaused() && !oneFrame && frozen.texture() && deviceObjectsLive;
+        if (shell.takeLayoutChange())
+            imgui.useLayoutFile(layoutFile());
         imgui.beginFrame();
         if (frozenFrame)
             ImGui::GetBackgroundDrawList()->AddImage(
@@ -794,6 +814,8 @@ int EditorApp::runInteractive()
         if (level.isOpen())
         {
             camera.setModifiedWheelReserved(session.terrainToolActive() || session.brushToolActive());
+            camera.setRightButtonReserved(session.terrainToolActive() || session.brushToolActive()
+                                          || session.undergrowthToolActive());
             float farPlane = shell.options().viewDistance;
             std::string levelDistance, ignored;
             if (shell.levelViewDistance() && session.levelSetting("viewDistance", levelDistance, ignored)
@@ -1040,6 +1062,7 @@ int EditorApp::runInteractive()
     viewRecorder().shutdown();
     shell.minimap().release();
     TexturePalette::setDevice(0);
+    RetailIcons::setDevice(0);
     overlay.detach();
     m_window.setImGui(0);
     imgui.shutdown();

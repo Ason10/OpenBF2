@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/ResourceBrowser.h"
 
+#include "App/ClassicList.h"
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/EditorSettings.h"
@@ -22,6 +23,9 @@ namespace
 
 // The archive mount points ServerArchives.con / ClientArchives.con create (mods/bf2).
 const char* const kArchiveRoots[] = { "Objects", "Common", "Menu", "Fonts", "Shaders" };
+
+// The ones the original's tree shows, in its order.
+const char* const kModRoots[] = { "Common", "Objects" };
 
 const size_t kRecentLimit = 8;
 
@@ -68,6 +72,7 @@ bool containsIgnoreCase(const std::string& text, const char* needle)
 } // namespace
 
 ResourceBrowser::ResourceBrowser()
+    : m_editorFolder(makeRoot("bf2editor"))
 {
     m_filter[0] = 0;
     for (size_t i = 0; i < sizeof(kArchiveRoots) / sizeof(kArchiveRoots[0]); ++i)
@@ -82,6 +87,7 @@ ResourceBrowser::Node ResourceBrowser::makeRoot(const std::string& path)
     node.isDirectory = true;
     node.size = 0;
     node.listed = false;
+    node.templates = false;
     return node;
 }
 
@@ -162,6 +168,7 @@ void ResourceBrowser::flatten(const BuildNode& from, Node& to)
 {
     to.children.clear();
     to.children.reserve(from.dirs.size() + from.files.size());
+    to.templates = false;
     for (std::map<std::string, BuildNode, NoCase>::const_iterator d = from.dirs.begin(); d != from.dirs.end(); ++d)
     {
         Node child;
@@ -172,6 +179,7 @@ void ResourceBrowser::flatten(const BuildNode& from, Node& to)
         child.listed = true;                        // filled by the same sweep
         to.children.push_back(child);
         flatten(d->second, to.children.back());
+        to.templates = to.templates || to.children.back().templates;
     }
     for (std::map<std::string, unsigned int, NoCase>::const_iterator f = from.files.begin(); f != from.files.end(); ++f)
     {
@@ -181,6 +189,8 @@ void ResourceBrowser::flatten(const BuildNode& from, Node& to)
         child.isDirectory = false;
         child.size = f->second;
         child.listed = true;
+        child.templates = child.name.size() > 4 && _stricmp(child.name.c_str() + child.name.size() - 4, ".con") == 0;
+        to.templates = to.templates || child.templates;
         to.children.push_back(child);
     }
 }
@@ -189,7 +199,8 @@ void ResourceBrowser::drawNode(Node& node)
 {
     if (node.isDirectory)
     {
-        const bool open = ImGui::TreeNodeEx(node.path.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth, "%s",
+        const bool open = ImGui::TreeNodeEx(node.path.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth
+                                            | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick, "%s",
                                             node.name.c_str());
         if (!open)
             return;
@@ -205,29 +216,126 @@ void ResourceBrowser::drawNode(Node& node)
     drawFile(node.path, node.name, node.size);
 }
 
+void ResourceBrowser::listNode(ClassicList& list, Node& node)
+{
+    if (node.isDirectory)
+    {
+        if (m_reveal.compare(0, node.path.size() + 1, node.path + "/") == 0)
+            list.openNext();
+        const bool open = list.branch(node.name.c_str(), node.name, RetailIcons::Small::Folder);
+        if (list.visible())
+            folderMenu(node);
+        if (!open)
+            return;
+        if (!node.listed)
+            this->list(node);
+        for (size_t i = 0; i < node.children.size(); ++i)
+            if (node.children[i].templates)
+                listNode(list, node.children[i]);
+        list.close();
+        return;
+    }
+    const std::string name = node.name.substr(0, node.name.size() - 4);     // without ".con"
+    if (list.leaf(node.name.c_str(), name, RetailIcons::Small::Documents, m_selected == node.path))
+        m_selected = node.path;
+    if (m_reveal == node.path)
+    {
+        list.scrollHere();
+        m_reveal.clear();
+    }
+    if (list.visible())
+    {
+        ImGui::PushID(node.path.c_str());
+        dragTemplate(node.path);
+        bookmarkMenu(node.path);
+        ImGui::PopID();
+    }
+}
+
+void ResourceBrowser::templatesOf(Node& node, std::vector<const Node*>& found)
+{
+    if (!node.listed)
+        list(node);
+    for (size_t i = 0; i < node.children.size(); ++i)
+        if (node.children[i].isDirectory)
+            templatesOf(node.children[i], found);
+        else if (node.children[i].templates)
+            found.push_back(&node.children[i]);
+}
+
+void ResourceBrowser::folderMenu(Node& node)
+{
+    ImGui::PushID(node.path.c_str());
+    if (ImGui::BeginPopupContextItem("templates"))
+    {
+        if (ImGui::BeginMenu(node.name.c_str()))
+        {
+            std::vector<const Node*> found;
+            templatesOf(node, found);
+            ImGuiListClipper clipper;
+            clipper.Begin(static_cast<int>(found.size()));
+            while (clipper.Step())
+                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+                {
+                    const Node& file = *found[static_cast<size_t>(i)];
+                    ImGui::PushID(i);
+                    if (ImGui::MenuItem(file.name.substr(0, file.name.size() - 4).c_str()))
+                        m_reveal = m_selected = file.path;
+                    ImGui::PopID();
+                }
+            ImGui::EndMenu();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopID();
+}
+
+void ResourceBrowser::listMod(ClassicList& list)
+{
+    for (size_t k = 0; k < sizeof(kModRoots) / sizeof(kModRoots[0]); ++k)
+        for (size_t i = 0; i < m_roots.size(); ++i)
+            if (m_roots[i].path == kModRoots[k])
+                listNode(list, m_roots[i]);
+}
+
+void ResourceBrowser::listEditorFolder(ClassicList& list)
+{
+    listNode(list, m_editorFolder);
+}
+
+bool ResourceBrowser::dragTemplate(const std::string& path)
+{
+    const std::string templateName = templateOf(path);
+    if (templateName.empty() || !ImGui::BeginDragDropSource())
+        return false;
+    ImGui::SetDragDropPayload(templatePayloadType(), path.c_str(), path.size() + 1);
+    ImGui::Text("%s", templateName.c_str());
+    ImGui::TextDisabled("drop it on the level to place one");
+    ImGui::EndDragDropSource();
+    return true;
+}
+
 void ResourceBrowser::drawFile(const std::string& path, const std::string& label, unsigned int size)
 {
     ImGui::PushID(path.c_str());
     const bool isSelected = m_selected == path;
     if (ImGui::Selectable(label.c_str(), isSelected))
         m_selected = path;
-    const std::string templateName = templateOf(path);
-    if (!templateName.empty() && ImGui::BeginDragDropSource())
+    if (!dragTemplate(path) && ImGui::IsItemHovered())
     {
-        ImGui::SetDragDropPayload(templatePayloadType(), path.c_str(), path.size() + 1);
-        ImGui::Text("%s", templateName.c_str());
-        ImGui::TextDisabled("drop it on the level to place one");
-        ImGui::EndDragDropSource();
-    }
-    else if (ImGui::IsItemHovered())
-    {
-        const char* hint = templateName.empty() ? "\nright-click to bookmark"
+        const char* hint = templateOf(path).empty() ? "\nright-click to bookmark"
                                                 : "\ndrag it onto the level to place one; right-click to bookmark";
         if (size)
             ImGui::SetTooltip("%s\n%u bytes%s", path.c_str(), size, hint);
         else
             ImGui::SetTooltip("%s%s", path.c_str(), hint);
     }
+    bookmarkMenu(path);
+    ImGui::PopID();
+}
+
+void ResourceBrowser::bookmarkMenu(const std::string& path)
+{
     if (ImGui::BeginPopupContextItem("file"))
     {
         size_t marked = m_bookmarks.size();
@@ -245,7 +353,6 @@ void ResourceBrowser::drawFile(const std::string& path, const std::string& label
         }
         ImGui::EndPopup();
     }
-    ImGui::PopID();
 }
 
 void ResourceBrowser::search(Node& node, const std::string& needle, std::vector<const Node*>& found) const
@@ -272,20 +379,33 @@ std::string ResourceBrowser::templateOf(const std::string& path)
     return path.substr(slash + 1, dot - slash - 1);
 }
 
-void ResourceBrowser::draw(bool* open)
+void ResourceBrowser::drawMarked()
 {
-    if (!ImGui::Begin("Resources", open))
+    if (!m_bookmarks.empty() && ImGui::CollapsingHeader("Bookmarks", ImGuiTreeNodeFlags_DefaultOpen))
     {
-        ImGui::End();
-        return;
+        for (size_t i = 0; i < m_bookmarks.size(); ++i)
+            drawFile(m_bookmarks[i], fileName(m_bookmarks[i]), 0);
     }
+    if (!m_recent.empty() && ImGui::CollapsingHeader("Recently placed", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        for (size_t i = 0; i < m_recent.size(); ++i)
+            drawFile(m_recent[i], fileName(m_recent[i]), 0);
+    }
+}
+
+void ResourceBrowser::refresh()
+{
+    for (size_t i = 0; i < m_roots.size(); ++i)
+        m_roots[i].listed = false;
+    m_editorFolder.listed = false;
+}
+
+void ResourceBrowser::drawControls()
+{
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##filter", "find a file by name", m_filter, sizeof(m_filter));
     if (ImGui::Button("Refresh"))
-    {
-        for (size_t i = 0; i < m_roots.size(); ++i)
-            m_roots[i].listed = false;
-    }
+        refresh();
     // The selected template previewed in the level view.
     ImGui::SameLine();
     const std::string selectedTemplate = templateOf(m_selected);
@@ -299,35 +419,53 @@ void ResourceBrowser::draw(bool* open)
     ImGui::SetItemTooltip("Show the selected template beside the level and look at it (EditorPreview).");
     ImGui::SameLine();
     ImGui::TextDisabled("%s", m_selected.empty() ? "(nothing selected)" : m_selected.c_str());
+}
+
+void ResourceBrowser::drawFound()
+{
+    // Every root, listed on first use, flattened to the files whose names match.
+    std::vector<const Node*> found;
+    for (size_t i = 0; i < m_roots.size() && found.size() < 400; ++i)
+    {
+        if (!m_roots[i].listed)
+            list(m_roots[i]);
+        search(m_roots[i], m_filter, found);
+    }
+    ImGui::TextDisabled(found.size() >= 400 ? "the first 400 matches" : "%u matches",
+                        static_cast<unsigned>(found.size()));
+    for (size_t i = 0; i < found.size(); ++i)
+        drawFile(found[i]->path, found[i]->path, found[i]->size);
+}
+
+void ResourceBrowser::drawTools()
+{
+    ImGui::BeginChild("tools", ImVec2(460.0f, 320.0f));
+    drawControls();
+    ImGui::Separator();
+    ImGui::BeginChild("files");
+    if (m_filter[0])
+        drawFound();
+    else
+        drawMarked();
+    ImGui::EndChild();
+    ImGui::EndChild();
+}
+
+void ResourceBrowser::draw(bool* open)
+{
+    if (!ImGui::Begin("Resources", open))
+    {
+        ImGui::End();
+        return;
+    }
+    drawControls();
     ImGui::Separator();
     ImGui::BeginChild("tree");
     if (m_filter[0])
-    {
-        // A search: every root, listed on first use, flattened to the files whose names match.
-        std::vector<const Node*> found;
-        for (size_t i = 0; i < m_roots.size() && found.size() < 400; ++i)
-        {
-            if (!m_roots[i].listed)
-                list(m_roots[i]);
-            search(m_roots[i], m_filter, found);
-        }
-        ImGui::TextDisabled(found.size() >= 400 ? "the first 400 matches" : "%u matches",
-                            static_cast<unsigned>(found.size()));
-        for (size_t i = 0; i < found.size(); ++i)
-            drawFile(found[i]->path, found[i]->path, found[i]->size);
-    }
+        drawFound();
     else
     {
-        if (!m_bookmarks.empty() && ImGui::CollapsingHeader("Bookmarks", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            for (size_t i = 0; i < m_bookmarks.size(); ++i)
-                drawFile(m_bookmarks[i], fileName(m_bookmarks[i]), 0);
-        }
-        if (!m_recent.empty() && ImGui::CollapsingHeader("Recently placed", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            for (size_t i = 0; i < m_recent.size(); ++i)
-                drawFile(m_recent[i], fileName(m_recent[i]), 0);
-        }
+        drawMarked();
         for (size_t i = 0; i < m_roots.size(); ++i)
         {
             if (i == 0)

@@ -227,7 +227,8 @@ void AnimationPanel::drawTree(EditSession& session)
             const std::vector<std::string> children = o ? file->triggerChildren(o->name) : std::vector<std::string>();
             const std::vector<std::string> bundles = o ? file->triggerBundles(o->name) : std::vector<std::string>();
             const bool loop = !path.insert(lower(name)).second;
-            ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+            ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick
+                                     | ImGuiTreeNodeFlags_SpanAvailWidth;
             if ((children.empty() && bundles.empty()) || loop)
                 flags |= ImGuiTreeNodeFlags_Leaf;
             if (*kind == "trigger" && _stricmp(selected->c_str(), name.c_str()) == 0)

@@ -197,6 +197,26 @@ void setDevice(IDirect3DDevice9* device)
     g_device = device;
 }
 
+bool image(const std::string& texture, float size)
+{
+    std::string path = lowered(texture);
+    std::replace(path.begin(), path.end(), '\\', '/');
+    if (path.empty())
+        return false;
+    if (path.size() < 4 || path.compare(path.size() - 4, 4, ".dds") != 0)
+        path += ".dds";
+    Thumb& thumb = g_thumbs[path];
+    if (!thumb.tried)
+    {
+        thumb.tried = true;
+        thumb.texture = loadThumb(path);
+    }
+    if (!thumb.texture)
+        return false;
+    ImGui::Image(ImTextureRef(reinterpret_cast<ImTextureID>(thumb.texture)), ImVec2(size, size));
+    return true;
+}
+
 void releaseAll()
 {
     for (std::map<std::string, Thumb>::iterator it = g_thumbs.begin(); it != g_thumbs.end(); ++it)

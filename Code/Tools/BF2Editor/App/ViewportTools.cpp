@@ -312,7 +312,8 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         handleClicks(session);
     }
     handleShortcuts(session, camera);
-    drawToolbar(session, viewPos);
+    if (m_toolbarShown)
+        drawToolbar(session, viewPos);
 }
 
 void ViewportTools::drawAnchor(EditSession& session, const float viewProjection[16])
@@ -1077,7 +1078,7 @@ void ViewportTools::drawOverlays(EditSession& session, const float viewProjectio
             // line to a group team 1 needs in red and team 2 in blue, team 2's raised so both show.
             for (size_t i = 0; i < links.size(); ++i)
             {
-                if (links[i].kind == 0)
+                if (links[i].kind == 0 || (links[i].kind != 1 && overlays.supplyLines != 1 && overlays.supplyLines != links[i].kind))
                     continue;
                 IObject* from = EditSession::object(links[i].from);
                 IObject* to = EditSession::object(links[i].to);
@@ -1949,17 +1950,17 @@ void ViewportTools::drawToolbar(EditSession& session, const ImVec2& viewPos)
         {
             const TerrainBrushSettings& brush = session.terrainBrush();
             ImGui::Text("Terrain: %s, size %d, strength %d", terrainBrushName(brush.mode), brush.size, brush.strength);
-            ImGui::TextDisabled("Left paints, middle or Shift+left the other action; Shift+wheel strength, Ctrl+wheel size.");
+            ImGui::TextDisabled("Left paints, right or Shift+left the other action; Shift+wheel strength, Ctrl+wheel size.");
         }
         else if (session.undergrowthToolActive())
         {
             ImGui::Text("Undergrowth: material %d, radius %.1f m", session.undergrowthMaterial(), session.undergrowthRadius());
-            ImGui::TextDisabled("Left paints, middle or Shift+left erases; Ctrl+wheel the radius. Shown after a reload.");
+            ImGui::TextDisabled("Left paints, right or Shift+left erases; Ctrl+wheel the radius. Shown after a reload.");
         }
         else if (session.brushToolActive())
         {
             ImGui::Text("Paint: brush %s, erase radius %.1f m", session.activeBrush().c_str(), session.brushEraseRadius());
-            ImGui::TextDisabled("Left paints, middle or Shift+left erases the brush's objects; Ctrl+wheel the erase radius.");
+            ImGui::TextDisabled("Left paints, right or Shift+left erases the brush's objects; Ctrl+wheel the erase radius.");
         }
         else if (!session.armedBundle().empty())
             ImGui::Text("Click the terrain to place the bundle %s (Esc cancels).", session.armedBundle().c_str());
@@ -1997,11 +1998,11 @@ void ViewportTools::handleTerrain(EditSession& session)
     {
         if (!session.terrainToolActive() || pointerOverUi() || ImGui::GetDragDropPayload())
             return;
-        // The left button is the brush's action; the other one is the middle button (the right one
-        // looks around, as the retail editor's look button did) or Shift with the left.
+        // The left button is the brush's action; the other one is the right button (the middle one
+        // looks around, as in the retail editor) or Shift with the left.
         const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        const bool middle = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
-        if (!left && !middle)
+        const bool right = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        if (!left && !right)
             return;
         std::string error;
         if (!session.beginTerrainStroke(error))
@@ -2010,8 +2011,8 @@ void ViewportTools::handleTerrain(EditSession& session)
             return;
         }
         m_terrainStroke = true;
-        m_terrainButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Middle;
-        m_terrainSecondary = middle || io.KeyShift;
+        m_terrainButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Right;
+        m_terrainSecondary = right || io.KeyShift;
         m_terrainError.clear();
     }
     // Once a frame while the button is held, wherever the cursor wanders (the retail plugin's armed
@@ -2150,17 +2151,17 @@ void ViewportTools::handleBrush(EditSession& session)
         if (!session.brushToolActive() || pointerOverUi() || ImGui::GetDragDropPayload())
             return;
         const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        const bool middle = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
-        if (!left && !middle)
+        const bool right = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        if (!left && !right)
             return;
         std::string error;
-        if (!session.beginBrushStroke(middle || io.KeyShift, error))
+        if (!session.beginBrushStroke(right || io.KeyShift, error))
         {
             logLine(LogLevel::Warning, "brush: %s", error.c_str());
             return;
         }
         m_brushStroke = true;
-        m_brushButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Middle;
+        m_brushButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Right;
         m_brushError.clear();
     }
     // Once a frame while the button is held; the stroke ends, and becomes one edit, when it comes up.
@@ -2196,7 +2197,7 @@ void ViewportTools::drawBrushCursor(EditSession& session, const float viewProjec
         return;
     }
     const LevelBrushFile* brush = session.activeBrushFile();
-    const bool erasing = m_brushStroke ? session.brushStrokeErases() : (io.KeyShift || ImGui::IsMouseDown(ImGuiMouseButton_Middle));
+    const bool erasing = m_brushStroke ? session.brushStrokeErases() : (io.KeyShift || ImGui::IsMouseDown(ImGuiMouseButton_Right));
     // The erase circle, or the spacing: the next stamp comes once the cursor leaves it.
     const float radius = erasing ? session.brushEraseRadius() : (brush ? brush->spacing : 1.0f);
     std::vector<std::pair<float, float> > ring;
@@ -2275,17 +2276,17 @@ void ViewportTools::handleUndergrowth(EditSession& session)
         if (!session.undergrowthToolActive() || pointerOverUi() || ImGui::GetDragDropPayload())
             return;
         const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-        const bool middle = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
-        if (!left && !middle)
+        const bool right = !left && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        if (!left && !right)
             return;
         std::string error;
-        if (!session.beginUndergrowthStroke(middle || io.KeyShift, error))
+        if (!session.beginUndergrowthStroke(right || io.KeyShift, error))
         {
             logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
             return;
         }
         m_undergrowthStroke = true;
-        m_undergrowthButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Middle;
+        m_undergrowthButton = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Right;
     }
     if (!ImGui::IsMouseDown(m_undergrowthButton) || !session.undergrowthStrokeActive())
     {
@@ -2317,7 +2318,7 @@ void ViewportTools::drawUndergrowthCursor(EditSession& session, const float view
     const float scale = session.undergrowthScale();
     const float radius = session.undergrowthRadius();
     const bool erasing = m_undergrowthStroke ? session.undergrowthStrokeErases()
-                                             : (io.KeyShift || ImGui::IsMouseDown(ImGuiMouseButton_Middle));
+                                             : (io.KeyShift || ImGui::IsMouseDown(ImGuiMouseButton_Right));
     std::vector<std::pair<float, float> > ring;
     const int segments = 48;
     for (int i = 0; i < segments; ++i)

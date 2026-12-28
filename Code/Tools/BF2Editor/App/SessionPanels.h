@@ -17,12 +17,14 @@
 #include "Math/Mat4.h"
 
 #include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace bf2editor
 {
 
+class ClassicList;
 class EditSession;
 class EditorSettings;
 class LevelDocument;
@@ -47,6 +49,21 @@ public:
     // log line ("console", "script"). False when an editor command refused.
     bool submit(EditSession& session, const std::string& line, const char* origin);
 
+    // Parts the original editor's layout (App/ClassicLayout) shows in its own windows.
+    void layersContents(EditSession& session);
+    void combatAreasContents(EditSession& session);
+    void objectTree(EditSession& session, ClassicList& list);   // the level's folders: Objects, Gameplay, Ambient, Triggerables
+    void confirmSnapAll() { m_confirmSnapAll = true; }
+    // The object chosen elsewhere is to be shown in the tree: the branches down to it open.
+    bool revealsObject(EditSession& session) const;
+    void newGameplayMenu(const std::string& resourceTemplate);
+    // Asks for the name of a new object of the console's `kind` (EditorGameplay.create), made at `at`; under the
+    // middle of the view when 0.
+    void askNewGameplay(const char* kind, const std::string& resourceTemplate, const float* at);
+    // Asks for a new name for the gameplay object's template.
+    void askRename(const std::string& name);
+    TerrainPanel& terrainPanel() { return m_terrain; }
+
 private:
     void drawSelection(EditSession& session);
     void drawObjects(EditSession& session);
@@ -66,6 +83,7 @@ private:
     void loadTemplateLines(const std::string& templateName);
     void drawLevelTemplate(EditSession& session, LevelDocument& document, size_t file, const std::string& name);
     void refreshObjects();
+    void refreshChangedObjects(EditSession& session);   // only when an edit may have changed them
     // The "New gameplay object" dialog: a name for the new spawner, spawn point or control point, made
     // under the middle of the view.
     void drawNewGameplay(EditSession& session);
@@ -114,6 +132,10 @@ private:
     int                      m_newGameplayKind;     // index into the dialog's kinds; -1 when closed
     bool                     m_openNewGameplay;     // open the dialog this frame
     char                     m_newGameplayName[128];
+    std::string              m_newGameplayAt;       // "x/y/z"; empty for the middle of the view
+    std::string              m_renameAsked;         // askRename: the template's name while its dialog is open
+    bool                     m_openRename = false;
+    char                     m_renameTo[128] = "";
     char                     m_newGameplayEffect[128];  // an effect area's effect
     std::string              m_newGameplayError;
     int  m_targetLayer;         // the Layers panel's "move the selection to" field
@@ -132,12 +154,19 @@ private:
     {
         unsigned    id;
         std::string label;
+        std::string name;       // its template's
         std::string lowered;    // for the filter
         unsigned    classId;
         std::string className;
         int         layer;
     };
+    void objectItem(EditSession& session, const ObjectRow& row);    // one selectable row
+    void chooseObject(EditSession& session, unsigned id, bool twice);
     std::vector<ObjectRow> m_rows;
+    // The rows of what is not a gameplay object, by layer, then by template in the level's own order.
+    typedef std::vector<std::pair<std::string, std::vector<size_t>>> TemplateRows;
+    std::map<int, TemplateRows> m_placed;
+    unsigned               m_shownObject = 0;   // the one the tree has been opened at
     bool                   m_rowsStale;
     unsigned               m_rowsRevision;  // the history revision the rows were read at
     char                   m_filter[96];

@@ -32,23 +32,23 @@ struct BrushHelp
 // What each brush does with the settings (the engine's brushes, Physics/HeightmapClusterEditable).
 const BrushHelp kBrushes[] = {
     { TerrainBrush::Modify, "Modify",
-      "Left raises, middle (or Shift+left) lowers: strength x 0.5 metres a second at the centre, less towards the edge." },
+      "Left raises, right (or Shift+left) lowers: strength x 0.5 metres a second at the centre, less towards the edge." },
     { TerrainBrush::Smooth, "Smooth",
       "Left pulls each vertex towards the mean of its neighbours, by strength per cent a frame." },
     { TerrainBrush::Level, "Level",
       "Left moves the vertices towards the height at the brush centre (shown under Height), by strength per cent a frame." },
     { TerrainBrush::Platform, "Platform",
-      "Left moves the vertices towards Height, by strength per cent a frame; middle (or Shift+left) takes Height from the ground." },
+      "Left moves the vertices towards Height, by strength per cent a frame; right (or Shift+left) takes Height from the ground." },
     { TerrainBrush::Random, "Random",
       "Left adds noise of up to strength metres to each vertex, every frame (as shipped: use a low strength)." },
     { TerrainBrush::Paint, "Paint",
-      "Left paints the selected layer's detail texture or colour (Paints), middle (or Shift+left) erases; the circle is "
+      "Left paints the selected layer's detail texture or colour (Paints), right (or Shift+left) erases; the circle is "
       "what the renderer paints. Merge keeps the strokes, Clear drops the unmerged ones. Saved with the level into its "
       "Editor folder; the game draws the paint after a terrain compile, which this version cannot do yet. Needs the "
       "editable terrain." },
     { TerrainBrush::Overgrowth, "Overgrowth",
       "Left paints the selected overgrowth material (or the shadow map's value) into the level's overgrowth maps, "
-      "middle (or Shift+left) erases; the circle is what the renderer paints. The Overgrowth looks show the maps. Not "
+      "right (or Shift+left) erases; the circle is what the renderer paints. The Overgrowth looks show the maps. Not "
       "undoable (the maps live in the renderer, as in retail); the plants themselves change when the overgrowth is "
       "generated, and the level's save writes the maps and the regenerated plants. Needs the editable terrain and a "
       "level with overgrowth." },
@@ -290,53 +290,7 @@ void TerrainPanel::draw(EditSession& session, bool* open)
     ImGui::SetItemTooltip("Shift+wheel in the view.");
     if (brush.mode == TerrainBrush::Overgrowth)
     {
-        // The retail panel's mode 9 controls: the map, the material (the level's Overgrowth.con) or the shadow value.
-        if (!m_overgrowthKnown)
-        {
-            m_overgrowthMaterials = session.editableTerrain().overgrowthMaterials();
-            m_overgrowthKnown = true;
-        }
-        ImGui::TextUnformatted("Paints");
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Material map", !brush.overgrowthShadow))
-            brush.overgrowthShadow = false;
-        ImGui::SameLine();
-        if (ImGui::RadioButton("Shadow map", brush.overgrowthShadow))
-            brush.overgrowthShadow = true;
-        if (brush.overgrowthShadow)
-        {
-            ImGui::SetNextItemWidth(fieldWidth);
-            ImGui::SliderInt("Shadow", &brush.overgrowthShade, 0, 255, "%d", ImGuiSliderFlags_AlwaysClamp);
-        }
-        else if (m_overgrowthMaterials.empty())
-            ImGui::TextDisabled("This level has no overgrowth materials.");
-        else
-        {
-            std::string current = "?";
-            for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
-                if (m_overgrowthMaterials[i].second == brush.overgrowthMaterial)
-                    current = m_overgrowthMaterials[i].first;
-            ImGui::SetNextItemWidth(fieldWidth);
-            if (ImGui::BeginCombo("Material", current.c_str()))
-            {
-                for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
-                {
-                    char item[96];
-                    std::snprintf(item, sizeof(item), "%s (%d)", m_overgrowthMaterials[i].first.c_str(),
-                                  m_overgrowthMaterials[i].second);
-                    if (ImGui::Selectable(item, m_overgrowthMaterials[i].second == brush.overgrowthMaterial))
-                        brush.overgrowthMaterial = m_overgrowthMaterials[i].second;
-                }
-                ImGui::EndCombo();
-            }
-        }
-        const int look = brush.overgrowthShadow ? 6 : 5;
-        if (session.editableTerrain().technique() != look && ImGui::SmallButton("Show the overgrowth map"))
-            session.runCommand("EditorTerrain.technique " + std::to_string(look), "terrain");
-        if (ImGui::SmallButton("Generate the plants"))
-            session.runCommand("EditorTerrain.generateOvergrowth", "terrain");
-        ImGui::SetItemTooltip("Regrows the plants from the painted maps (in the editor's staging folder; the level's "
-                              "overgrowth files are written when the level is saved).");
+        overgrowthContents(session);
     }
     else if (brush.mode == TerrainBrush::Paint)
     {
@@ -407,112 +361,7 @@ void TerrainPanel::draw(EditSession& session, bool* open)
 
     // The surrounding terrain (census §10).
     if (ImGui::CollapsingHeader("Surrounding terrain"))
-    {
-        const std::vector<TerrainEditing::Sector> sectors = terrain.sectors();
-        const float cell = 74.0f;
-        for (int z = -1; z <= 1; ++z)
-        {
-            for (int x = -1; x <= 1; ++x)
-            {
-                const TerrainEditing::Sector* found = 0;
-                for (size_t i = 0; i < sectors.size(); ++i)
-                    if (sectors[i].x == x && sectors[i].z == z)
-                        found = &sectors[i];
-                if (x > -1)
-                    ImGui::SameLine();
-                ImGui::PushID(x * 10 + z);
-                const std::string label = sectorName(x, z);
-                if (!found || !found->present || (!x && !z))
-                {
-                    ImGui::BeginDisabled();
-                    ImGui::Button(found && found->present ? label.c_str() : "-", ImVec2(cell, cell * 0.5f));
-                    ImGui::EndDisabled();
-                }
-                else
-                {
-                    const bool active = found->modified;
-                    ImGui::PushStyleColor(ImGuiCol_Button, active ? ImVec4(0.2f, 0.45f, 0.25f, 1.0f) : ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
-                    if (ImGui::Button(label.c_str(), ImVec2(cell, cell * 0.5f)))
-                    {
-                        char line[96];
-                        std::snprintf(line, sizeof(line), "EditorTerrain.sector %d %d %d", x, z, active ? 0 : 1);
-                        session.runCommand(line, "terrain");
-                    }
-                    ImGui::PopStyleColor();
-                    ImGui::SetItemTooltip("%dx%d, %d-bit; %s (a click toggles it; right-click: show it in the view)",
-                                          found->width, found->width, found->bits,
-                                          active ? "active: saved with the level" : "inactive");
-                    // The renderer's ring patch for the sector (retail's Show / Hide): a dot on a shown tile.
-                    if (editable.active())
-                    {
-                        const bool shown = editable.sectorShown(x, z);
-                        if (shown)
-                            ImGui::GetWindowDrawList()->AddCircleFilled(
-                                ImVec2(ImGui::GetItemRectMax().x - 7.0f, ImGui::GetItemRectMin().y + 7.0f), 3.5f,
-                                IM_COL32(120, 200, 255, 255));
-                        if (ImGui::BeginPopupContextItem("show"))
-                        {
-                            if (ImGui::MenuItem("Shown in the view", 0, shown))
-                            {
-                                char line[96];
-                                std::snprintf(line, sizeof(line), "EditorTerrain.showSector %d %d %d", x, z, shown ? 0 : 1);
-                                session.runCommand(line, "terrain");
-                            }
-                            ImGui::EndPopup();
-                        }
-                    }
-                }
-                ImGui::PopID();
-            }
-        }
-        ImGui::TextDisabled("Green tiles are active: Heightdata.con marks them modified.");
-        if (editable.active())
-        {
-            // Every surrounding tile drawn or none (the renderer's ring patches; the view only).
-            for (int show = 1; show >= 0; --show)
-            {
-                if (show == 0)
-                    ImGui::SameLine();
-                if (ImGui::SmallButton(show ? "Show all surrounding" : "Hide all surrounding"))
-                    for (int z = -1; z <= 1; ++z)
-                        for (int x = -1; x <= 1; ++x)
-                            if ((x || z) && editable.sectorShown(x, z) != (show != 0))
-                            {
-                                char line[96];
-                                std::snprintf(line, sizeof(line), "EditorTerrain.showSector %d %d %d", x, z, show);
-                                session.runCommand(line, "terrain");
-                            }
-            }
-            ImGui::SameLine();
-            ImGui::TextDisabled("(a dot: shown in the view)");
-        }
-        ImGui::SetNextItemWidth(-150.0f);
-        ImGui::InputTextWithHint("##surroundingRaw", "8-bit .raw of (3s-2)x(3s-2) samples", m_importPath, sizeof(m_importPath));
-        ImGui::SameLine();
-        if (ImGui::Button("Browse..."))
-            pickFile("Raw heightmaps (*.raw)\0*.raw\0All files\0*.*\0", m_importPath, sizeof(m_importPath));
-        ImGui::SameLine();
-        if (ImGui::Button("Import") && m_importPath[0])
-            session.runCommand(std::string("EditorTerrain.importSurrounding \"") + m_importPath + "\"", "terrain");
-        ImGui::SetItemTooltip("Copies the raw into the eight surrounding tiles (one undoable edit).");
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputInt("Width##smooth", &m_smoothWidth);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputFloat("Amplitude##smooth", &m_smoothAmplitude, 0.0f, 0.0f, "%.2f");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(90.0f);
-        ImGui::InputFloat("Falloff##smooth", &m_smoothFalloff, 0.0f, 0.0f, "%.2f");
-        if (ImGui::Button("Smooth edges"))
-        {
-            char line[128];
-            std::snprintf(line, sizeof(line), "EditorTerrain.smoothEdges %d %g %g", m_smoothWidth, m_smoothAmplitude,
-                          m_smoothFalloff);
-            session.runCommand(line, "terrain");
-        }
-        ImGui::SetItemTooltip("Blends the heights across the primary tile's edges over Width metres (the retail button: "
-                              "32, 0.5, 2; a falloff of 0 adds noise of +/- Amplitude instead).");
-    }
+        surroundingContents(session);
 
     // The water height (the cluster's sea level, saved in Heightdata.con).
     float sea = 0.0f;
@@ -553,48 +402,220 @@ void TerrainPanel::draw(EditSession& session, bool* open)
 
     // Undergrowth: the density map painted with the level's materials (App/EditSessionUndergrowth.cpp).
     if (ImGui::CollapsingHeader("Undergrowth", ImGuiTreeNodeFlags_DefaultOpen))
+        undergrowthContents(session);
+    ImGui::End();
+}
+
+void TerrainPanel::overgrowthContents(EditSession& session)
+{
+    TerrainBrushSettings& brush = session.terrainBrush();
+    const float fieldWidth = -ImGui::CalcTextSize("Strength").x - ImGui::GetStyle().ItemInnerSpacing.x - 2.0f;
+    // The retail panel's mode 9 controls: the map, the material (the level's Overgrowth.con) or the shadow value.
+    if (!m_overgrowthKnown)
     {
-        const UndergrowthMap* map = session.undergrowthMap();
-        const UndergrowthConfig* config = session.undergrowthConfig();
-        if (!map || !config)
-            ImGui::TextDisabled("This level has no undergrowth (Undergrowth.raw) to paint.");
-        else
+        m_overgrowthMaterials = session.editableTerrain().overgrowthMaterials();
+        m_overgrowthKnown = true;
+    }
+    ImGui::TextUnformatted("Paints");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Material map", !brush.overgrowthShadow))
+        brush.overgrowthShadow = false;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Shadow map", brush.overgrowthShadow))
+        brush.overgrowthShadow = true;
+    if (brush.overgrowthShadow)
+    {
+        ImGui::SetNextItemWidth(fieldWidth);
+        ImGui::SliderInt("Shadow", &brush.overgrowthShade, 0, 255, "%d", ImGuiSliderFlags_AlwaysClamp);
+    }
+    else if (m_overgrowthMaterials.empty())
+        ImGui::TextDisabled("This level has no overgrowth materials.");
+    else
+    {
+        std::string current = "?";
+        for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
+            if (m_overgrowthMaterials[i].second == brush.overgrowthMaterial)
+                current = m_overgrowthMaterials[i].first;
+        ImGui::SetNextItemWidth(fieldWidth);
+        if (ImGui::BeginCombo("Material", current.c_str()))
         {
-            bool tool = session.undergrowthToolActive();
-            if (ImGui::Checkbox("Undergrowth tool (U)", &tool))
-                session.runCommand(tool ? "EditorUndergrowth.tool 1" : "EditorUndergrowth.tool 0", "undergrowth");
-            ImGui::SetItemTooltip("The left button paints the material below into the density map, the middle button or "
-                                  "Shift+left erases; Ctrl+wheel the radius. One undoable edit per stroke.");
-            float radius = session.undergrowthRadius();
-            ImGui::SetNextItemWidth(160.0f);
-            if (ImGui::SliderFloat("Radius##undergrowth", &radius, 0.5f, 100.0f, "%.1f m", ImGuiSliderFlags_Logarithmic))
+            for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
             {
-                std::string ignored;
-                session.setUndergrowthRadius(radius, ignored);
+                char item[96];
+                std::snprintf(item, sizeof(item), "%s (%d)", m_overgrowthMaterials[i].first.c_str(),
+                              m_overgrowthMaterials[i].second);
+                if (ImGui::Selectable(item, m_overgrowthMaterials[i].second == brush.overgrowthMaterial))
+                    brush.overgrowthMaterial = m_overgrowthMaterials[i].second;
             }
-            const std::vector<int> counts = map->counts();
-            for (size_t i = 0; i < config->materials.size(); ++i)
-            {
-                const UndergrowthMaterial& material = config->materials[i];
-                char label[160];
-                std::snprintf(label, sizeof(label), "%s (%d)  %d cells##ug%u", material.name.c_str(), material.id,
-                              material.id >= 0 && material.id < 256 ? counts[static_cast<size_t>(material.id)] : 0,
-                              static_cast<unsigned>(i));
-                if (ImGui::RadioButton(label, session.undergrowthMaterial() == material.id))
-                {
-                    char line[64];
-                    std::snprintf(line, sizeof(line), "EditorUndergrowth.material %d", material.id);
-                    session.runCommand(line, "undergrowth");
-                }
-            }
-            ImGui::TextDisabled("%dx%d cells, %.2f m each; %d without undergrowth%s", map->size(), map->size(),
-                                session.undergrowthScale(), counts[0],
-                                session.undergrowthChanged() ? "; painted - saved with the level" : "");
-            ImGui::TextWrapped("The 1.50 renderer keeps the undergrowth it loaded: what is painted grows when the level "
-                               "loads again. The tool's dots show the map as painted.");
+            ImGui::EndCombo();
         }
     }
-    ImGui::End();
+    const int look = brush.overgrowthShadow ? 6 : 5;
+    if (session.editableTerrain().technique() != look && ImGui::SmallButton("Show the overgrowth map"))
+        session.runCommand("EditorTerrain.technique " + std::to_string(look), "terrain");
+    if (ImGui::SmallButton("Generate the plants"))
+        session.runCommand("EditorTerrain.generateOvergrowth", "terrain");
+    ImGui::SetItemTooltip("Regrows the plants from the painted maps (in the editor's staging folder; the level's "
+                          "overgrowth files are written when the level is saved).");
+}
+
+void TerrainPanel::showSurrounding(EditSession& session, bool show)
+{
+    const EditableTerrain& editable = session.editableTerrain();
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x)
+            if ((x || z) && editable.sectorShown(x, z) != show)
+            {
+                char line[96];
+                std::snprintf(line, sizeof(line), "EditorTerrain.showSector %d %d %d", x, z, show ? 1 : 0);
+                session.runCommand(line, "terrain");
+            }
+}
+
+void TerrainPanel::surroundingContents(EditSession& session)
+{
+    TerrainEditing& terrain = session.terrain();
+    EditableTerrain& editable = session.editableTerrain();
+    const std::vector<TerrainEditing::Sector> sectors = terrain.sectors();
+    const float cell = 74.0f;
+    for (int z = -1; z <= 1; ++z)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            const TerrainEditing::Sector* found = 0;
+            for (size_t i = 0; i < sectors.size(); ++i)
+                if (sectors[i].x == x && sectors[i].z == z)
+                    found = &sectors[i];
+            if (x > -1)
+                ImGui::SameLine();
+            ImGui::PushID(x * 10 + z);
+            const std::string label = sectorName(x, z);
+            if (!found || !found->present || (!x && !z))
+            {
+                ImGui::BeginDisabled();
+                ImGui::Button(found && found->present ? label.c_str() : "-", ImVec2(cell, cell * 0.5f));
+                ImGui::EndDisabled();
+            }
+            else
+            {
+                const bool active = found->modified;
+                ImGui::PushStyleColor(ImGuiCol_Button, active ? ImVec4(0.2f, 0.45f, 0.25f, 1.0f) : ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
+                if (ImGui::Button(label.c_str(), ImVec2(cell, cell * 0.5f)))
+                {
+                    char line[96];
+                    std::snprintf(line, sizeof(line), "EditorTerrain.sector %d %d %d", x, z, active ? 0 : 1);
+                    session.runCommand(line, "terrain");
+                }
+                ImGui::PopStyleColor();
+                ImGui::SetItemTooltip("%dx%d, %d-bit; %s (a click toggles it; right-click: show it in the view)",
+                                      found->width, found->width, found->bits,
+                                      active ? "active: saved with the level" : "inactive");
+                // The renderer's ring patch for the sector (retail's Show / Hide): a dot on a shown tile.
+                if (editable.active())
+                {
+                    const bool shown = editable.sectorShown(x, z);
+                    if (shown)
+                        ImGui::GetWindowDrawList()->AddCircleFilled(
+                            ImVec2(ImGui::GetItemRectMax().x - 7.0f, ImGui::GetItemRectMin().y + 7.0f), 3.5f,
+                            IM_COL32(120, 200, 255, 255));
+                    if (ImGui::BeginPopupContextItem("show"))
+                    {
+                        if (ImGui::MenuItem("Shown in the view", 0, shown))
+                        {
+                            char line[96];
+                            std::snprintf(line, sizeof(line), "EditorTerrain.showSector %d %d %d", x, z, shown ? 0 : 1);
+                            session.runCommand(line, "terrain");
+                        }
+                        ImGui::EndPopup();
+                    }
+                }
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::TextDisabled("Green tiles are active: Heightdata.con marks them modified.");
+    if (editable.active())
+    {
+        // Every surrounding tile drawn or none (the renderer's ring patches; the view only).
+        for (int show = 1; show >= 0; --show)
+        {
+            if (show == 0)
+                ImGui::SameLine();
+            if (ImGui::SmallButton(show ? "Show all surrounding" : "Hide all surrounding"))
+                showSurrounding(session, show != 0);
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("(a dot: shown in the view)");
+    }
+    ImGui::SetNextItemWidth(-150.0f);
+    ImGui::InputTextWithHint("##surroundingRaw", "8-bit .raw of (3s-2)x(3s-2) samples", m_importPath, sizeof(m_importPath));
+    ImGui::SameLine();
+    if (ImGui::Button("Browse..."))
+        pickFile("Raw heightmaps (*.raw)\0*.raw\0All files\0*.*\0", m_importPath, sizeof(m_importPath));
+    ImGui::SameLine();
+    if (ImGui::Button("Import") && m_importPath[0])
+        session.runCommand(std::string("EditorTerrain.importSurrounding \"") + m_importPath + "\"", "terrain");
+    ImGui::SetItemTooltip("Copies the raw into the eight surrounding tiles (one undoable edit).");
+    ImGui::SetNextItemWidth(90.0f);
+    ImGui::InputInt("Width##smooth", &m_smoothWidth);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(90.0f);
+    ImGui::InputFloat("Amplitude##smooth", &m_smoothAmplitude, 0.0f, 0.0f, "%.2f");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(90.0f);
+    ImGui::InputFloat("Falloff##smooth", &m_smoothFalloff, 0.0f, 0.0f, "%.2f");
+    if (ImGui::Button("Smooth edges"))
+    {
+        char line[128];
+        std::snprintf(line, sizeof(line), "EditorTerrain.smoothEdges %d %g %g", m_smoothWidth, m_smoothAmplitude,
+                      m_smoothFalloff);
+        session.runCommand(line, "terrain");
+    }
+    ImGui::SetItemTooltip("Blends the heights across the primary tile's edges over Width metres (the retail button: "
+                          "32, 0.5, 2; a falloff of 0 adds noise of +/- Amplitude instead).");
+}
+
+void TerrainPanel::undergrowthContents(EditSession& session)
+{
+    const UndergrowthMap* map = session.undergrowthMap();
+    const UndergrowthConfig* config = session.undergrowthConfig();
+    if (!map || !config)
+        ImGui::TextDisabled("This level has no undergrowth (Undergrowth.raw) to paint.");
+    else
+    {
+        bool tool = session.undergrowthToolActive();
+        if (ImGui::Checkbox("Undergrowth tool (U)", &tool))
+            session.runCommand(tool ? "EditorUndergrowth.tool 1" : "EditorUndergrowth.tool 0", "undergrowth");
+        ImGui::SetItemTooltip("The left button paints the material below into the density map, the right button or "
+                              "Shift+left erases; Ctrl+wheel the radius. One undoable edit per stroke.");
+        float radius = session.undergrowthRadius();
+        ImGui::SetNextItemWidth(160.0f);
+        if (ImGui::SliderFloat("Radius##undergrowth", &radius, 0.5f, 100.0f, "%.1f m", ImGuiSliderFlags_Logarithmic))
+        {
+            std::string ignored;
+            session.setUndergrowthRadius(radius, ignored);
+        }
+        const std::vector<int> counts = map->counts();
+        for (size_t i = 0; i < config->materials.size(); ++i)
+        {
+            const UndergrowthMaterial& material = config->materials[i];
+            char label[160];
+            std::snprintf(label, sizeof(label), "%s (%d)  %d cells##ug%u", material.name.c_str(), material.id,
+                          material.id >= 0 && material.id < 256 ? counts[static_cast<size_t>(material.id)] : 0,
+                          static_cast<unsigned>(i));
+            if (ImGui::RadioButton(label, session.undergrowthMaterial() == material.id))
+            {
+                char line[64];
+                std::snprintf(line, sizeof(line), "EditorUndergrowth.material %d", material.id);
+                session.runCommand(line, "undergrowth");
+            }
+        }
+        ImGui::TextDisabled("%dx%d cells, %.2f m each; %d without undergrowth%s", map->size(), map->size(),
+                            session.undergrowthScale(), counts[0],
+                            session.undergrowthChanged() ? "; painted - saved with the level" : "");
+        ImGui::TextWrapped("The 1.50 renderer keeps the undergrowth it loaded: what is painted grows when the level "
+                           "loads again. The tool's dots show the map as painted.");
+    }
 }
 
 } // namespace bf2editor

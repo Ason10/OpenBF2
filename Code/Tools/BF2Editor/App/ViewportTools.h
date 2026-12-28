@@ -106,6 +106,9 @@ public:
     // The Resources panel, told which templates were placed from it (its recent list).
     void setResources(ResourceBrowser* resources) { m_resources = resources; }
 
+    // The floating toolbar over the view; the original editor's layout has these tools in its own.
+    void setToolbarShown(bool shown) { m_toolbarShown = shown; }
+
     // The snap settings, for the editor's settings file.
     bool  snap() const { return m_snap; }
     float moveSnap() const { return m_moveSnap; }
@@ -121,6 +124,7 @@ private:
         dice::hfe::Mat4 start;
     };
 
+    bool                  m_toolbarShown = true;
     bool                  m_gizmoShown;     // this frame drew a gizmo (its hover state is current)
     bool                  m_dragging;
     bool                  m_groundDrag;     // the drag slides over the surface (the move gizmo's centre)
