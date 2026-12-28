@@ -4,6 +4,8 @@
 
 #include "Framework/ZipWriter.h"
 
+#include "unzip.h"
+
 #include <windows.h>
 
 #include <algorithm>
@@ -267,6 +269,77 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
             return false;
         }
         ++report.infoFiles;
+    }
+    return true;
+}
+
+bool compareLevelArchives(const std::string& level, LevelArchiveComparison& comparison, std::string& error)
+{
+    const LevelArchive archives[] = { LevelArchive::Server, LevelArchive::Client };
+    for (size_t i = 0; i < sizeof(archives) / sizeof(archives[0]); ++i)
+    {
+        const std::string path = level + "/" + levelArchiveName(archives[i]);
+        if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+            continue;
+        unzFile zip = unzOpen(path.c_str());
+        if (!zip)
+        {
+            error = "cannot open " + path + " as a zip";
+            return false;
+        }
+        for (int status = unzGoToFirstFile(zip); status == UNZ_OK; status = unzGoToNextFile(zip))
+        {
+            char name[1024];
+            unz_file_info info;
+            if (unzGetCurrentFileInfo(zip, &info, name, sizeof(name), 0, 0, 0, 0) != UNZ_OK)
+            {
+                error = "cannot read " + path;
+                unzClose(zip);
+                return false;
+            }
+            const std::string entry = name;
+            if (entry.empty() || entry[entry.size() - 1] == '/')
+                continue;
+            WIN32_FILE_ATTRIBUTE_DATA loose;
+            std::string file = level + "/" + entry;
+            if (!GetFileAttributesExA(file.c_str(), GetFileExInfoStandard, &loose))
+            {
+                // Zip tools store accented names in the OEM code page.
+                char ansi[1024];
+                OemToCharA(name, ansi);
+                file = level + "/" + ansi;
+                if (!GetFileAttributesExA(file.c_str(), GetFileExInfoStandard, &loose))
+                {
+                    comparison.missing.push_back(entry);
+                    continue;
+                }
+            }
+            SYSTEMTIME utc, local;
+            FileTimeToSystemTime(&loose.ftLastWriteTime, &utc);
+            SystemTimeToTzSpecificLocalTime(0, &utc, &local);
+            const unsigned looseTime[] = { local.wYear, local.wMonth - 1u, local.wDay, local.wHour, local.wMinute,
+                                           local.wSecond & ~1u };      // a zip keeps even seconds
+            const tm_unz& packed = info.tmu_date;
+            const unsigned packedTime[] = { packed.tm_year, packed.tm_mon, packed.tm_mday, packed.tm_hour,
+                                            packed.tm_min, packed.tm_sec };
+            if (!std::lexicographical_compare(looseTime, looseTime + 6, packedTime, packedTime + 6))
+                continue;
+            bool differs = loose.nFileSizeHigh || loose.nFileSizeLow != info.uncompressed_size;
+            if (!differs)
+            {
+                std::vector<unsigned char> data;
+                if (!readWhole(file, data))
+                {
+                    error = "cannot read " + file;
+                    unzClose(zip);
+                    return false;
+                }
+                differs = crc32(0, data.empty() ? 0 : &data[0], static_cast<uInt>(data.size())) != info.crc;
+            }
+            if (differs)
+                comparison.older.push_back(entry);
+        }
+        unzClose(zip);
     }
     return true;
 }
