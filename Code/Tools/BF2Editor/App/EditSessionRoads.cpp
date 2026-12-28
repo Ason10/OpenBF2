@@ -129,6 +129,8 @@ std::string roadKey(const std::string& key)
 
 // [CHOSEN] a new spline's terrain snapping: added and moved points take the ground's height.
 const int kNewSplineSnapModes = 3;
+// Every mode, which the original's Snap Spline turns on: added and moved points, the samples and the ribbon's edges.
+const int kAllSplineSnapModes = 15;
 
 } // namespace
 
@@ -706,7 +708,7 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         return true;
     }
     else if (m == "splineadd" || m == "splineinsert" || m == "splinemove" || m == "splinemoveby" || m == "splineremovepoint"
-             || m == "splineset" || m == "splinepoint" || m == "splinedelete")
+             || m == "splineset" || m == "splinepoint" || m == "splinesnap" || m == "splinedelete")
     {
         int id = 0;
         SplineRecord before;
@@ -784,6 +786,18 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
                 return false;
             }
             label = "Set " + arg(1) + " of spline " + number(id);
+        }
+        else if (m == "splinesnap")
+        {
+            after.snapModes = kAllSplineSnapModes;
+            for (size_t i = 0; i < after.points.size(); ++i)
+            {
+                float* const at = after.points[i].position;
+                float ground = 0.0f;
+                if (groundHeight(at[0], at[2], ground))
+                    at[1] = ground;
+            }
+            label = "Snap spline " + number(id);
         }
         else if (m == "splinepoint")
         {

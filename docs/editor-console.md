@@ -421,6 +421,7 @@ EditorRoad.splineCreate | splineCreateAs <id>   (an empty spline; new splines sn
               separated by commas) | splineRemovePoint <id> <indices|*> |
               splineSet <id> <snapModes|lineWidth|stepSize> <value> |
               splinePoint <id> <index> <speed|delay|direction|sound> <value> |
+              splineSnap <id>   (every point put on the ground, and all snap modes on) |
               splineDelete <id>   (with the road on it)
               (snap bits: 1 added points, 2 moved points, 4 curve samples, 8 ribbon edges. A road
               runs between the second and the second-to-last point and needs four points to be built)

@@ -177,6 +177,9 @@ void RoadPanel::drawSplines(EditSession& session)
             run(session, "EditorRoad.splineSet " + id + " snapModes "
                          + number(on ? (spline.snapModes | (1 << bit)) : (spline.snapModes & ~(1 << bit))));
     }
+    if (ImGui::Button("Snap Spline"))
+        run(session, "EditorRoad.splineSnap " + id);
+    ImGui::SetItemTooltip("Put every point of the spline on the ground and keep it there.");
     float width = spline.lineWidth;
     if (numberField("Ribbon width", width))
         run(session, "EditorRoad.splineSet " + id + " lineWidth " + formatConsoleFloat(width));
