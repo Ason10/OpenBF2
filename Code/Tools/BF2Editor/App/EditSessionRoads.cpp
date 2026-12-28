@@ -387,40 +387,17 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
             result = error;
             return false;
         }
-        // The heights that moved (the change holds its rectangles whole), and where they landed.
+        // The heights that moved (the change holds its rectangles whole).
         unsigned moved = 0;
-        std::vector<float> landed;
-        const float scale = m_terrain.verticalScale();
         for (size_t t = 0; t < change.tiles.size(); ++t)
         {
             const TerrainTileChange& tile = change.tiles[t];
             const size_t bytes = static_cast<size_t>(tile.sampleBytes);
             for (size_t i = 0; bytes && i + bytes <= tile.before.size() && i + bytes <= tile.after.size(); i += bytes)
             {
-                if (std::memcmp(&tile.before[i], &tile.after[i], bytes) == 0)
-                    continue;
-                ++moved;
-                const unsigned raw = bytes == 2 ? tile.after[i] | (static_cast<unsigned>(tile.after[i + 1]) << 8)
-                                                : tile.after[i];
-                landed.push_back(static_cast<float>(raw) * scale);
+                if (std::memcmp(&tile.before[i], &tile.after[i], bytes) != 0)
+                    ++moved;
             }
-        }
-        // [CHOSEN, not recovered] a projection that put every height on one level while the road rises is refused and
-        // undone: the renderer drew it with a state that masked the height channel (RoadEditable::projectToTerrain).
-        RoadRecord road;
-        SplineRecord spline;
-        if (moved && m_roads.roadRecord(arg(0), road) && m_roads.splineRecord(road.splineId, spline)
-            && roadProjectionCameBackFlat(spline, landed))
-        {
-            std::string undone;
-            m_terrain.restore(change, false, undone);
-            char text[256];
-            std::snprintf(text, sizeof(text), "road %s NOT applied: the projection put all %u heights it changed at one "
-                          "level (%.3f m) while the road rises; the terrain is as it was - apply again", arg(0).c_str(),
-                          moved, landed.front());
-            result = text;
-            logLine(LogLevel::Error, "roads: %s", result.c_str());
-            return false;
         }
         char label[160];
         std::snprintf(label, sizeof(label), "Apply road %s to the terrain (%u heights changed)", arg(0).c_str(), moved);

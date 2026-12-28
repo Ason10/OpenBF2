@@ -405,12 +405,9 @@ EditorRoad.build <road|*> <final|ghost>   (the drawn road; not saved: a road ope
 
 EditorRoad.apply <road>   (the retail Apply spline: the ground under the road's footprint - its template's
               width plus 2 m and the noise's range - set to the road's surface through the editable heightmap
-              cluster, then the road rebuilt; one undoable terrain change. The editor's renderer takes the 8-bit
-              target, as the 2006 editor did: the 1.50 body takes a float target on current cards and writes no
-              height there. It sizes the projection's target to the road (not the card's largest texture, whose
-              copy back failed for memory in the 32-bit editor and flattened the whole rectangle to the road's
-              lowest point) and tries a smaller one when the copy fails. A projection that still comes back as one
-              level while the road rises is refused and undone)
+              cluster, then the road rebuilt; one undoable terrain change. [CHOSEN, not
+              recovered] The heights are computed from the footprint's triangles, exact at every terrain sample; the
+              retail editor read them from an 8-bit picture, 256 heights over the road's whole climb)
 
 EditorRoad.splineCopy [<id>] | splinePaste   (the retail copy and paste: a paste is the renderer's offset copy
               of the copied spline - settings and point properties included - 1 m to its side, 1 m further

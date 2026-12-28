@@ -544,20 +544,4 @@ bool appendRoadMeshChunkTable(std::string& data, RoadMeshInfo& info, std::string
     return true;
 }
 
-bool roadProjectionCameBackFlat(const SplineRecord& spline, const std::vector<float>& heights)
-{
-    if (spline.points.size() < 4 || heights.size() < 8)
-        return false;
-    float lowest = spline.points[1].position[1];
-    float highest = lowest;
-    for (size_t i = 1; i + 1 < spline.points.size(); ++i)
-    {
-        lowest = std::min(lowest, spline.points[i].position[1]);
-        highest = std::max(highest, spline.points[i].position[1]);
-    }
-    const std::pair<std::vector<float>::const_iterator, std::vector<float>::const_iterator> range =
-        std::minmax_element(heights.begin(), heights.end());
-    return highest - lowest > 0.5f && *range.second - *range.first < 0.01f;
-}
-
 } // namespace bf2editor

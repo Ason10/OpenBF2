@@ -5,6 +5,7 @@
 // bf2_editor_run_checks. Editor-only code (D3). Prints one line per failure and a summary; the exit
 // code is the failure count.
 #include "Framework/EditorConfig.h"
+#include "Geom/RoadFootprintHeights.h"
 
 #include "App/CommandLine.h"
 #include "Framework/AnimationSystemFile.h"
@@ -3590,30 +3591,72 @@ std::string withoutCarriageReturns(std::string text)
 
 } // namespace
 
+// The heights Apply spline gives the terrain (Geom/RoadFootprintHeights.h): a steep diagonal road on terrains of 1, 2 and
+// 4 metres a sample, as a strip and as indexed triangles.
+void checkRoadFootprintHeights()
+{
+    using dice::hfe::FootprintHeights;
+    using dice::hfe::FootprintPoint;
+    // 7 m wide, from (-40, -30) to (40, 30), climbing 1 m in 4: 25 m over its 100 m.
+    const auto heightAt = [](double x, double z) { return 50.0 + 0.25 * (0.8 * x + 0.6 * z); };
+    std::vector<FootprintPoint> strip;
+    for (int i = 0; i <= 10; ++i)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            FootprintPoint p;
+            p.x = static_cast<float>(-40.0 + 8.0 * i - side * 3.5 * 0.6);
+            p.z = static_cast<float>(-30.0 + 6.0 * i + side * 3.5 * 0.8);
+            p.y = static_cast<float>(heightAt(p.x, p.z));
+            strip.push_back(p);
+        }
+    }
+    std::vector<int> indices;
+    for (int i = 0; i + 2 < static_cast<int>(strip.size()); ++i)
+    {
+        indices.push_back(i);
+        indices.push_back(i + 1);
+        indices.push_back(i + 2);
+    }
+    const float spacings[] = { 1.0f, 2.0f, 4.0f };
+    for (size_t s = 0; s < sizeof(spacings) / sizeof(spacings[0]); ++s)
+    {
+        const FootprintHeights heights = dice::hfe::roadFootprintHeights(strip, std::vector<int>(), spacings[s]);
+        CHECK(heights == dice::hfe::roadFootprintHeights(strip, indices, spacings[s]));
+        double worstWithin = 0.0, worstBeside = 0.0;
+        unsigned within = 0;
+        for (FootprintHeights::const_iterator h = heights.begin(); h != heights.end(); ++h)
+        {
+            const double x = h->first.first * spacings[s], z = h->first.second * spacings[s];
+            const bool inside = std::fabs(0.8 * x + 0.6 * z) < 50.0 && std::fabs(0.8 * z - 0.6 * x) < 3.5;
+            const double error = std::fabs(h->second - heightAt(x, z));
+            (inside ? worstWithin : worstBeside) = std::max(inside ? worstWithin : worstBeside, error);
+            within += inside ? 1u : 0u;
+        }
+        CHECK(worstWithin < 0.001 && worstBeside < 1.0 && within * spacings[s] * spacings[s] > 600.0f);
+        // The samples covered: exactly those nearest to a whole-metre point of the road.
+        std::set<std::pair<int, int> > nearest;
+        for (int z = -60; z <= 60; ++z)
+            for (int x = -60; x <= 60; ++x)
+                if (std::fabs(0.8 * x + 0.6 * z) < 50.0 && std::fabs(0.8 * z - 0.6 * x) < 3.5)
+                    nearest.insert(std::make_pair(static_cast<int>(std::floor(x / spacings[s] + 0.5f)),
+                                                  static_cast<int>(std::floor(z / spacings[s] + 0.5f))));
+        bool allCovered = true;
+        for (std::set<std::pair<int, int> >::const_iterator n = nearest.begin(); n != nearest.end(); ++n)
+            allCovered = allCovered && heights.count(*n) == 1;
+        CHECK(allCovered);
+    }
+    // Where triangles overlap the later one counts; a line has no height to give.
+    const FootprintPoint overlap[] = { { 0, 1, 0 }, { 4, 1, 0 }, { 0, 1, 4 }, { 0, 2, 0 }, { 4, 2, 0 }, { 0, 2, 4 },
+                                       { 0, 3, 0 }, { 2, 3, 0 }, { 4, 3, 0 } };
+    const int order[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+    const FootprintHeights twice = dice::hfe::roadFootprintHeights(
+        std::vector<FootprintPoint>(overlap, overlap + 9), std::vector<int>(order, order + 9), 1.0f);
+    CHECK(twice.size() == 15 && twice.begin()->second == 2.0f && twice.rbegin()->second == 2.0f);
+}
+
 void checkRoadFiles()
 {
-    // A projection that came back flat: R3's road (inner points rising 2.8 m) with every changed height on one level
-    // counts; a ramp, a road whose inner points are level, and too few heights do not.
-    {
-        SplineRecord spline;
-        const float heights[5] = { 161.733f, 165.255f, 166.448f, 168.015f, 166.537f };
-        for (int i = 0; i < 5; ++i)
-        {
-            SplinePointRecord point;
-            point.position[1] = heights[i];
-            spline.points.push_back(point);
-        }
-        const std::vector<float> flat(288, 165.152f);
-        std::vector<float> ramp;
-        for (int i = 0; i < 214; ++i)
-            ramp.push_back(165.5f + 0.01f * static_cast<float>(i));
-        CHECK(roadProjectionCameBackFlat(spline, flat));
-        CHECK(!roadProjectionCameBackFlat(spline, ramp));
-        CHECK(!roadProjectionCameBackFlat(spline, std::vector<float>(5, 165.152f)));
-        for (int i = 1; i < 4; ++i)
-            spline.points[static_cast<size_t>(i)].position[1] = 166.0f;
-        CHECK(!roadProjectionCameBackFlat(spline, std::vector<float>(100, 165.9f)));
-    }
     CHECK(formatConsoleFloat(0.01f) == "0.01");
     CHECK(formatConsoleFloat(0.85f) == "0.85");
     CHECK(formatConsoleFloat(5.0f) == "5");
@@ -4834,6 +4877,7 @@ int main()
     checkTextureEncode();
     checkTerrainLowDetail();
     checkNewLevel();
+    checkRoadFootprintHeights();
     checkRoadFiles();
     checkLightmapAtlas();
     checkDdsImage();
