@@ -36,7 +36,8 @@ public:
     // object. `gameMode` and `layerSize` name the gameplay layer the load ran (EditorLevel::layerSize).
     // With `layers`, the retail layer model is decided first: when it
     // holds, the gameplay document is the editor file (Editor/GamePlayObjects.con, read or imported) and
-    // `runLines` makes the objects of the other layers in the engine before the records are bound.
+    // `runLines` makes the file's objects in the engine before the records are bound: every layer's when the level has an
+    // editor file with the game mode, in place of those the load made, else the other layers'.
     bool open(const std::string& mod, const std::string& level, const std::string& gameMode, int layerSize,
               std::string& error, GameplayLayerModel* layers = 0,
               const std::function<void(const std::vector<std::string>&)>& runLines = std::function<void(const std::vector<std::string>&)>());
