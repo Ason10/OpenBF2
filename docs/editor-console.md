@@ -121,6 +121,8 @@ EditorObject.recreate <id> <template> <matrix> <layer> | remove <id>   (the hist
 
 ### Camera, gizmo, and panels
 
+The movement keys work wherever the pointer is, unless text is typed or a modal window is open. A look button also starts looking over the menu bar, an open menu and the bars; panels keep their context menus.
+
 These commands control navigation and the editor shell. The mixed host-command row retains fully qualified names where the command family changes.
 
 ```text

@@ -157,10 +157,13 @@ void FreeCamera::update(float seconds)
 {
     const ImGuiIO& io = ImGui::GetIO();
 
-    // Look: the right button must go down over the 3D view (not over a panel); then the look keeps
+    // Look: the right button must go down over the 3D view or a menu (not over a panel); then the look keeps
     // going while it is held, wherever the cursor wanders.
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !pointerOverUi())
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && lookStartsHere())
+    {
         m_looking = true;
+        closeMenus();
+    }
     if (!ImGui::IsMouseDown(ImGuiMouseButton_Right))
         m_looking = false;
     if (m_looking)
@@ -189,9 +192,8 @@ void FreeCamera::update(float seconds)
     }
 
     float along = 0.0f, side = 0.0f, lift = 0.0f;
-    // Keys belong to the camera unless something is typed or a panel under the cursor has them; Ctrl+S,
-    // Ctrl+Z ... are shortcuts.
-    if ((keyboardForView() || m_looking) && !io.KeyCtrl && !io.WantTextInput)
+    // Ctrl+S, Ctrl+Z ... are shortcuts.
+    if (keyboardForCamera() && !io.KeyCtrl)
     {
         // The keys are the shortcut table's (W/S/A/D, E/Q by default).
         along = (shortcutDown("camera.forward") ? 1.0f : 0.0f) - (shortcutDown("camera.back") ? 1.0f : 0.0f);
