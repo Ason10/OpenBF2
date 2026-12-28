@@ -208,7 +208,8 @@ EditorLevelSettings.list <group|all> | get <key> | set <key> <value> | spawnCame
                (undoable; apply <key> <value> | unset <key> are the replays)
 
 EditorLayer.status | list | add <name> | rename <id> <name> | filters <id> <"modes"> <"players"> | disable <id>
-             <0|1> | active <id> | remove <id> [move|delete]   (the retail layer model: Editor/Layer.con and
+             <0|1> | active <id> | remove <id> [move|delete] |
+             duplicate <id>   (the retail layer model: Editor/Layer.con and
              Editor/GamePlayObjects.con, the game-mode files made from them at save; applyLayers the replay)
 ```
 

@@ -2161,6 +2161,60 @@ bool EditSession::createEffectAreaHere(const std::string& name, const std::strin
     return createEffectArea(name, effect, makeVec3(at[0], at[1], at[2]), result);
 }
 
+bool EditSession::makeWithTemplate(size_t file, const std::string& className, const std::string& name,
+                                   const std::vector<std::pair<std::string, std::string> >& lines, const Mat4& transform,
+                                   int layer, int controlPointId, unsigned& id, std::string& error)
+{
+    // The engine first, with the lines the file will hold; the file only once the engine took them all.
+    std::string failed;
+    std::string answer = engineLine("ObjectTemplate.create " + className + " " + name);
+    dice::hfe::world::IObjectTemplate* made =
+        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(name) : 0;
+    if (!made)
+        failed = "ObjectTemplate.create " + className + " " + name + " made no template (" + answer + ")";
+    if (failed.empty())
+    {
+        answer = engineLine("ObjectTemplate.activeSafe " + className + " " + name);
+        if (!answer.empty())
+            failed = "ObjectTemplate.activeSafe answered: " + answer;
+    }
+    for (size_t i = 0; i < lines.size() && failed.empty(); ++i)
+    {
+        if (lines[i].first.empty())
+            continue;
+        const std::string line = "ObjectTemplate." + lines[i].first + " " + lines[i].second;
+        answer = engineLine(line);
+        if (!answer.empty())
+            failed = line + " answered: " + answer;
+    }
+    if (!failed.empty())
+    {
+        error = "its template: " + failed + "; nothing was written (the engine keeps what it made until the level loads again)";
+        return false;
+    }
+    if (!makeObject(name, transform, layer, id, error))
+        return false;
+    // A spawner belongs to its control point by a line of its record; the new object is still active.
+    if (controlPointId != -1)
+    {
+        const std::string line = "Object.setControlPointId " + std::to_string(controlPointId);
+        answer = engineLine(line);
+        if (!answer.empty())
+            logLine(LogLevel::Warning, "gameplay: %s answered: %s", line.c_str(), answer.c_str());
+    }
+    const ObjectProperties properties = propertiesOf(object(id));
+    ObjectPlacement placement = placementFor(name, transform, layer);
+    setGameplayFlags(className, placement);
+    if (properties.isSpawner)
+    {
+        placement.controlPointId = properties.controlPointId;
+        placement.hasControlPointId = properties.controlPointId != -1;
+    }
+    m_document->addTemplate(file, className, name, lines);
+    m_document->addRecord(file, id, placement);
+    return true;
+}
+
 bool EditSession::makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
                                   const Vec3& position, std::string& result)
 {
@@ -2271,34 +2325,6 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
         addLine(lines, "linkedEffectContainer", effect);
     }
 
-    // The engine first, with the lines the file will hold; the file only once the engine took them all.
-    std::string failed;
-    std::string answer = engineLine("ObjectTemplate.create " + cls + " " + name);
-    dice::hfe::world::IObjectTemplate* made =
-        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(name) : 0;
-    if (!made)
-        failed = "ObjectTemplate.create " + cls + " " + name + " made no template (" + answer + ")";
-    if (failed.empty())
-    {
-        answer = engineLine("ObjectTemplate.activeSafe " + cls + " " + name);
-        if (!answer.empty())
-            failed = "ObjectTemplate.activeSafe answered: " + answer;
-    }
-    for (size_t i = 0; i < lines.size() && failed.empty(); ++i)
-    {
-        if (lines[i].first.empty())
-            continue;
-        const std::string line = "ObjectTemplate." + lines[i].first + " " + lines[i].second;
-        answer = engineLine(line);
-        if (!answer.empty())
-            failed = line + " answered: " + answer;
-    }
-    if (!failed.empty())
-    {
-        result = "the new " + label + "'s template: " + failed + "; nothing was written (the engine keeps what it made "
-                 "until the level loads again)";
-        return false;
-    }
     Mat4 transform;
     for (int i = 0; i < 16; ++i)
         transform.m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
@@ -2306,26 +2332,12 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     transform.m[13] = position.y;
     transform.m[14] = position.z;
     unsigned id = 0;
-    if (!makeObject(name, transform, layer, id, result))
+    if (!makeWithTemplate(file, cls, name, lines, transform, layer, spawner && nearest ? nearest->id : -1, id, result))
+    {
+        result = "the new " + label + ": " + result;
         return false;
-    // A spawner belongs to its control point by a line of its record; the new object is still active.
-    if (spawner && nearest)
-    {
-        answer = engineLine("Object.setControlPointId " + ownerId);
-        if (!answer.empty())
-            logLine(LogLevel::Warning, "gameplay: Object.setControlPointId %s answered: %s", ownerId.c_str(), answer.c_str());
     }
-    IObject* madeObject = object(id);
-    const ObjectProperties properties = propertiesOf(madeObject);
-    ObjectPlacement placement = placementFor(name, transform, layer);
-    setGameplayFlags(cls, placement);
-    if (properties.isSpawner)
-    {
-        placement.controlPointId = properties.controlPointId;
-        placement.hasControlPointId = properties.controlPointId != -1;
-    }
-    m_document->addTemplate(file, cls, name, lines);
-    m_document->addRecord(file, id, placement);
+    const ObjectProperties properties = propertiesOf(object(id));
 
     // Made already (its id was needed for the undo), so the history records it as done.
     HistoryEntry entry;
@@ -2415,6 +2427,134 @@ bool EditSession::reassignSpawners(const std::string& controlPoint, std::string&
         return false;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
     result = entry.label + " (id " + id + ")";
+    return true;
+}
+
+bool EditSession::duplicateGameplayLayer(int source, std::string& result)
+{
+    const int target = m_layerModel.activeLayer;
+    const GameplayLayer* const from = m_layerModel.layer(source);
+    const GameplayLayer* const to = m_layerModel.layer(target);
+    size_t file = 0;
+    if (!from || !to || !m_document || !m_document->gameplayFile(file))
+    {
+        result = "the level has no such gameplay layer";
+        return false;
+    }
+    if (source == target)
+    {
+        result = "layer " + from->name + " is the active one: make the layer the copies go to active first";
+        return false;
+    }
+
+    struct Original
+    {
+        std::string   className;
+        std::string   name;
+        Mat4          transform;
+        int           controlPointId;
+        TemplateLines lines;
+    };
+    std::vector<Original> originals;            // the control points first, then what belongs to them
+    std::map<int, int> newIds;
+    int highest = 0;
+    const LevelObjectFile& objects = m_document->objects(file);
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t r = 0; r < objects.recordCount(); ++r)
+        {
+            LevelDocument::RecordRef ref;
+            ref.file = file;
+            ref.record = r;
+            IObject* const o = objects.isDeleted(r) ? 0 : object(m_document->idOf(ref));
+            Original original;
+            original.name = objects.placement(r).templateName;
+            if (!o || !objects.findTemplate(original.name, original.className))
+                continue;
+            const bool point = _stricmp(original.className.c_str(), "ControlPoint") == 0;
+            const bool spawnPoint = _stricmp(original.className.c_str(), "SpawnPoint") == 0;
+            const bool spawner = _stricmp(original.className.c_str(), "ObjectSpawner") == 0;
+            if (pass == 0 ? !point : !spawnPoint && !spawner)
+                continue;
+            original.transform = o->getAbsoluteTransformation();
+            original.controlPointId = spawner ? propertiesOf(o).controlPointId : -1;
+            const std::vector<LevelObjectFile::TemplateLine> lines = objects.templateLines(original.name);
+            for (size_t l = 0; l < lines.size(); ++l)
+            {
+                // The retail editor wrote the user's account name there; a new object needs none.
+                if (lines[l].key == "modifiedbyuser")
+                    continue;
+                if (lines[l].key == (point ? "controlpointid" : "setcontrolpointid"))
+                    original.controlPointId = std::atoi(lines[l].value.c_str());
+                addLine(original.lines, lines[l].property.c_str(), lines[l].value);
+            }
+            if (point)
+                highest = std::max(highest, original.controlPointId);
+            if (static_cast<int>(o->getLayer()) != source)
+                continue;
+            if (point)
+                newIds[original.controlPointId] = 0;
+            else if (newIds.find(original.controlPointId) == newIds.end())
+                continue;
+            originals.push_back(original);
+        }
+    if (newIds.empty())
+    {
+        result = "layer " + from->name + " has no control points to copy";
+        return false;
+    }
+    for (std::map<int, int>::iterator it = newIds.begin(); it != newIds.end(); ++it)
+        it->second = ++highest;
+
+    std::string oldTag = from->name, newTag = to->name;
+    std::replace(oldTag.begin(), oldTag.end(), ' ', '_');
+    std::replace(newTag.begin(), newTag.end(), ' ', '_');
+    std::vector<unsigned> made;
+    HistoryEntry entry;
+    for (size_t i = 0; i < originals.size(); ++i)
+    {
+        Original& copy = originals[i];
+        const int controlPoint = newIds[copy.controlPointId];
+        const bool spawner = _stricmp(copy.className.c_str(), "ObjectSpawner") == 0;
+        for (size_t l = 0; l < copy.lines.size(); ++l)
+            if (_stricmp(copy.lines[l].first.c_str(), "controlPointId") == 0
+                || _stricmp(copy.lines[l].first.c_str(), "setControlPointId") == 0)
+                copy.lines[l].second = std::to_string(controlPoint);
+        // [CHOSEN, not recovered] the copy's name carries its layer's name where the original's carries its own.
+        const size_t tag = copy.name.find(oldTag);
+        const std::string wanted = tag == std::string::npos ? copy.name + "_" + newTag
+                                                            : copy.name.substr(0, tag) + newTag + copy.name.substr(tag + oldTag.size());
+        std::string name = wanted, className;
+        size_t definedIn = 0;
+        for (int n = 2; m_document->templateFile(name, definedIn, className)
+                        || dice::hfe::world::objectTemplateManager->getTemplate(name); ++n)
+            name = wanted + "_" + std::to_string(n);
+        unsigned id = 0;
+        std::string error;
+        if (!makeWithTemplate(file, copy.className, name, copy.lines, copy.transform, target, spawner ? controlPoint : -1, id, error))
+        {
+            // Half made is not made: the copies made so far go again.
+            for (size_t k = made.size(); k-- > 0;)
+            {
+                std::string ignored;
+                removeObject(made[k], ignored);
+            }
+            result = "copying " + copy.name + ": " + error;
+            return false;
+        }
+        made.push_back(id);
+        entry.doScript += recreateScript(id, name, copy.transform, target, propertiesOf(object(id)));
+        entry.undoScript = "EditorObject.remove " + std::to_string(id) + "\n" + entry.undoScript;
+    }
+    // Made already (their ids were needed for the undo), so the history records them as done.
+    entry.label = "Duplicate layer " + from->name + " to " + to->name + ": " + std::to_string(newIds.size())
+                + " control points, " + std::to_string(made.size() - newIds.size()) + " spawners";
+    m_history.record(entry);
+    m_selection.clear();
+    for (size_t i = made.size(); i-- > 0;)
+        m_selection.add(made[i]);
+    m_countsStale = true;
+    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    result = entry.label;
     return true;
 }
 
