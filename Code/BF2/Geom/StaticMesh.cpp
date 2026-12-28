@@ -1299,15 +1299,17 @@ int StaticMesh::getRef() const
 // The zero test uses the decremented value, and the deleting destructor is reached
 // through this object's OWN vtable slot +0x34 with a literal 1 - the MSVC scalar-deleting-destructor
 // convention, where 1 means "and free the storage".
+// [CHOSEN, not recovered] The count is kept before the deletion, so it is not read from freed memory.
 int StaticMesh::release()
 {
     --m_refCount;
-    if (m_refCount == 0)
+    const int remaining = m_refCount;
+    if (remaining == 0)
     {
         typedef void (__fastcall* DeletingDtorFn)(void*, void*, int);
         reinterpret_cast<DeletingDtorFn>(m_vptr[0x34 / sizeof(void*)])(this, 0, 1);
     }
-    return m_refCount;
+    return remaining;
 }
 
 // All four ids are already named in Core/Ids.h; see the header's identity note.
