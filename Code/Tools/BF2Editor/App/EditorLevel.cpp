@@ -452,6 +452,9 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     settings->stringSet("GSGameMode", gameMode);
     settings->intSet("GSMaxNrOfPlayers", maxPlayers);
     settings->boolSet("GSUseObjectCache", false);
+    // The renderer drops the geometry of every template the level does not use, and an object of such a type placed
+    // later would not be drawn.
+    settings->boolSet("GSKeepTemplates", true);
     m_game->setLevel(levelDirectory, name, gameMode, maxPlayers);
 
     logLine(LogLevel::Info, "level: opening %s (%s, %d players)", path.c_str(), gameMode.c_str(), maxPlayers);
