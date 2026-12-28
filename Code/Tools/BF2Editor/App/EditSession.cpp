@@ -3972,6 +3972,25 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
         result = "pasting: " + error;
         return false;
     }
+    if (!atGiven)
+    {
+        // The primary is snapped to the ground as snapSelectionToGround does it; the others keep their places around it.
+        float anchor[3] = { point[0], point[1], point[2] };
+        worldAnchorOf(made[0], anchor);
+        float rise = 0.0f, ground = 0.0f;
+        Mat4 primary;
+        if (transformOf(made[0], primary) && m_level.groundHeight(anchor[0], anchor[2], ground))
+            rise = snapPivotHeight(object(made[0]), ground) - primary.m[13];
+        for (size_t i = 0; i < made.size() && rise != 0.0f; ++i)
+        {
+            Mat4 stood;
+            if (!transformOf(made[i], stood))
+                continue;
+            stood.m[13] += rise;
+            if (!setTransformNow(made[i], stood, error))
+                logLine(LogLevel::Warning, "paste: the snap to the surface did not apply: %s", error.c_str());
+        }
+    }
     HistoryEntry entry;
     appendMadeScripts(made, entry.doScript, entry.undoScript);
     entry.label = made.size() == 1 ? "Paste " + describe(made[0]) : countLabel("Paste", made.size(), "objects");
