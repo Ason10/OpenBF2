@@ -413,6 +413,7 @@ target_link_options(bf2_editor PRIVATE
     /FORCE
     /INCREMENTAL:NO
     /DEBUG
+    /LARGEADDRESSAWARE
     /SUBSYSTEM:WINDOWS
     /ENTRY:wWinMainCRTStartup
     /NODEFAULTLIB:python27.lib
