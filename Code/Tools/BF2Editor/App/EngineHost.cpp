@@ -483,6 +483,11 @@ bool EngineHost::startRenderer(const EngineConfig& config)
     return true;
 }
 
+bool EngineHost::resizeView(int width, int height)
+{
+    return EngineAccess::render(*m_engine)->resizeView(width, height);
+}
+
 void EngineHost::shutdown()
 {
     using namespace dice::hfe;

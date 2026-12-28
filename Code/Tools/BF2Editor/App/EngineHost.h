@@ -58,6 +58,9 @@ public:
     dice::hfe::dx9rend::IRenderer* renderer() const { return m_renderer; }
     IDirect3DDevice9* device() const { return m_device; }
     const std::string& rendererSummary() const { return m_rendererSummary; }
+    // Draws at another size from now on, by a device Reset: the caller releases its own default-pool objects first.
+    // False while the device is lost; the renderer then resets at the new size once it is back.
+    bool resizeView(int width, int height);
 
     // The game's HUD ([CHOSEN, not recovered]: the editor's own start-up runs the client's HUD steps): up when boot() was
     // asked for it and its init succeeded. hudLevelLoaded() is the HUD's BF2HudManager::onLevelLoaded. The renderer

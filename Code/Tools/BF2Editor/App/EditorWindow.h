@@ -5,8 +5,8 @@
 // and persists SPI_SETFOREGROUNDLOCKTIMEOUT when it creates itself. EngineHost hands this window's
 // hwnd to a BF2Window object through BF2Window::setHwnd, so the engine's renderer draws into it.
 
-// The client size is fixed for now: resizing needs a device Reset (IRenderer +0x10), and the
-// rebuilt RendDX9's Reset path has never run live.
+// The window resizes and maximises; the frame loop (EditorApp) then resets the renderer's device at the new client
+// size.
 // Editor-only code (D3).
 #ifndef BF2EDITOR_APP_EDITORWINDOW_H
 #define BF2EDITOR_APP_EDITORWINDOW_H
@@ -28,7 +28,7 @@ public:
     EditorWindow();
     ~EditorWindow();
 
-    // width/height: the client size; clamped to the work area. visible = false keeps the window hidden
+    // width/height: the client size at first; clamped to the work area. visible = false keeps the window hidden
     // (automated runs: nothing appears on the desktop, and D3D9 still renders into it).
     bool create(const std::string& title, int width, int height, bool visible);
     void destroy();
@@ -46,6 +46,9 @@ public:
     int  clientWidth() const { return m_width; }
     int  clientHeight() const { return m_height; }
     bool isMinimized() const { return m_minimized; }
+    // Kept while minimised: what the window goes back to.
+    bool isMaximized() const { return m_maximized; }
+    void maximize();
     void setTitle(const std::string& title);
 
     // Soldier mode's mouse (App/PlayTest.h): captured, the cursor is hidden and held inside the window and the raw
@@ -70,6 +73,7 @@ private:
     int        m_height;
     bool       m_closeRequested;
     bool       m_minimized;
+    bool       m_maximized;
     bool       m_mouseCaptured;
     long       m_rawDx;
     long       m_rawDy;

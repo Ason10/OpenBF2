@@ -9,6 +9,8 @@
 
 #include "Game/Objects/IObject.h"
 
+#include <windows.h>
+
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -124,6 +126,20 @@ bool TestHarness::wait(int frames, std::string& error)
         return false;
     }
     m_wait = frames;
+    return true;
+}
+
+bool TestHarness::windowSize(int width, int height, std::string& error)
+{
+    const HWND window = static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandle);
+    RECT frame = { 0, 0, width, height };
+    AdjustWindowRectEx(&frame, static_cast<DWORD>(GetWindowLongPtrA(window, GWL_STYLE)), FALSE, 0);
+    if (!SetWindowPos(window, 0, 0, 0, frame.right - frame.left, frame.bottom - frame.top,
+                      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE))
+    {
+        error = "the window did not take the size";
+        return false;
+    }
     return true;
 }
 

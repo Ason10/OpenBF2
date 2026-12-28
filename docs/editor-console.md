@@ -517,6 +517,7 @@ EditorHud.rect <part> <x/y/width/height> | setRow <part> <n> <words> | addRow <p
 EditorHud.setLine | insertLine <script> <line> <text> | removeLine <script> <line>   (the history's own rows:
               the text percent-encoded, so its blanks and quotes survive the console)
 
+EditorTest.windowSize <width> <height>   (the window's client size, as when its edge is dragged)
 EditorTest.mouseToHud <part> <0 centre | 1 size handle>   (the mouse to the part's outline in the view)
 ```
 

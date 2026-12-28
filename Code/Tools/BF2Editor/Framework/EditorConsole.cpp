@@ -462,6 +462,12 @@ std::string testWait(int frames)
     return outcome(g_testHarness->wait(frames, error), error);
 }
 
+std::string testWindowSize(int width, int height)
+{
+    std::string error;
+    return outcome(g_testHarness->windowSize(width, height, error), error);
+}
+
 std::string testMouseMove(float x, float y)
 {
     std::string error;
@@ -2878,6 +2884,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(combatAreas, viewCombatAreas, std::string, g_com
 
 BF2_CONSOLE_OBJECT("EditorTest", 2, 0)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(wait, testWait, std::string, g_testHarness != 0, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(windowSize, testWindowSize, std::string, g_testHarness != 0, int, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(mouseMove, testMouseMove, std::string, g_testHarness != 0, float, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(mouseBy, testMouseBy, std::string, g_testHarness != 0, float, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(mouseToObject, testMouseToObject, std::string, g_testHarness != 0, std::string, kEditorConsoleTag)

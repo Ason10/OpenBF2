@@ -319,6 +319,8 @@ class ITestHarness
 public:
     virtual ~ITestHarness() {}
     virtual bool wait(int frames, std::string& error) = 0;
+    // The editor window's client size, as when its edge is dragged.
+    virtual bool windowSize(int width, int height, std::string& error) = 0;
     virtual bool mouseMove(float x, float y, std::string& error) = 0;
     virtual bool mouseBy(float dx, float dy, std::string& error) = 0;
     virtual bool mouseToObject(unsigned id, std::string& result) = 0;

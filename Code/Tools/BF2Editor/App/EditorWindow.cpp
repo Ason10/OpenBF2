@@ -12,7 +12,9 @@ namespace
 {
 
 const char kWindowClass[] = "BF2EditorMainWindow";
-const DWORD kStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;   // fixed size, see header
+const DWORD kStyle = WS_OVERLAPPEDWINDOW;
+const int kMinClientWidth = 640;
+const int kMinClientHeight = 480;
 
 } // namespace
 
@@ -23,6 +25,7 @@ EditorWindow::EditorWindow()
     , m_height(0)
     , m_closeRequested(false)
     , m_minimized(false)
+    , m_maximized(false)
     , m_mouseCaptured(false)
     , m_rawDx(0)
     , m_rawDy(0)
@@ -69,8 +72,8 @@ bool EditorWindow::create(const std::string& title, int width, int height, bool 
     const int maxH = (work.bottom - work.top) - frameH;
     if (width > maxW)  width = maxW;
     if (height > maxH) height = maxH;
-    if (width < 640)   width = 640;
-    if (height < 480)  height = 480;
+    if (width < kMinClientWidth)   width = kMinClientWidth;
+    if (height < kMinClientHeight) height = kMinClientHeight;
 
     RECT outer = { 0, 0, width, height };
     AdjustWindowRectEx(&outer, kStyle, FALSE, 0);
@@ -109,6 +112,12 @@ void EditorWindow::destroy()
     m_hwnd = 0;
     DestroyWindow(hwnd);
     UnregisterClassA(kWindowClass, GetModuleHandleA(0));
+}
+
+void EditorWindow::maximize()
+{
+    if (m_hwnd)
+        ShowWindow(m_hwnd, SW_MAXIMIZE);
 }
 
 void EditorWindow::setTitle(const std::string& title)
@@ -255,7 +264,22 @@ LRESULT EditorWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_SIZE:
         m_minimized = wParam == SIZE_MINIMIZED;
+        if (!m_minimized)
+        {
+            m_maximized = wParam == SIZE_MAXIMIZED;
+            m_width = LOWORD(lParam);
+            m_height = HIWORD(lParam);
+        }
         return 0;
+    case WM_GETMINMAXINFO:
+    {
+        RECT least = { 0, 0, kMinClientWidth, kMinClientHeight };
+        AdjustWindowRectEx(&least, kStyle, FALSE, 0);
+        MINMAXINFO* const info = reinterpret_cast<MINMAXINFO*>(lParam);
+        info->ptMinTrackSize.x = least.right - least.left;
+        info->ptMinTrackSize.y = least.bottom - least.top;
+        return 0;
+    }
     case WM_SYSCOMMAND:
         if ((wParam & 0xFFF0) == SC_KEYMENU)        // Alt alone would open the system menu over ImGui
             return 0;

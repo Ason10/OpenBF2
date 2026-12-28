@@ -476,6 +476,7 @@ int EditorApp::runInteractive()
         return ExitEngineFailed;
     FrozenFrame frozen;                     // the paused renderer's last world frame (View > Pause the renderer)
     FreeCamera camera;
+    int viewWidth = m_window.clientWidth(), viewHeight = m_window.clientHeight();   // the size the renderer draws at
 
     // The editor's own settings (WP5 part 2). Automated runs (+windowHidden 1) neither read nor write
     // them, so a test can neither be changed by nor change the owner's settings - unless the run names
@@ -674,6 +675,8 @@ int EditorApp::runInteractive()
     bool relaunchAsked = false;         // a layer switch is waiting on the close prompt
 
     logLine(LogLevel::Info, "interactive: frame loop%s", m_options.maxFrames ? " (bounded by +frames)" : "");
+    if (settings.getBool("window.maximized", false) && m_options.windowWidth <= 0 && m_options.windowHeight <= 0)
+        m_window.maximize();
     bool wasPlaying = false;            // soldier mode was on last frame (the mouse is taken when it starts)
     for (;;)
     {
@@ -739,6 +742,21 @@ int EditorApp::runInteractive()
         else if (script.started() && !script.ok())
         {
             result = ExitEngineFailed;
+        }
+
+        // Another window size: the device is reset at it, once the default-pool objects outside the renderer are gone.
+        if (deviceObjectsLive && !m_window.isMinimized()
+            && (m_window.clientWidth() != viewWidth || m_window.clientHeight() != viewHeight))
+        {
+            viewWidth = m_window.clientWidth();
+            viewHeight = m_window.clientHeight();
+            frozen.release();
+            imgui.onDeviceLost();
+            deviceObjectsLive = m_engine.resizeView(viewWidth, viewHeight);
+            if (deviceObjectsLive)
+                imgui.onDeviceReset();
+            logLine(LogLevel::Info, "interactive: the view is %dx%d%s", viewWidth, viewHeight,
+                    deviceObjectsLive ? "" : " once the device is back");
         }
 
         // The world moves first - the updates the client's frame runs before drawing (the events, the
@@ -990,6 +1008,7 @@ int EditorApp::runInteractive()
     if (persistSettings)
     {
         settings.setFloat("camera.speed", camera.speed());
+        settings.setBool("window.maximized", m_window.isMaximized());
         settings.setInt("gizmo.mode", static_cast<int>(session.gizmoMode()));
         settings.setInt("gizmo.space", static_cast<int>(session.gizmoSpace()));
         settings.setBool("gizmo.snap", tools.snap());

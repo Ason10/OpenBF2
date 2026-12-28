@@ -33,6 +33,7 @@ public:
 
     // ITestHarness
     bool wait(int frames, std::string& error);
+    bool windowSize(int width, int height, std::string& error);
     bool mouseMove(float x, float y, std::string& error);
     bool mouseBy(float dx, float dy, std::string& error);
     bool mouseToObject(unsigned id, std::string& result);

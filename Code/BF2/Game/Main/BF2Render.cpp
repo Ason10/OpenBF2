@@ -440,6 +440,18 @@ void BF2Render::listScreenModes()
     }
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool BF2Render::resizeView(int width, int height)
+{
+    m_displayModeCarrier->width  = static_cast<unsigned short>(width);
+    m_displayModeCarrier->height = static_cast<unsigned short>(height);
+    const bool ready = m_renderer->setDisplayMode(*m_displayModeCarrier);
+    unsigned int packed = (static_cast<unsigned int>(width) << 16) + static_cast<unsigned int>(height);
+    eventManager->postEvent(static_cast<EventCategory>(11), 2, &packed, 0.0f); // REChangeResolution, as setDisplayMode
+    return ready;
+}
+#endif
+
 // Selects a display mode; an out-of-range index is a fatal error.
 // Preserves the current depth format, clears multisampling, resizes the window and
 // posts REChangeResolution after applying the mode. No pre-change event is posted.

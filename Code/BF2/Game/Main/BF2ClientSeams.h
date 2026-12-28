@@ -50,6 +50,12 @@ public:
     virtual IBase* getRenderView();                  // +0x30
     virtual IBase* getPostProductionFrameWork();     // +0x34
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] The current mode at another size, after the editor's window changed: the device is reset,
+    // so nothing outside the renderer may hold a default-pool resource. False while the device is lost.
+    bool resizeView(int width, int height);
+#endif
+
     // Inlined field read in DirectInput fallback callers (e.g. PE 0x6ADA80).
     BF2Window* getWindow() const { return m_window; }
     // Inlined +0x10 read in every VideoSettings body that reaches the renderer's options
