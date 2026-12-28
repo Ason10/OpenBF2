@@ -75,6 +75,8 @@ arguments containing spaces.
 
 Selection commands operate on the open edit session. Pixel coordinates refer to the editor window; vectors use slash-separated world coordinates. Rotations use yaw/pitch/roll in degrees.
 
+A click takes the nearest object drawn at that pixel: the test uses the triangles of the most detailed visible mesh, and see-through texels let it pass. Objects that draw nothing come last, by their collision mesh and then their bounds. Another click on the same spot takes the next object behind.
+
 ```text
 EditorObject.activate <id>            the engine's active object ("Object.*" cursor) := object #id
 

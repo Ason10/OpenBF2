@@ -30,6 +30,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <set>
 
 using dice::hfe::Mat4;
 using dice::hfe::Vec3;
@@ -41,14 +42,15 @@ namespace bf2editor
 namespace
 {
 
-// Picks visible objects under roots allowed by the session's layer and class filters.
+// Picks visible objects under roots allowed by the session's layer and class filters, or among `roots` alone.
 // Mask zero lets intersectLine expand and test children.
 class PickPredicator : public dice::hfe::world::ObjectPredicator
 {
 public:
-    explicit PickPredicator(const EditSession& session, bool ignoreSelection = false)
+    explicit PickPredicator(const EditSession& session, bool ignoreSelection = false, const std::set<IObject*>* roots = 0)
         : m_session(session)
         , m_ignoreSelection(ignoreSelection)
+        , m_roots(roots)
     {
     }
     virtual bool predicate(IObject* object)
@@ -60,6 +62,8 @@ public:
             root = object;
         if (m_ignoreSelection && m_session.selection().contains(root->getObjectId()))
             return false;
+        if (m_roots && !m_roots->count(root))
+            return false;
         return m_session.canPick(root);
     }
     virtual unsigned int getFlags() const { return 0; }
@@ -69,6 +73,7 @@ private:
     PickPredicator& operator=(const PickPredicator&);
     const EditSession& m_session;
     bool               m_ignoreSelection;
+    const std::set<IObject*>* m_roots;
 };
 
 // Where the ray first enters the object's bounds, in world units along the (unit) ray: its local box
@@ -710,7 +715,9 @@ unsigned EditSession::markerAt(float x, float y, float radius) const
         float px = 0.0f, py = 0.0f;
         if (!m_camera.worldToPixel(p, m_width, m_height, px, py))
             continue;
-        const float d = (px - x) * (px - x) + (py - y) * (py - y);
+        // A control point's marker is a flag, drawn from its foot to 16 pixels above it.
+        const float rise = markerKind(o) == MarkerControlPoint ? std::min(std::max(py - y, 0.0f), 16.0f) : 0.0f;
+        const float d = (px - x) * (px - x) + (py - y - rise) * (py - y - rise);
         if (d <= bestDistance)
         {
             bestDistance = d;
@@ -720,77 +727,113 @@ unsigned EditSession::markerAt(float x, float y, float radius) const
     return best;
 }
 
-unsigned EditSession::pick(float x, float y, std::string& detail) const
+std::vector<EditSession::PickHit> EditSession::hitsUnder(float x, float y, std::string& ground) const
 {
-    if (m_width <= 0 || m_height <= 0 || !dice::hfe::world::objectManager)
+    std::vector<PickHit> hits;
+    // The pointer has no place in the view while the window has not seen it: such a ray is not a number.
+    const bool inView = x >= 0.0f && y >= 0.0f && x < m_width && y < m_height;
+    if (!inView || !dice::hfe::world::objectManager)
     {
-        detail = "no view to pick in";
-        return 0;
+        ground = "no view to pick in";
+        return hits;
     }
-    // A marker under the cursor wins: markers are drawn over everything, and their objects have no
-    // geometry for the line test below to meet.
-    const unsigned marked = markerAt(x, y, 9.0f);
+    char text[128];
+    // A marker under the cursor wins: markers are drawn over everything, and their objects draw no mesh.
+    const unsigned marked = markerAt(x, y, 7.0f);
     if (marked)
     {
-        detail = std::string("its ") + markerName(markerKind(object(marked))) + " marker";
-        return marked;
+        const PickHit hit = { marked, 0.0f, std::string("its ") + markerName(markerKind(object(marked))) + " marker" };
+        hits.push_back(hit);
     }
     float origin[3], direction[3];
     m_camera.rayThroughPixel(x, y, m_width, m_height, origin, direction);
-    const float reach = m_camera.farPlane();
+    float reach = m_camera.farPlane();
+    const float terrain = terrainDistance(origin, direction, reach);
+    ground = "nothing within reach";
+    if (terrain >= 0.0f)
+    {
+        reach = terrain;
+        std::snprintf(text, sizeof(text), "terrain at %.1f/%.1f/%.1f", origin[0] + direction[0] * terrain,
+                      origin[1] + direction[1] * terrain, origin[2] + direction[2] * terrain);
+        ground = text;
+    }
 
-    // Objects first: the game's own line test against collision meshes, static and dynamic objects,
-    // nearest hit, no terrain arm (its runtime check is still owed under RW-4; the terrain is
-    // stepped here instead).
-    PickPredicator predicator(*this);
-    IObject* hit = 0;
+    // What the view shows, nearest first.
+    const size_t firstShown = hits.size();
+    std::set<IObject*> unseen;
+    const std::map<unsigned int, IObject*>& roots = dice::hfe::world::objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
+    {
+        if (!it->second || it->first == marked || !canPick(it->second))
+            continue;
+        PickHit hit = { it->first, 0.0f, std::string() };
+        const VisibleShapes::Answer answer = m_shapes.meets(it->second, origin, direction, reach, hit.distance);
+        // A road is chosen by its spline, with the road tool.
+        if (answer == VisibleShapes::Answer::NothingShown && !VisibleShapes::isRoad(it->second))
+            unseen.insert(it->second);
+        if (answer != VisibleShapes::Answer::Hit)
+            continue;
+        std::snprintf(text, sizeof(text), "seen at %.1f m", hit.distance);
+        hit.detail = text;
+        hits.push_back(hit);
+    }
+    const auto nearer = [](const PickHit& a, const PickHit& b) { return a.distance < b.distance; };
+    std::sort(hits.begin() + firstShown, hits.end(), nearer);
+
+    // Then what draws no mesh: the nearest by its collision mesh, with the game's own line test.
+    PickPredicator predicator(*this, false, &unseen);
+    IObject* met = 0;
     Vec3 point = makeVec3(0.0f, 0.0f, 0.0f);
     Vec3 normal = makeVec3(0.0f, 0.0f, 0.0f);
     int part = 0;
     const Vec3 from = makeVec3(origin[0], origin[1], origin[2]);
     const Vec3 delta = makeVec3(direction[0] * reach, direction[1] * reach, direction[2] * reach);
-    const bool objectHit = dice::hfe::world::objectManager->intersectLine(
-        hit, point, normal, part, from, delta, &predicator, true, false, false, false, kExcludeNothing);
-    float objectDistance = FLT_MAX;
-    if (objectHit && hit)
+    if (dice::hfe::world::objectManager->intersectLine(met, point, normal, part, from, delta, &predicator, true, false,
+                                                       false, false, kExcludeNothing) && met)
     {
+        IObject* root = dice::hfe::world::getRootParent(met);
         const float dx = point.x - origin[0], dy = point.y - origin[1], dz = point.z - origin[2];
-        objectDistance = std::sqrt(dx * dx + dy * dy + dz * dz);
+        PickHit hit = { (root ? root : met)->getObjectId(), std::sqrt(dx * dx + dy * dy + dz * dz), std::string() };
+        std::snprintf(text, sizeof(text), "draws no mesh; its collision mesh at %.1f m", hit.distance);
+        hit.detail = text;
+        hits.push_back(hit);
     }
+    // Last, what has no collision mesh either, by its bounds.
+    const size_t firstBounds = hits.size();
+    for (std::set<IObject*>::const_iterator it = unseen.begin(); it != unseen.end(); ++it)
+    {
+        if (((*it)->getFlags() & IObject::OFHasCollision) != 0 && (*it)->hasCollisionLod(0))
+            continue;
+        PickHit hit = { (*it)->getObjectId(), 0.0f, std::string() };
+        if (!rayEntersBounds(*it, origin, direction, hit.distance) || hit.distance > reach)
+            continue;
+        std::snprintf(text, sizeof(text), "draws no mesh; its bounds at %.1f m", hit.distance);
+        hit.detail = text;
+        hits.push_back(hit);
+    }
+    std::sort(hits.begin() + firstBounds, hits.end(), nearer);
+    return hits;
+}
 
-    // Objects that intersectLine cannot see (no collision mesh), by their bounds.
-    float boundsDistance = FLT_MAX;
-    const unsigned boundsId =
-        pickWithoutCollision(origin, direction, objectDistance < reach ? objectDistance : reach, boundsDistance);
-    const float nearest = boundsDistance < objectDistance ? boundsDistance : objectDistance;
+unsigned EditSession::pick(float x, float y, std::string& detail) const
+{
+    const std::vector<PickHit> hits = hitsUnder(x, y, detail);
+    if (hits.empty())
+        return 0;
+    detail = hits[0].detail;
+    return hits[0].id;
+}
 
-    const float ground = terrainDistance(origin, direction, nearest < reach ? nearest : reach);
-    char text[128];
-    if (ground >= 0.0f && ground < nearest)
-    {
-        std::snprintf(text, sizeof(text), "terrain at %.1f/%.1f/%.1f", origin[0] + direction[0] * ground,
-                      origin[1] + direction[1] * ground, origin[2] + direction[2] * ground);
-        detail = text;
-        return 0;
-    }
-    if (boundsId != 0 && boundsDistance < objectDistance)
-    {
-        std::snprintf(text, sizeof(text), "its bounds at %.1f m (no collision mesh)", boundsDistance);
-        detail = text;
-        return boundsId;
-    }
-    if (!objectHit || !hit)
-    {
-        detail = "nothing within reach";
-        return 0;
-    }
-    IObject* root = dice::hfe::world::getRootParent(hit);
-    if (!root)
-        root = hit;
-    std::snprintf(text, sizeof(text), "hit at %.1f/%.1f/%.1f, %.1f m away", point.x, point.y, point.z,
-                  objectDistance);
-    detail = text;
-    return root->getObjectId();
+bool EditSession::shownBox(IObject* object, float minimum[3], float maximum[3])
+{
+    if (VisibleShapes::bounds(object, minimum, maximum))
+        return true;
+    const dice::hfe::LocalBoundingBox* box = object->getFullBoundingBox();
+    if (!box || !(box->m_max.x > box->m_min.x || box->m_max.y > box->m_min.y || box->m_max.z > box->m_min.z))
+        return false;
+    minimum[0] = box->m_min.x; minimum[1] = box->m_min.y; minimum[2] = box->m_min.z;
+    maximum[0] = box->m_max.x; maximum[1] = box->m_max.y; maximum[2] = box->m_max.z;
+    return true;
 }
 
 // Transform edits
@@ -1160,10 +1203,32 @@ void EditSession::pickInto(float x, float y, PickMode mode, std::string& result)
     m_activeCombatPoint = -1;
     m_activeSound.clear();
     std::string detail;
-    const unsigned id = pick(x, y, detail);
+    const std::vector<PickHit> hits = hitsUnder(x, y, detail);
+    unsigned id = 0;
+    if (!hits.empty())
+    {
+        size_t taken = 0;
+        if (mode == PickMode::SetOrNext)
+        {
+            const float now[7] = { x, y, m_camera.x(), m_camera.y(), m_camera.z(), m_camera.yawDegrees(),
+                                   m_camera.pitchDegrees() };
+            const bool sameView = std::equal(now + 2, now + 7, m_lastPick + 2);
+            const bool samePixel = std::fabs(x - m_lastPick[0]) <= 3.0f && std::fabs(y - m_lastPick[1]) <= 3.0f;
+            if (sameView && samePixel && m_selection.size() == 1 && m_selection.contains(m_lastPickId))
+                for (size_t i = 0; i < hits.size(); ++i)
+                    if (hits[i].id == m_lastPickId)
+                        taken = (i + 1) % hits.size();
+            std::copy(now, now + 7, m_lastPick);
+            m_lastPickId = hits[taken].id;
+        }
+        id = hits[taken].id;
+        detail = hits[taken].detail;
+        if (hits.size() > 1)
+            detail += ", " + std::to_string(taken + 1) + " of " + std::to_string(hits.size()) + " there";
+    }
     if (id == 0)
     {
-        if (mode == PickMode::Set)
+        if (mode == PickMode::Set || mode == PickMode::SetOrNext)
         {
             m_selection.clear();
             result = "nothing selected: " + detail;
@@ -1363,21 +1428,21 @@ bool EditSession::frameSelection(std::string& error)
         error = "nothing is selected";
         return false;
     }
-    // The centre and size of the object's box (collision bounds and children, local space), carried
-    // into the world; objects without one fall back to their visual bounding radius.
+    // The centre and size of the object's box, carried into the world; objects without one fall back to their visual
+    // bounding radius.
     const Mat4& m = o->getAbsoluteTransformation();
     float centre[3] = { m.m[12], m.m[13], m.m[14] };
     float radius = o->getVisualBoundingRadius();
-    dice::hfe::LocalBoundingBox* box = o->getFullBoundingBox();
-    if (box && (box->m_max.x > box->m_min.x || box->m_max.y > box->m_min.y || box->m_max.z > box->m_min.z))
+    float minimum[3], maximum[3];
+    if (shownBox(o, minimum, maximum))
     {
-        const float local[3] = { (box->m_min.x + box->m_max.x) * 0.5f, (box->m_min.y + box->m_max.y) * 0.5f,
-                                 (box->m_min.z + box->m_max.z) * 0.5f };
+        const float local[3] = { (minimum[0] + maximum[0]) * 0.5f, (minimum[1] + maximum[1]) * 0.5f,
+                                 (minimum[2] + maximum[2]) * 0.5f };
         for (int i = 0; i < 3; ++i)
             centre[i] = local[0] * m.m[0 + i] + local[1] * m.m[4 + i] + local[2] * m.m[8 + i] + m.m[12 + i];
-        const float sx = box->m_max.x - box->m_min.x;
-        const float sy = box->m_max.y - box->m_min.y;
-        const float sz = box->m_max.z - box->m_min.z;
+        const float sx = maximum[0] - minimum[0];
+        const float sy = maximum[1] - minimum[1];
+        const float sz = maximum[2] - minimum[2];
         radius = 0.5f * std::sqrt(sx * sx + sy * sy + sz * sz) * rowLength(m, 0);
     }
     m_camera.frame(centre, radius);
@@ -4176,36 +4241,6 @@ void EditSession::setClassPickable(unsigned classId, bool pickable)
     else
         m_unpickableClasses.insert(classId);
     m_countsStale = true;
-}
-
-unsigned EditSession::pickWithoutCollision(const float origin[3], const float direction[3], float reach,
-                                           float& distance) const
-{
-    distance = FLT_MAX;
-    if (!dice::hfe::world::objectManager)
-        return 0;
-    unsigned best = 0;
-    // Every root object in the grid (no parent, OFHasGrid) - the no-collision cullers included, which
-    // the collision ray queries never reach.
-    const std::map<unsigned int, IObject*>& roots = dice::hfe::world::objectManager->getAllObjectsFromGrid();
-    for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
-    {
-        IObject* object = it->second;
-        if (!object)
-            continue;
-        // intersectLine already tests what it can: collision objects with a collision LOD 0.
-        if ((object->getFlags() & IObject::OFHasCollision) != 0 && object->hasCollisionLod(0))
-            continue;
-        if (!canPick(object))
-            continue;
-        float t = 0.0f;
-        if (rayEntersBounds(object, origin, direction, t) && t <= reach && t < distance)
-        {
-            distance = t;
-            best = it->first;
-        }
-    }
-    return best;
 }
 
 void EditSession::recount()

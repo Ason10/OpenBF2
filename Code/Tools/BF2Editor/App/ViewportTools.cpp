@@ -128,17 +128,11 @@ bool project(const float viewProjection[16], const float p[3], float width, floa
     return true;
 }
 
-// The object's local box (collision bounds and children, Object::getFullBoundingBox), or a cube of
-// its visual bounding radius when it has none.
+// The object's local box (EditSession::shownBox), or a cube of its visual bounding radius when it has none.
 void localBox(IObject* object, float minimum[3], float maximum[3])
 {
-    dice::hfe::LocalBoundingBox* box = object->getFullBoundingBox();
-    if (box && (box->m_max.x > box->m_min.x || box->m_max.y > box->m_min.y || box->m_max.z > box->m_min.z))
-    {
-        minimum[0] = box->m_min.x; minimum[1] = box->m_min.y; minimum[2] = box->m_min.z;
-        maximum[0] = box->m_max.x; maximum[1] = box->m_max.y; maximum[2] = box->m_max.z;
+    if (EditSession::shownBox(object, minimum, maximum))
         return;
-    }
     float r = object->getVisualBoundingRadius();
     if (r <= 0.0f)
         r = 1.0f;
@@ -2106,9 +2100,13 @@ void ViewportTools::handleClicks(EditSession& session)
         session.runCommand(line, "select");
         return;
     }
-    std::string result;
-    session.pickInto(io.MousePos.x, io.MousePos.y, mode, result);
-    logLine(LogLevel::Info, "pick: %s", result.c_str());
+    // The second click of a double click keeps what the first one took.
+    if (!m_pressDouble || mode != PickMode::Set || session.selection().empty())
+    {
+        std::string result;
+        session.pickInto(io.MousePos.x, io.MousePos.y, mode == PickMode::Set ? PickMode::SetOrNext : mode, result);
+        logLine(LogLevel::Info, "pick: %s", result.c_str());
+    }
     // A double click opens the numeric position and rotation fields.
     if (m_pressDouble && session.selection().primary())
         openSelectionPanel(session);
