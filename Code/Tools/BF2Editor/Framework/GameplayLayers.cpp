@@ -462,6 +462,475 @@ bool bucketWritten(const GameplaySet& set, const std::vector<GameplayLayer>& lay
     return false;
 }
 
+// One object edited in a game-mode file on disk
+
+namespace
+{
+
+// A template or instance block of the file on disk: its lines [begin, end), without the comments after them.
+struct DiskBlock
+{
+    GameplaySection section = GameplaySection::Spawner;
+    bool            instance = false;
+    std::string     name;
+    size_t          begin = 0;
+    size_t          end = 0;
+    std::string     context;    // the conditions it stands in ("" for none)
+    bool            split = false;  // lines of it follow a line of something else
+};
+
+std::vector<std::string> splitLines(const std::string& text)
+{
+    std::vector<std::string> lines;
+    size_t start = 0;
+    for (size_t end = text.find('\n'); end != std::string::npos; end = text.find('\n', start))
+    {
+        lines.push_back(text.substr(start, end - start));
+        start = end + 1;
+    }
+    lines.push_back(text.substr(start));
+    return lines;
+}
+
+// What a line sets: its command, with the team of a spawner's object.
+std::string lineKey(const std::string& line)
+{
+    const std::vector<std::string> words = wordsOf(trimmed(line));
+    if (words.empty())
+        return std::string();
+    const std::string command = lower(words[0]);
+    return command == "objecttemplate.setobjecttemplate" && words.size() > 1 ? command + " " + words[1] : command;
+}
+
+// The file on disk by lines, each kept as it is unless an edit names it.
+class DiskFile
+{
+public:
+    explicit DiskFile(const std::string& text)
+        : m_lines(splitLines(text)), m_comment(m_lines.size(), false), m_dropped(m_lines.size(), false), m_before(m_lines.size() + 1),
+          m_lineEnd(text.find("\r\n") != std::string::npos ? "\r" : "")
+    {
+    }
+
+    bool scan(std::string& error);
+    std::string text() const;
+    // The block, or 0; `count` its copies.
+    const DiskBlock* find(GameplaySection section, bool instance, const std::string& name, int& count) const;
+    // Lines `from` edited into `to`, where the file may hold other values and lines of its own.
+    bool edit(const DiskBlock& block, const std::vector<std::string>& from, const std::vector<std::string>& to, std::string& error);
+    bool editManager(const std::vector<std::string>& from, const std::vector<std::string>& to, std::string& error);
+    bool holds(const DiskBlock& block, const std::vector<std::string>& lines) const;
+    void remove(const DiskBlock& block);
+    // A new block after the nearest one before it in `order` (else before the next one, else where its section starts).
+    bool insert(const GameplaySet& set, const std::vector<int>& order, size_t at, bool instance, std::string& error);
+
+private:
+    bool editLines(const std::vector<size_t>& at, const std::vector<std::string>& from, const std::vector<std::string>& to,
+                   std::string& error);
+    bool sectionStart(GameplaySection section, bool instance, size_t& line) const;
+    size_t pastBlank(size_t line) const { return line < m_lines.size() && blank(m_lines[line]) ? line + 1 : line; }
+
+    std::vector<std::string>               m_lines;
+    std::vector<bool>                      m_comment;   // inside beginRem ... endRem
+    std::vector<bool>                      m_dropped;
+    std::vector<std::vector<std::string> > m_before;    // lines put in before each line
+    std::string                            m_lineEnd;
+    std::vector<DiskBlock>                 m_blocks;
+    std::vector<size_t>                    m_manager;
+    size_t                                 m_heading[3] = { std::string::npos, std::string::npos, std::string::npos };
+};
+
+bool DiskFile::scan(std::string& error)
+{
+    const char* const templateKind[3] = { "ObjectSpawnerTemplate", "SpawnPointTemplate", "ControlPointTemplate" };
+    const char* const instanceKind[3] = { "ObjectSpawner", "SpawnPoint", "ControlPoint" };
+    const char* const headings[3] = { kSpawnerBanner, kSpawnPointBanner, kControlPointBanner };
+    std::vector<std::string> conditions;
+    bool comment = false, open = false, created = false, unnamed = false;
+    for (size_t i = 0; i < m_lines.size(); ++i)
+    {
+        const std::string line = trimmed(m_lines[i]);
+        const std::vector<std::string> words = wordsOf(line);
+        const std::string command = words.empty() ? std::string() : lower(words[0]);
+        if (command == "beginrem")
+            comment = true;
+        m_comment[i] = comment;
+        if (command == "endrem")
+            comment = false;
+        if (m_comment[i] || words.empty())
+            continue;
+        std::string context;
+        for (size_t c = 0; c < conditions.size(); ++c)
+            context += conditions[c] + "\n";
+        DiskBlock block;
+        block.begin = i;
+        block.end = i + 1;
+        block.context = context;
+        for (int s = 0; s < 3 && block.name.empty(); ++s)
+        {
+            if (line == headings[s] && m_heading[s] == std::string::npos && context.empty())
+                m_heading[s] = i;
+            block.section = static_cast<GameplaySection>(s);
+            block.name = bannerName(line, templateKind[s]);
+            block.instance = block.name.empty();
+            if (block.instance)
+                block.name = bannerName(line, instanceKind[s]);
+        }
+        if (command == "combatarea.create" && words.size() > 1)
+        {
+            block.section = GameplaySection::CombatArea;
+            block.instance = true;
+            block.name = words[1];
+        }
+        if (!block.name.empty())
+        {
+            m_blocks.push_back(block);
+            open = true;
+            created = block.section == GameplaySection::CombatArea;
+            unnamed = false;
+            continue;
+        }
+        if (command == "rem")
+            continue;
+        if (command == "if")
+            conditions.push_back(lower(line));
+        else if (command == "endif")
+        {
+            if (conditions.empty())
+            {
+                error = "an endIf without its if (line " + std::to_string(i + 1) + ")";
+                return false;
+            }
+            conditions.pop_back();
+        }
+        else if (command == "else" || command == "elseif")
+        {
+            if (!conditions.empty())
+                conditions.back() += " " + lower(line);
+        }
+        else if (command.compare(0, 18, "combatareamanager.") == 0)
+        {
+            m_manager.push_back(i);     // also inside an area's block
+            continue;
+        }
+        else if (open && command.compare(0, 17, "combatareapython.") != 0)
+        {
+            const bool create = command.size() > 7 && command.compare(command.size() - 7, 7, ".create") == 0;
+            DiskBlock& last = m_blocks.back();
+            if (!create || !created)
+            {
+                if (create)
+                    last.name = words.back();   // its banner may be out of date
+                created = created || create;
+                last.end = i + 1;
+                continue;
+            }
+            unnamed = true;     // an object without its banner: it and its lines stay as they are
+        }
+        else if (!open && !unnamed && !m_blocks.empty()
+                 && (command.compare(0, 6, "object") == 0 || command.compare(0, 11, "combatarea.") == 0))
+            m_blocks.back().split = true;
+        open = false;   // no line of the block above
+    }
+    if (comment)
+        error = "a beginRem without its endRem";
+    return !comment;
+}
+
+std::string DiskFile::text() const
+{
+    std::string out;
+    bool first = true;
+    const auto line = [&](const std::string& text) {
+        out += (first ? "" : "\n") + text;
+        first = false;
+    };
+    for (size_t i = 0; i < m_before.size(); ++i)
+    {
+        for (size_t k = 0; k < m_before[i].size(); ++k)
+            line(m_before[i][k]);
+        if (i < m_lines.size() && !m_dropped[i])
+            line(m_lines[i]);
+    }
+    return out;
+}
+
+const DiskBlock* DiskFile::find(GameplaySection section, bool instance, const std::string& name, int& count) const
+{
+    const DiskBlock* found = 0;
+    count = 0;
+    for (size_t i = 0; i < m_blocks.size(); ++i)
+        if (m_blocks[i].section == section && m_blocks[i].instance == instance && _stricmp(m_blocks[i].name.c_str(), name.c_str()) == 0)
+        {
+            found = &m_blocks[i];
+            ++count;
+        }
+    return found;
+}
+
+bool DiskFile::holds(const DiskBlock& block, const std::vector<std::string>& lines) const
+{
+    if (block.end - block.begin != lines.size())
+        return false;
+    for (size_t i = 0; i < lines.size(); ++i)
+        if (trimmed(m_lines[block.begin + i]) != trimmed(lines[i]))
+            return false;
+    return true;
+}
+
+void DiskFile::remove(const DiskBlock& block)
+{
+    for (size_t i = block.begin; i < pastBlank(block.end); ++i)
+        m_dropped[i] = std::find(m_manager.begin(), m_manager.end(), i) == m_manager.end();
+}
+
+bool DiskFile::edit(const DiskBlock& block, const std::vector<std::string>& from, const std::vector<std::string>& to, std::string& error)
+{
+    std::vector<size_t> at;
+    for (size_t i = block.begin; i < block.end; ++i)
+        if (!m_comment[i])
+            at.push_back(i);
+    return editLines(at, from, to, error);
+}
+
+bool DiskFile::editManager(const std::vector<std::string>& from, const std::vector<std::string>& to, std::string& error)
+{
+    if (m_manager.empty())
+    {
+        error = "it has no CombatAreaManager lines";
+        return false;
+    }
+    return editLines(m_manager, from, to, error);
+}
+
+bool DiskFile::editLines(const std::vector<size_t>& at, const std::vector<std::string>& from, const std::vector<std::string>& to,
+                         std::string& error)
+{
+    const auto keyed = [](const std::vector<std::string>& lines, const std::string& key) {
+        std::vector<std::string> found;
+        for (size_t i = 0; i < lines.size(); ++i)
+            if (lineKey(lines[i]) == key)
+                found.push_back(trimmed(lines[i]));
+        return found;
+    };
+    const auto onDisk = [&](const std::string& key) {
+        std::vector<size_t> found;
+        for (size_t i = 0; i < at.size(); ++i)
+            if (lineKey(m_lines[at[i]]) == key)
+                found.push_back(at[i]);
+        return found;
+    };
+    std::vector<std::string> both(to);
+    both.insert(both.end(), from.begin(), from.end());
+    std::set<std::string> done;
+    size_t after = at.front();  // the last line on disk that sets what a line before this one sets
+    for (size_t i = 0; i < both.size(); ++i)
+    {
+        const std::string key = lineKey(both[i]);
+        if (key.empty() || key == "rem")
+            continue;
+        const std::vector<size_t> disk = onDisk(key);
+        if (done.insert(key).second)
+        {
+            const std::vector<std::string> was = keyed(from, key), now = keyed(to, key);
+            if (was != now)
+            {
+                std::vector<std::string> held;
+                for (size_t d = 0; d < disk.size(); ++d)
+                    held.push_back(trimmed(m_lines[disk[d]]));
+                // A single value takes the edit whatever it was; a list only when it is the list that was edited.
+                if (held != was && (held.size() > 1 || was.size() > 1 || now.size() > 1))
+                {
+                    error = "its " + key + " lines are not the ones edited";
+                    return false;
+                }
+                for (size_t d = 0; d < disk.size(); ++d)
+                {
+                    const std::string old = m_lines[disk[d]];
+                    if (d >= now.size())
+                        m_dropped[disk[d]] = true;
+                    else if (held[d] != now[d])
+                        m_lines[disk[d]] = old.substr(0, old.find_first_not_of(" \t")) + now[d] + m_lineEnd;
+                }
+                const size_t anchor = disk.empty() ? after : disk.back();
+                const std::string& like = m_lines[anchor];
+                for (size_t n = disk.size(); n < now.size(); ++n)
+                    m_before[anchor + 1].push_back(like.substr(0, like.find_first_not_of(" \t")) + now[n] + m_lineEnd);
+            }
+        }
+        if (!disk.empty())
+            after = disk.back();
+    }
+    return true;
+}
+
+bool DiskFile::sectionStart(GameplaySection section, bool instance, size_t& line) const
+{
+    if (section == GameplaySection::CombatArea)
+    {
+        line = m_manager.empty() ? 0 : m_manager.back() + 1;
+        return !m_manager.empty();
+    }
+    const size_t heading = m_heading[static_cast<int>(section)];
+    if (heading == std::string::npos)
+        return false;
+    line = heading + 1;
+    if (!instance || section == GameplaySection::SpawnPoint)
+        return true;
+    const size_t next = section == GameplaySection::Spawner ? m_heading[1] : m_lines.size();
+    for (; line < m_lines.size() && line < next; ++line)
+        if (!m_comment[line] && lower(trimmed(m_lines[line])) == kHost)
+        {
+            line = pastBlank(line + 1);
+            return true;
+        }
+    return false;
+}
+
+bool DiskFile::insert(const GameplaySet& set, const std::vector<int>& order, size_t at, bool instance, std::string& error)
+{
+    const GameplayObject& object = set.objects()[static_cast<size_t>(order[at])];
+    const bool pairs = object.section == GameplaySection::SpawnPoint;
+    const std::string context = instance && !pairs && object.section != GameplaySection::CombatArea ? std::string(kHost) + "\n" : "";
+    const auto standing = [&](size_t k, bool half) {
+        int count = 0;
+        const DiskBlock* block = find(object.section, half, set.objects()[static_cast<size_t>(order[k])].name, count);
+        return count == 1 && block->context == context ? block : 0;
+    };
+    size_t line = std::string::npos;
+    bool gap = false;
+    for (size_t k = at; k-- > 0 && line == std::string::npos;)
+    {
+        // A spawn point's template is followed by its instance.
+        const DiskBlock* block = standing(k, instance || pairs);
+        if (block)
+        {
+            line = pastBlank(block->end);
+            gap = line == block->end;
+        }
+    }
+    for (size_t k = at + 1; k < order.size() && line == std::string::npos; ++k)
+        if (const DiskBlock* block = standing(k, instance && !pairs))
+            line = block->begin;
+    if (line == std::string::npos && !sectionStart(object.section, instance, line))
+    {
+        error = "no place for " + object.name;
+        return false;
+    }
+    std::vector<std::string>& out = m_before[line];
+    if (gap && out.empty())
+        out.push_back(m_lineEnd);
+    const std::vector<std::string>& lines = instance ? object.instanceLines : object.templateLines;
+    for (size_t i = 0; i < lines.size(); ++i)
+        out.push_back(lines[i] + m_lineEnd);
+    out.push_back(m_lineEnd);
+    return true;
+}
+
+} // namespace
+
+bool mergeBucket(const std::string& before, const std::string& after, const std::string& disk, BucketMerge& result)
+{
+    result = BucketMerge();
+    result.text = after;
+    if (disk == before || disk == after)
+        return true;
+    GameplaySet was, now;
+    DiskFile file(disk);
+    std::string& error = result.error;
+    if (!was.parse(before, error) || !now.parse(after, error) || !file.scan(error))
+        return false;
+    if (was.preamble() != now.preamble())
+    {
+        error = "the lines above the sections were edited";
+        return false;
+    }
+    if (was.manager() != now.manager() && !file.editManager(was.manager(), now.manager(), error))
+        return false;
+    const std::vector<std::string> none;
+    const auto linesOf = [&](const GameplaySet& set, const GameplayObject& object, bool instance) -> const std::vector<std::string>& {
+        const int at = set.find(object.section, object.name);
+        if (at < 0)
+            return none;
+        const GameplayObject& found = set.objects()[static_cast<size_t>(at)];
+        return instance ? found.instanceLines : found.templateLines;
+    };
+    const auto unsure = [&](const GameplayObject& object, const DiskBlock* block, int count) {
+        if (count > 1)
+            error = "it holds " + object.name + " " + std::to_string(count) + " times";
+        else if (block && block->split)
+            error = object.name + "'s lines are not in one block";
+        return !error.empty();
+    };
+    for (size_t i = 0; i < was.objects().size(); ++i)
+        for (int half = 0; half < 2; ++half)
+        {
+            const GameplayObject& object = was.objects()[i];
+            const std::vector<std::string>& from = linesOf(was, object, half == 1);
+            const std::vector<std::string>& to = linesOf(now, object, half == 1);
+            if (from == to || from.empty())
+                continue;
+            int count = 0;
+            const DiskBlock* block = file.find(object.section, half == 1, object.name, count);
+            if (unsure(object, block, count))
+                return false;
+            if (to.empty() && block)
+                file.remove(*block);
+            else if (!to.empty() && !block)
+            {
+                if (result.absent.empty() || result.absent.back() != object.name)
+                    result.absent.push_back(object.name);
+            }
+            else if (block && !file.edit(*block, from, to, error))
+            {
+                error = object.name + ": " + error;
+                return false;
+            }
+        }
+    for (int s = 0; s < 4; ++s)
+    {
+        const bool area = s == static_cast<int>(GameplaySection::CombatArea);
+        const bool pairs = s == static_cast<int>(GameplaySection::SpawnPoint);
+        for (int pass = area ? 1 : 0; pass < (pairs ? 1 : 2); ++pass)
+        {
+            const std::vector<int>& order = pass ? now.instanceOrder[s] : now.templateOrder[s];
+            for (size_t k = 0; k < order.size(); ++k)
+                for (int half = pass; half < (pairs ? 2 : pass + 1); ++half)
+                {
+                    const GameplayObject& object = now.objects()[static_cast<size_t>(order[k])];
+                    const std::vector<std::string>& to = linesOf(now, object, half == 1);
+                    if (to.empty() || !linesOf(was, object, half == 1).empty())
+                        continue;
+                    int count = 0;
+                    const DiskBlock* block = file.find(object.section, half == 1, object.name, count);
+                    if (unsure(object, block, count))
+                        return false;
+                    if (block && !file.holds(*block, to))
+                    {
+                        error = "it holds another " + object.name + " already";
+                        return false;
+                    }
+                    if (!block && !file.insert(now, order, k, half == 1, error))
+                        return false;
+                }
+        }
+    }
+    result.text = file.text();
+    return true;
+}
+
+bool bucketGains(const std::string& before, const std::string& after)
+{
+    GameplaySet was, now;
+    std::string error;
+    if (!was.parse(before, error) || !now.parse(after, error))
+        return true;
+    for (size_t i = 0; i < now.objects().size(); ++i)
+        if (now.objects()[i].layer != 1 && was.find(now.objects()[i].section, now.objects()[i].name) < 0)
+            return true;
+    return false;
+}
+
 namespace
 {
 

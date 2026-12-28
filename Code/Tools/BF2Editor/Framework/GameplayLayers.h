@@ -107,6 +107,22 @@ std::string renderBucket(const GameplaySet& set, const std::vector<GameplayLayer
 bool bucketWritten(const GameplaySet& set, const std::vector<GameplayLayer>& layers, const std::string& mode,
                    const std::string& players, bool exists);
 
+// A game-mode file after an edit in the editor.
+struct BucketMerge
+{
+    std::string              text;      // the file's new text
+    std::vector<std::string> absent;    // objects edited that the file does not hold: it stays without them
+    std::string              error;     // why the edit cannot be placed safely
+};
+
+// What the layers made for a game-mode file `before` the edit and make `after` it, put into the file on `disk`: only
+// the objects and lines the edit changed. Everything else stays as it is, with what the editor file does not know
+// (co-op objects, Python combat areas, comments, values set by hand). False when an edit has no certain place.
+// [CHOSEN, not recovered] the retail editor writes the file whole.
+bool mergeBucket(const std::string& before, const std::string& after, const std::string& disk, BucketMerge& result);
+// Whether `after` holds an object `before` lacks, but for the Default layer's, which reach every game mode.
+bool bucketGains(const std::string& before, const std::string& after);
+
 } // namespace bf2editor
 
 #endif // BF2EDITOR_FRAMEWORK_GAMEPLAYLAYERS_H

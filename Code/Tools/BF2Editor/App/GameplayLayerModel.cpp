@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <set>
@@ -64,11 +65,27 @@ std::vector<std::string> subfolders(const std::string& folder)
     return names;
 }
 
+// A game-mode file's key: the mode in lower case, as its folder's spelling may differ from the filter's.
+std::pair<std::string, std::string> bucketKey(std::string mode, const std::string& players)
+{
+    std::transform(mode.begin(), mode.end(), mode.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return std::make_pair(mode, players);
+}
+
 } // namespace
 
 void GameplayLayerModel::close()
 {
     *this = GameplayLayerModel();
+}
+
+void GameplayLayerModel::rememberMade(const GameplaySet& set)
+{
+    for (size_t m = 0; m < m_filters.modes.size(); ++m)
+        for (size_t p = 0; p < m_filters.players.size(); ++p)
+            m_madeTexts[bucketKey(m_filters.modes[m], m_filters.players[p])]
+                = renderBucket(set, m_layers, m_filters.modes[m], m_filters.players[p]);
 }
 
 const GameplayLayer* GameplayLayerModel::layer(int id) const
@@ -154,7 +171,8 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
         defaults.modes = m_filters.modes;
         defaults.players = m_filters.players;
         m_layers.insert(m_layers.begin(), defaults);
-        m_savedLayerText = layers;
+        m_savedLayerText = layerFileText();
+        rememberMade(set);
         m_active = true;
         char text[200];
         std::snprintf(text, sizeof(text), "gameplay layers: the editor file %s with %u layers (%u objects)", m_editorPath.c_str(),
@@ -183,6 +201,7 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
     // The import is what the files on disk hold: no change until an edit (writeGenerated makes Layer.con with the
     // editor file).
     m_savedLayerText = renderLayerFile(m_layers);
+    rememberMade(imported.set);
     m_active = true;
     char text[240];
     std::snprintf(text, sizeof(text), "gameplay layers: %u game-mode files imported into %u layers (%u objects); %u left as they are",
@@ -230,10 +249,11 @@ std::vector<std::string> GameplayLayerModel::missingObjectLines(const std::funct
     return lines;
 }
 
-bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePart& part, bool editorFilePlanned)
+bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePlan& plan, bool editorFilePlanned)
 {
     if (!m_active)
         return true;
+    SavePart& part = plan.part("gameplay layers");
     GameplaySet set;
     std::string error;
     if (!set.parse(editorText, error))
@@ -255,7 +275,11 @@ bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePart& 
             m_editorText = editorText;
         });
     }
-    // Every game-mode file the layers make: the universe of filters and the files there are, never one left.
+    // Every game-mode file the layers make: the universe of filters and the files there are, never one left. A file
+    // takes only what was edited since the open: it may hold objects and values the editor file has not got. A file
+    // that is not there is made only for an object its game mode gained. [CHOSEN, not recovered]
+    ModeTexts made;
+    std::string absent;
     std::vector<std::pair<std::string, std::string> > buckets;
     for (size_t m = 0; m < m_filters.modes.size(); ++m)
         for (size_t p = 0; p < m_filters.players.size(); ++p)
@@ -283,11 +307,33 @@ bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePart& 
         if (!bucketWritten(set, m_layers, buckets[b].first, buckets[b].second, exists))
             continue;
         const std::string text = renderBucket(set, m_layers, buckets[b].first, buckets[b].second);
-        std::string current;
-        if (exists && readWhole(path, current) && current == text)
+        const std::pair<std::string, std::string> key = bucketKey(buckets[b].first, buckets[b].second);
+        const std::string& before = m_madeTexts[key];
+        if (before == text || (!exists && !bucketGains(before, text)))
             continue;
-        part.add(path, text);
+        BucketMerge merge;
+        merge.text = text;
+        std::string current;
+        if (exists && !readWhole(path, current))
+            merge.error = "it cannot be read";
+        else if (exists)
+            mergeBucket(before, text, current, merge);
+        if (!merge.error.empty())
+        {
+            plan.part("gameplay " + key.first + " " + key.second)
+                .refuse(path + " NOT saved, its edits would not be safe: " + merge.error);
+            continue;
+        }
+        for (size_t a = 0; a < merge.absent.size(); ++a)
+            absent += (absent.empty() ? "" : ", ") + merge.absent[a] + " (" + key.first + " " + key.second + ")";
+        made[key] = text;
+        if (!exists || merge.text != current)
+            part.add(path, merge.text);
     }
+    part.onWritten([this, made]() {
+        for (ModeTexts::const_iterator it = made.begin(); it != made.end(); ++it)
+            m_madeTexts[it->first] = it->second;
+    });
     // Layer.con, when the layers changed or the editor file was made.
     const std::string layers = layerFileText();
     if (layers != m_savedLayerText || create)
@@ -300,11 +346,12 @@ bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePart& 
         part.onWritten([this, layers]() { m_savedLayerText = layers; });
     }
     const std::string level = m_levelDirectory;
-    part.onReport([level](const SavePart& written) {
+    part.onReport([level, absent](const SavePart& written) {
         std::string done;
         for (size_t i = 0; i < written.files().size(); ++i)
             done += (done.empty() ? "" : ", ") + written.files()[i].target.substr(level.size());
-        return done.empty() ? std::string() : "gameplay layers wrote " + done;
+        const std::string without = absent.empty() ? std::string() : "edited, but not in the game mode's file: " + absent;
+        return (done.empty() ? std::string() : "gameplay layers wrote " + done) + (done.empty() || absent.empty() ? "" : "; ") + without;
     });
     return true;
 }
