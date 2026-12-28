@@ -50,6 +50,7 @@
 #include "Framework/SourceControl.h"
 #include "Framework/UndergrowthConfig.h"
 #include "Framework/UndergrowthMap.h"
+#include "Framework/VisibleMesh.h"
 #include "Framework/ZipWriter.h"
 
 #include "unzip.h"
@@ -4798,6 +4799,92 @@ void checkHudSetup()
     }
 }
 
+// A mesh file of one geom with one LOD: a 2 x 2 square at z = 0 facing -z, its uvs 0..1.
+std::string squareMesh(bool bundled, unsigned alphaMode, unsigned char secondPart)
+{
+    std::string file;
+    const auto number = [&file](unsigned value) { file.append(reinterpret_cast<const char*>(&value), 4); };
+    const auto text = [&](const std::string& value) { number(static_cast<unsigned>(value.size())); file += value; };
+    number(0);
+    number(11);
+    file.append(13, '\0');
+    number(1);
+    number(1);
+    const unsigned char elements[4][8] = { { 0, 0, 0, 0, 2, 0, 0, 0 }, { 0, 0, 12, 0, 4, 0, 2, 0 },
+                                           { 0, 0, 16, 0, 1, 0, 5, 0 }, { 255, 0, 0, 0, 17, 0, 0, 0 } };
+    number(4);
+    file.append(reinterpret_cast<const char*>(elements), sizeof(elements));
+    number(4);
+    number(24);
+    number(4);
+    const float corners[4][2] = { { -1, -1 }, { -1, 1 }, { 1, 1 }, { 1, -1 } };
+    for (int i = 0; i < 4; ++i)
+    {
+        const float position[3] = { corners[i][0], corners[i][1], 0.0f };
+        const char part[4] = { static_cast<char>(secondPart), 0, 0, 0 };
+        const float uv[2] = { corners[i][0] * 0.5f + 0.5f, corners[i][1] * 0.5f + 0.5f };
+        file.append(reinterpret_cast<const char*>(position), 12);
+        file.append(part, 4);
+        file.append(reinterpret_cast<const char*>(uv), 8);
+    }
+    const unsigned short indices[6] = { 0, 1, 2, 0, 2, 3 };
+    number(6);
+    file.append(reinterpret_cast<const char*>(indices), sizeof(indices));
+    number(8);
+    file.append(24, '\0');
+    number(bundled ? 2 : 0);
+    number(1);
+    number(alphaMode);
+    text(bundled ? "BundledMesh.fx" : "StaticMesh.fx");
+    text("Base");
+    number(1);
+    text("textures/leaf.dds");
+    number(0);
+    number(0);
+    number(6);
+    file.append(bundled ? 12 : 36, '\0');
+    return file;
+}
+
+void checkVisibleMesh()
+{
+    // The left half of the texture is see-through.
+    struct HalfSeeThrough : VisibleMesh::ISurface
+    {
+        virtual bool shows(const VisibleMesh::Material& material, float u, float)
+        {
+            return material.alphaMap == "textures/leaf.dds" && u > 0.5f;
+        }
+    } surface;
+    const auto from = [](float x, float z, float dz) {
+        const VisibleMesh::Ray ray = { { x, 0.25f, z }, { 0.0f, 0.0f, dz } };
+        return std::vector<VisibleMesh::Ray>(1, ray);
+    };
+    std::string error;
+    float t = 0.0f;
+    VisibleMesh mesh;
+    CHECK(mesh.read(squareMesh(false, 0, 0), false, error) && mesh.geoms().size() == 1 && mesh.geoms()[0].triangles.size() == 2);
+    CHECK(mesh.meets(0, from(-0.5f, -5.0f, 1.0f), surface, 100.0f, t) && std::fabs(t - 5.0f) < 1e-4f);
+    CHECK(!mesh.meets(0, from(1.5f, -5.0f, 1.0f), surface, 100.0f, t));     // beside it
+    CHECK(!mesh.meets(0, from(-0.5f, -5.0f, 1.0f), surface, 4.0f, t));      // beyond the reach
+    CHECK(!mesh.meets(0, from(-0.5f, 5.0f, -1.0f), surface, 100.0f, t));    // from behind
+    CHECK(!mesh.meets(1, from(-0.5f, -5.0f, 1.0f), surface, 100.0f, t));    // no such geom
+    CHECK(mesh.read(squareMesh(false, 2, 0), false, error));
+    CHECK(!mesh.meets(0, from(-0.5f, -5.0f, 1.0f), surface, 100.0f, t));    // through the hole
+    CHECK(mesh.meets(0, from(0.5f, -5.0f, 1.0f), surface, 100.0f, t));
+    CHECK(mesh.meets(0, from(0.5f, 5.0f, -1.0f), surface, 100.0f, t));      // alpha-tested: both sides
+    // A bundled mesh's part 1 takes the second ray.
+    std::vector<VisibleMesh::Ray> rays = from(-0.5f, -5.0f, 1.0f);
+    CHECK(mesh.read(squareMesh(true, 0, 1), true, error));
+    rays.push_back(from(1.5f, -5.0f, 1.0f)[0]);
+    CHECK(!mesh.meets(0, rays, surface, 100.0f, t));
+    std::swap(rays[0], rays[1]);
+    CHECK(mesh.meets(0, rays, surface, 100.0f, t));
+    const std::string whole = squareMesh(false, 0, 0);
+    CHECK(!mesh.read(whole.substr(0, whole.size() - 1), false, error) && mesh.geoms().empty());
+    CHECK(!mesh.read("", false, error));
+}
+
 int main()
 {
     checkTokenizer();
@@ -4837,6 +4924,7 @@ int main()
     checkRoadFiles();
     checkLightmapAtlas();
     checkDdsImage();
+    checkVisibleMesh();
     checkLevelObjectFile();
     checkLevelObjectFileStyles();
     checkLevelObjectFileProperties();

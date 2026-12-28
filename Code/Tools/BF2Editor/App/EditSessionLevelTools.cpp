@@ -199,6 +199,7 @@ bool EditSession::reloadObjects(bool selectedOnly, std::string& result)
         result = "no level is open";
         return false;
     }
+    m_shapes.clear();
     std::set<const dice::hfe::world::IObjectTemplate*> templates;
     if (selectedOnly)
     {

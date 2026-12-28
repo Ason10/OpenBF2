@@ -33,6 +33,7 @@
 #include "App/RoadNetwork.h"
 #include "App/TemplateDocuments.h"
 #include "App/TerrainEditing.h"
+#include "App/VisibleShapes.h"
 
 #include "Math/Mat4.h"
 #include "Math/Vec3.h"
@@ -86,10 +87,12 @@ enum class GizmoSpace
 };
 
 // What a click does to the selection: replace it (a miss clears it), add to it, or toggle the object
-// in it (a miss changes nothing either way).
+// in it (a miss changes nothing either way). SetOrNext replaces it too, but another click on the same spot takes the
+// next object behind the selected one, and the nearest again after the last [CHOSEN, not recovered].
 enum class PickMode
 {
     Set,
+    SetOrNext,
     Add,
     Toggle
 };
@@ -138,10 +141,14 @@ public:
     // The lines that give object #id these properties (EditorObject.activate, then the Object.* lines).
     static std::string propertiesScript(unsigned id, const ObjectProperties& properties);
 
-    // The root object under window pixel (x, y), or 0; `detail` says what the ray met. Objects are
-    // tested on their collision meshes (ObjectManager::intersectLine), the terrain by stepping along
-    // the ray over the primary heightmap, and whichever is nearer wins.
+    // The root object under window pixel (x, y), or 0; `detail` says what the ray met. An object that draws a mesh is
+    // tested on the triangles the view shows (App/VisibleShapes), the terrain by stepping along the ray over the
+    // primary heightmap, and whichever is nearer wins. Objects that draw nothing come after every visible one: by their
+    // collision mesh (ObjectManager::intersectLine), then by their bounds.
     unsigned pick(float x, float y, std::string& detail) const;
+    // The box round what the object shows, in its own space, or else round its collision meshes; false when it has
+    // neither.
+    static bool shownBox(dice::hfe::world::IObject* object, float minimum[3], float maximum[3]);
     // The surface point under window pixel (x, y): the nearer of the collision surface the pick ray
     // meets (hidden and locked objects left out) and the terrain; false when it meets neither.
     // With `ignoreSelection`, the selected objects are looked through (a drag slides them over what is
@@ -1215,9 +1222,15 @@ private:
     void recount();
     // Clears or restores the draw flag so exactly the hidden layers' root objects are hidden.
     void syncVisibility();
-    // Objects without a collision mesh, which intersectLine cannot see: the nearest one whose box (or
-    // visual bounding sphere) the ray enters, and how far along the ray; 0 when none.
-    unsigned pickWithoutCollision(const float origin[3], const float direction[3], float reach, float& distance) const;
+    // Everything pick() can take under a pixel, in the order repeated clicks take it. `ground` says what the ray met
+    // when that is nothing.
+    struct PickHit
+    {
+        unsigned    id;
+        float       distance;
+        std::string detail;
+    };
+    std::vector<PickHit> hitsUnder(float x, float y, std::string& ground) const;
     EditSession(const EditSession&);
     EditSession& operator=(const EditSession&);
 
@@ -1246,6 +1259,10 @@ private:
     std::vector<NewObject>       m_clipboard;
     bool                         m_markersShown;
     mutable std::map<unsigned, int> m_markerClasses;    // template class id -> MarkerKind
+    mutable VisibleShapes        m_shapes;
+    // The last SetOrNext click: its pixel, the camera (position, yaw, pitch) and the object taken.
+    float                        m_lastPick[7] = {};
+    unsigned                     m_lastPickId = 0;
     float                        m_viewCentre[2];
 
     std::set<int>         m_hiddenLayers;
