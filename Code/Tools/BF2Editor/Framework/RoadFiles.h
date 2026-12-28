@@ -140,12 +140,6 @@ bool readRoadMeshInfo(const std::string& data, RoadMeshInfo& info, std::string& 
 // is cut short or already has a table.
 bool appendRoadMeshChunkTable(std::string& data, RoadMeshInfo& info, std::string& error);
 
-// Whether a road's projection into the terrain came back as one flat level: the spline's inner control points (the ones
-// the road is built between) rise by more than half a metre, yet every height the projection changed landed within a
-// centimetre of the others. A projection drawn with its colour writes masked does this - every texel decodes to the
-// footprint's lowest point. `heights` are the changed samples' new heights in metres; fewer than eight never count.
-bool roadProjectionCameBackFlat(const SplineRecord& spline, const std::vector<float>& heights);
-
 } // namespace bf2editor
 
 #endif // BF2EDITOR_FRAMEWORK_ROADFILES_H

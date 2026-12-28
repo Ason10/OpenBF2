@@ -29,6 +29,9 @@
 #if BF2_PLUGIN_ABI_NATIVE
 #include "HeightmapEventNode.h"               // the native host's EventNode shape
 #endif
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "RoadFootprintHeights.h"
+#endif
 
 #include <cfloat>
 #include <cmath>
@@ -853,13 +856,32 @@ bool RoadEditable::compileTemplates(const ::renddx9abi::HostString&, RoadTemplat
     return true;
 }
 
+// Posts the event for the changed rectangle, in whole metres.
+static void postHeightmapModified(int x0, int z0, int x1, int z1)
+{
+    Vec4 area;
+    area.x = static_cast<float>(x0);
+    area.y = static_cast<float>(z0);
+    area.z = static_cast<float>(x1);
+    area.w = static_cast<float>(z1);
+#if BF2_PLUGIN_ABI_NATIVE
+    HeightmapEventNode* const node = new HeightmapEventNode(kEventHeightmapModified);
+    node->setAffectedArea(area);
+    ::dice::hfe::eventManager->postEvent(ECEditor, node, 0.0f);              // +0x14
+#else
+    RetailHeightmapEventNode* const node = new RetailHeightmapEventNode(kEventHeightmapModified);
+    node->setAffectedArea(area);
+    ::dice::hfe::eventManager->postEvent(ECEditor, reinterpret_cast<EventNode*>(node), 0.0f);
+#endif
+}
+
 // Projects the road footprint into the editable terrain and posts its changed rectangle.
 // Requires a valid spline and editable HeightmapCluster; fewer than four points or no template
 // produces no geometry. The spline count is queried before the null check.
 // The float target writes a debug DDS without updating heights. Target allocation failure
 // preserves the existing held buffers/open state bracket, and pixel traversal ignores pitch.
-// The editor flavour takes the 8-bit target, sizes it to the footprint, retries a smaller one when
-// the copy back fails, cleans up when none works, and reads at the pitch (see the body).
+// [CHOSEN, not recovered] The editor flavour computes the heights from the footprint's triangles instead: the
+// shipped 8-bit target holds 256 heights over the road's whole climb, and its float target writes none.
 void RoadEditable::projectToTerrain()
 {
     if (m_spline->getControlPointCount() < 4 || !m_spline || !m_template)
@@ -887,10 +909,33 @@ void RoadEditable::projectToTerrain()
     std::vector<int> indices;
     const float maxError = m_template->getMaxTesselatedError(0);
     const int triangles = tessellate(vertices, indices, footprint, maxError, true);
-    const int vertexCount = static_cast<int>(vertices.size());
     if (!triangles)
         return;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    std::vector<FootprintPoint> points(vertices.size());
+    for (size_t i = 0; i < vertices.size(); ++i)
+    {
+        const Vec3& p = vertices[i].position;
+        points[i].x = p.x;
+        points[i].y = p.y;
+        points[i].z = p.z;
+        minimum.x = p.x < minimum.x ? p.x : minimum.x;
+        minimum.z = p.z < minimum.z ? p.z : minimum.z;
+        maximum.x = p.x > maximum.x ? p.x : maximum.x;
+        maximum.z = p.z > maximum.z ? p.z : maximum.z;
+    }
+    const float spacing = cluster->getPrimaryScale().x;
+    const FootprintHeights heights = roadFootprintHeights(points, indices, spacing);
+    for (FootprintHeights::const_iterator h = heights.begin(); h != heights.end(); ++h)
+        editable->setHeightInWorldCoords(static_cast<float>(h->first.first) * spacing,
+                                         static_cast<float>(h->first.second) * spacing,
+                                         clampRange(h->second - 0.1f, 0.0f, 65535.0f));
+    const double reach = 0.5 * spacing;     // how far outside the footprint a nearest sample lies
+    postHeightmapModified(static_cast<int>(std::floor(minimum.x - reach)), static_cast<int>(std::floor(minimum.z - reach)),
+                          static_cast<int>(std::ceil(maximum.x + reach)), static_cast<int>(std::ceil(maximum.z + reach)));
+#else
+    const int vertexCount = static_cast<int>(vertices.size());
     dx9rend::stateManagerPush();
     void* const positions = dx9rend::createVertexBuffer(dx9rend::g_bufferManager,
                                                         static_cast<unsigned int>(vertexCount), 12u,
@@ -934,30 +979,8 @@ void RoadEditable::projectToTerrain()
     int size = deviceCapsMaxTextureHeight();
     if (size <= 1024)
         size = 1024;
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    // [CHOSEN, not recovered] editor flavour: the target sized to the footprint - the smallest power of two from 1024
-    // holding two texels per metre of its larger side, at most the card's limit - not the card's limit itself. The heights
-    // are read back at one texel per metre, and the card's limit (8192 or more) asks the 32-bit editor for a 256 MB copy.
-    {
-        const float extent = maximum.x - minimum.x > maximum.z - minimum.z ? maximum.x - minimum.x : maximum.z - minimum.z;
-        int wanted = 1024;
-        while (wanted < size && static_cast<float>(wanted) < 2.0f * extent)
-            wanted *= 2;
-        size = wanted;
-    }
-#endif
     size = size * 2;
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    // [CHOSEN, not recovered] editor flavour: always the 8-bit target, as the 2006 editor hard-wired it. The shipped
-    // body takes the float target wherever the device renders G32R32F - every current card - and on that path writes
-    // no height at all (it saves a debug c:\tbmTest.dds instead). The game flavours keep the shipped choice.
-    const bool floatTarget = false;
-#else
     const bool floatTarget = dx9rend::deviceCapsSupportsTextureFormat(115u); // sub_100013D0, G32R32F
-#endif
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    bool projected = false;
-#endif
     for (;;)
     {
         size >>= 1;
@@ -1020,20 +1043,7 @@ void RoadEditable::projectToTerrain()
             dx9rend::rendererDrawPrimitive(static_cast<unsigned int>(triangles), 5u, 0u);
         }
         dx9rend::effectEnd(m_effect);
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-        // [CHOSEN, not recovered] editor flavour: the shipped body ignores EndScene, whose copy into the system-memory
-        // surface can fail (E_OUTOFMEMORY in the 32-bit editor); the surface then stays zero, every texel reads as the
-        // footprint at its lowest point and the whole rectangle is flattened. A failed copy tries the next size down,
-        // the footprint buffers kept.
-        if (target->EndScene(0) != 0)
-        {
-            rendering->Release();
-            target->Release();
-            continue;
-        }
-#else
         target->EndScene(0);
-#endif
 
         dx9rend::vertexBufferRelease(positions);
         dx9rend::bufferManagerRemoveVertexBuffer(positions);
@@ -1070,14 +1080,7 @@ void RoadEditable::projectToTerrain()
                 {
                     if (floatTarget)
                         continue;
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-                    // [CHOSEN, not recovered] editor flavour: the row at the surface's pitch (the shipped body steps
-                    // by the width, which misreads a padded surface).
-                    const unsigned char* const texel =
-                        bits + static_cast<size_t>(locked.Pitch) * static_cast<size_t>(rowStart / columns) + 4 * i;
-#else
                     const unsigned char* const texel = bits + 4 * (i + rowStart);
-#endif
                     if (texel[3] != 0)
                         continue;
                     float height = static_cast<float>(static_cast<int>(texel[1])) * 0.0039215689f
@@ -1096,38 +1099,8 @@ void RoadEditable::projectToTerrain()
         heights->Release();
         dx9rend::stateManagerPop();
 
-        Vec4 area;
-        area.x = static_cast<float>(x0);
-        area.y = static_cast<float>(z0);
-        area.z = static_cast<float>(x1);
-        area.w = static_cast<float>(z1);
-#if BF2_PLUGIN_ABI_NATIVE
-        HeightmapEventNode* const node = new HeightmapEventNode(kEventHeightmapModified);
-        node->setAffectedArea(area);
-        ::dice::hfe::eventManager->postEvent(ECEditor, node, 0.0f);          // +0x14
-#else
-        RetailHeightmapEventNode* const node = new RetailHeightmapEventNode(kEventHeightmapModified);
-        node->setAffectedArea(area);
-        ::dice::hfe::eventManager->postEvent(ECEditor, reinterpret_cast<EventNode*>(node), 0.0f);
-#endif
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-        projected = true;
-#endif
+        postHeightmapModified(x0, z0, x1, z1);
         break;
-    }
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    // [CHOSEN, not recovered] editor flavour: when no size worked, the footprint buffers are released and the state
-    // bracket closed (the shipped body leaves both).
-    if (!projected)
-    {
-        dx9rend::vertexBufferRelease(positions);
-        dx9rend::bufferManagerRemoveVertexBuffer(positions);
-        if (footprintIndices)
-        {
-            dx9rend::indexBufferRelease(footprintIndices);
-            dx9rend::bufferManagerRemoveIndexBuffer(footprintIndices);
-        }
-        dx9rend::stateManagerPop();
     }
 #endif
 }
