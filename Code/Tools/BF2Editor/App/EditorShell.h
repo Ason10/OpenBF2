@@ -120,6 +120,8 @@ public:
 
     // With a level open: the Edit menu and the Selection, Objects, History and Console panels (WP5).
     void setSession(EditSession* session) { m_session = session; }
+    // The session's level and mod starters (createLevel, the level list, openMod), which work with no level open.
+    void setLevelStarter(EditSession* session) { m_starter = session; }
     // The HUD editor (+hud 1, App/HudEditor), once the HUD is up; 0 hides its panel and menu item.
     void setHudEditor(HudEditor* hud) { m_hud = hud; }
     SessionPanels& panels() { return m_panels; }
@@ -217,7 +219,14 @@ private:
     char m_saveAsName[80];
     bool m_saveAsOpen;
     std::string m_saveAsResult;
+    // File > New level, Open level and Mod.
+    void openNewLevel();
+    void drawLevelItems();
+    void drawModItems();
+    EditSession* m_starter = 0;
     bool m_openNewLevel = false;
+    std::vector<std::string> m_newLevelFactions;    // the mod's, read when the window opens
+    int  m_newLevelTeams[2] = { 0, 1 };             // indices into them
     char m_newLevelName[80] = "";
     int  m_newLevelSize = 2;         // index into 256, 512, 1024
     int  m_newLevelScale = 1;        // index into 1, 2, 4

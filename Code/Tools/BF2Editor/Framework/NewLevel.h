@@ -32,6 +32,11 @@ struct NewLevelSettings
     int         scale = 2;              // metres per cell: 1, 2 or 4
     int         defaultHeight = 25;     // metres, 0..100
     int         lowResSize = 256;       // each surrounding heightmap's cells per side: 128, 256, 512 or 1024
+    // [CHOSEN, not recovered] A mod with shared faction scripts (Factions/faction_init.con, as Project Reality has):
+    // Init.con runs them for the two teams in place of the retail names, flags and kits. Empty for the retail text.
+    std::string factions[2];
+    bool        lockDistances = false;  // the mod has the shared script that caps lock distances to the view distance
+    bool        coop = false;           // co-op on 64 players runs init_sp.con, with the factions' "_sp" variants
 
     int worldSize() const { return size * scale; }
     // The surrounding heightmaps' metres per cell, as retail computed it (integer division first: 0 is refused).
@@ -42,6 +47,16 @@ struct NewLevelSettings
 // The retail dialog's rules: a level name (letters, digits and underscores), the listed sizes and scales, a default
 // height of 0..100 and a low-res scale of at least 1. False with `error` naming the first value refused.
 bool checkNewLevelSettings(const NewLevelSettings& settings, std::string& error);
+
+// What the mod under `modFolder` offers a new level's Init.con: the factions its Factions/faction_init.con knows, in the
+// file's order without their co-op variants ("<name>_sp"); empty when the mod has no such script.
+std::vector<std::string> modFactions(const std::string& modFolder);
+
+// Fills the settings' faction members from the mod: the two named factions, or the first two of modFactions when both are
+// empty, and the shared scripts the mod has. A mod without factions leaves the settings as they are. False with `error`
+// when a named faction is not one of the mod's.
+bool applyModFactions(const std::string& modFolder, const std::string& team1, const std::string& team2,
+                      NewLevelSettings& settings, std::string& error);
 
 // The default content the retail editor copies from bf2editor/Content/Terrain, as file bytes.
 struct NewLevelContent

@@ -141,7 +141,7 @@ std::string EditSession::modFolder() const
 {
     // "mods/<mod>/Levels/<level>/" -> "mods/<mod>".
     if (!m_document)
-        return std::string();
+        return m_modFolder;
     const std::string folder = m_document->levelDirectory();
     std::string lowered = folder;
     for (size_t i = 0; i < lowered.size(); ++i)

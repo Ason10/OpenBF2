@@ -172,15 +172,18 @@ EditorLevel.pack <mod folder>                      (the level's client.zip / ser
 
 EditorLevel.saveAs <name> <open 0|1>               (the saved level copied as Levels/<name>, opened after)
 
-EditorLevel.create <name> <size/scale/height/lowResSize|default> <open 0|1>
+EditorLevel.create <name> <size/scale/height/lowResSize[/faction1/faction2]|default> <open 0|1>
              (a new level as Levels/<name>: flat heightmaps at the default height, the retail default textures
              from bf2editor/Content/Terrain on every patch, the level's scripts and terraindata.raw; default is
              the retail dialog's 1024/2/25/256. Built differently: Sky.con keeps the casing Init.con runs it by,
              the map description and the lightmap atlas index carry placeholder text, the patch textures keep
              lowercase names, every patch gets a black low-detail map, the editor maps wait for the first
-             terrain save, and the terrain LOD block comes from the open level's terraindata.raw. Added: an
+             terrain save, and the terrain LOD block comes from another level of the mod. Added: an
              empty gpm_cq 16 gameplay layer, without which neither the game nor this editor loads the level;
-             with open 1 the editor starts again on that layer)
+             with open 1 the editor starts again on that layer. In a mod with shared faction scripts
+             (Factions/faction_init.con) Init.con runs them for faction1 and faction2, the first two the
+             script knows by default, instead of naming teams, flags and kits; it also runs the mod's
+             lockDistances.tweak and, for factions with co-op variants, an init_sp.con on gpm_coop 64)
 
 EditorLevel.layers | switchLayer <mode> <size> | duplicateLayer <mode> <size>
 

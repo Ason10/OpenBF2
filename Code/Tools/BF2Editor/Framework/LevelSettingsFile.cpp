@@ -146,8 +146,8 @@ void LevelSettingsFile::parse(const std::string& text)
             continue;
         std::string rest;
         const std::string head = firstWord(t, rest);
-        if (head.find('.') == std::string::npos)
-            continue;                                       // run, include and the like
+        if (head.find('.') == std::string::npos && lowered(head) != "run")
+            continue;                                       // include, var and the like
         line.command = lowered(head);
         line.words = rest;
         line.found = true;

@@ -318,6 +318,8 @@ public:
     bool packLevel(const std::string& modFolder, std::string& result);
     bool saveLevelAs(const std::string& name, bool open, std::string& result);
     bool createLevel(const std::string& name, const std::string& terrain, bool open, std::string& result);
+    // The mod's folder ("mods/<mod>"), where levels are listed, made and opened, with a level open or not.
+    void setModFolder(const std::string& folder) { m_modFolder = folder; }
     // Objects made and unmade (WP6). createObject and deleteSelection are the user's edits; the
     // history's scripts replay them with recreateObject and removeObject.
     bool createObject(const std::string& templateName, const dice::hfe::Vec3& position,
@@ -539,7 +541,10 @@ public:
     bool switchLayer(const std::string& gameMode, int size, std::string& result);
     bool duplicateLayer(const std::string& gameMode, int size, std::string& result);
     void setCanRelaunch(bool canRelaunch) { m_canRelaunch = canRelaunch; }
-    bool relaunchRequested() const { return !m_relaunchMode.empty(); }
+    bool relaunchRequested() const
+    {
+        return !m_relaunchMode.empty() || !m_relaunchLevel.empty() || !m_relaunchMod.empty();
+    }
     const std::string& relaunchMode() const { return m_relaunchMode; }
     int relaunchSize() const { return m_relaunchSize; }
     const std::string& relaunchLevel() const { return m_relaunchLevel; }     // "" for the same level
@@ -1282,6 +1287,7 @@ private:
     bool        m_canRelaunch;
     std::string m_relaunchMode;         // the layer a relaunch opens; "" for none
     std::string m_relaunchLevel;        // the level it opens; "" for the open one
+    std::string m_modFolder;            // "mods/<mod>"
     std::string m_relaunchMod;          // the mod it opens; "" for the open one
     int         m_relaunchSize;
     std::vector<LayerSummary> m_summaries;      // layerSummaries(), built again after an edit or a copy

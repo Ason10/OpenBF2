@@ -16,6 +16,8 @@
 #include "Framework/EditorSettings.h"
 #include "Framework/HelpDocuments.h"
 #include "Framework/LevelCopier.h"
+#include "Framework/ModScaffold.h"
+#include "Framework/NewLevel.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SourceControl.h"
 
@@ -541,10 +543,7 @@ void EditorShell::drawMenu()
                 m_session->runCommand("EditorLevel.resave", "save");
             ImGui::SetItemTooltip("Writes every object and settings file of the level, changed or not.");
             if (ImGui::MenuItem("New level..."))
-            {
-                m_openNewLevel = true;
-                m_newLevelResult.clear();
-            }
+                openNewLevel();
             if (ImGui::MenuItem("Save level as..."))
             {
                 m_openSaveAs = true;
@@ -559,24 +558,28 @@ void EditorShell::drawMenu()
             // Another level of the mod: the editor starts again on it (the retail File > Load).
             if (ImGui::BeginMenu("Open another level"))
             {
-                std::string levels;
-                m_session->hostTool("levels", "", levels);
-                size_t start = 0;
-                while (start < levels.size())
-                {
-                    size_t end = levels.find(", ", start);
-                    if (end == std::string::npos)
-                        end = levels.size();
-                    const std::string name = levels.substr(start, end - start);
-                    start = end + 2;
-                    if (!name.empty() && ImGui::MenuItem(name.c_str()))
-                        m_session->runCommand("EditorLevel.open " + name, "level");
-                }
+                drawLevelItems();
                 ImGui::EndMenu();
             }
             if (ImGui::MenuItem("Write the object and material lists"))
                 m_session->runCommand("EditorLevel.saveLists", "level");
             ImGui::SetItemTooltip("Editor/ObjectList.txt and Editor/MaterialList.txt in the level's folder.");
+            ImGui::Separator();
+        }
+        else if (m_starter)
+        {
+            if (ImGui::MenuItem("New level..."))
+                openNewLevel();
+            if (ImGui::BeginMenu("Open level"))
+            {
+                drawLevelItems();
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Mod"))
+            {
+                drawModItems();
+                ImGui::EndMenu();
+            }
             ImGui::Separator();
         }
         if (ImGui::MenuItem("Exit", "Alt+F4"))
@@ -1189,6 +1192,43 @@ void EditorShell::drawSaveAsPopup()
     ImGui::EndPopup();
 }
 
+void EditorShell::openNewLevel()
+{
+    m_openNewLevel = true;
+    m_newLevelResult.clear();
+    m_newLevelFactions = modFactions(m_starter->modFolder());
+}
+
+void EditorShell::drawLevelItems()
+{
+    std::string levels;
+    m_starter->hostTool("levels", "", levels);
+    size_t start = 0;
+    while (start < levels.size())
+    {
+        size_t end = levels.find(", ", start);
+        if (end == std::string::npos)
+            end = levels.size();
+        const std::string name = levels.substr(start, end - start);
+        start = end + 2;
+        std::string result;
+        if (!name.empty() && ImGui::MenuItem(name.c_str()) && !m_starter->hostTool("open", name, result))
+            logLine(LogLevel::Warning, "level: %s", result.c_str());
+    }
+}
+
+void EditorShell::drawModItems()
+{
+    const std::vector<std::string> mods = listMods("mods");
+    for (size_t i = 0; i < mods.size(); ++i)
+    {
+        const bool open = _stricmp(("mods/" + mods[i]).c_str(), m_starter->modFolder().c_str()) == 0;
+        std::string result;
+        if (ImGui::MenuItem(mods[i].c_str(), 0, open, !open) && !m_starter->openMod(mods[i], result))
+            logLine(LogLevel::Warning, "mod: %s", result.c_str());
+    }
+}
+
 void EditorShell::drawNewLevelPopup()
 {
     if (m_openNewLevel)
@@ -1204,7 +1244,7 @@ void EditorShell::drawNewLevelPopup()
     static const char* const kSizeNames = "256\0" "512\0" "1024\0";
     static const char* const kScaleNames = "1\0" "2\0" "4\0";
     static const char* const kLowResNames = "128\0" "256\0" "512\0" "1024\0";
-    ImGui::TextWrapped("Makes a level beside the open one, as the retail editor's Create new terrain did: flat "
+    ImGui::TextWrapped("Makes a level in the mod, as the retail editor's Create new terrain did: flat "
                        "heightmaps at the default height, its default textures on every patch (from "
                        "bf2editor/Content/Terrain), the level's scripts and the compiled terrain.");
     ImGui::SetNextItemWidth(320.0f);
@@ -1227,6 +1267,19 @@ void EditorShell::drawNewLevelPopup()
         ImGui::Text("Low-res scale: %d m per cell", lowResScale);
     else
         ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Low-res scale may not be 0: a smaller low-res size");
+    const bool factions = m_newLevelFactions.size() >= 2;
+    for (int team = 0; factions && team < 2; ++team)
+    {
+        int& chosen = m_newLevelTeams[team];
+        ImGui::SetNextItemWidth(200.0f);
+        if (ImGui::BeginCombo(team == 0 ? "Team 1" : "Team 2", m_newLevelFactions[chosen].c_str()))
+        {
+            for (int i = 0; i < static_cast<int>(m_newLevelFactions.size()); ++i)
+                if (ImGui::Selectable(m_newLevelFactions[i].c_str(), i == chosen))
+                    chosen = i;
+            ImGui::EndCombo();
+        }
+    }
     ImGui::Checkbox("Open the new level (the editor starts again on it)", &m_newLevelOpen);
     if (!m_newLevelResult.empty())
         ImGui::TextWrapped("%s", m_newLevelResult.c_str());
@@ -1236,13 +1289,14 @@ void EditorShell::drawNewLevelPopup()
     ImGui::BeginDisabled(!named || lowResScale <= 0);
     if (ImGui::Button("Create"))
     {
-        char line[200];
-        std::snprintf(line, sizeof(line), "EditorLevel.create %s %d/%d/%d/%d %d", m_newLevelName, size, scale,
-                      m_newLevelHeight, lowRes, m_newLevelOpen ? 1 : 0);
-        const ConsoleLineResult r = runConsoleLine(line);
-        m_newLevelResult = r.output;
-        logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "new level: %s", r.output.c_str());
-        if (!r.failed && m_newLevelOpen)
+        std::string terrain = std::to_string(size) + "/" + std::to_string(scale) + "/" + std::to_string(m_newLevelHeight)
+                              + "/" + std::to_string(lowRes);
+        if (factions)
+            terrain += "/" + m_newLevelFactions[m_newLevelTeams[0]] + "/" + m_newLevelFactions[m_newLevelTeams[1]];
+        const bool made = m_starter->createLevel(m_newLevelName, terrain, m_newLevelOpen, m_newLevelResult);
+        if (!made)
+            logLine(LogLevel::Warning, "new level: %s", m_newLevelResult.c_str());
+        if (made && m_newLevelOpen)
             ImGui::CloseCurrentPopup();
     }
     ImGui::EndDisabled();
