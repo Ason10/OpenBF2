@@ -40,6 +40,7 @@
 #include "Framework/ModScaffold.h"
 #include "Framework/ObjectArchives.h"
 #include "Framework/ObjectLibrary.h"
+#include "Framework/OvergrowthScript.h"
 #include "Framework/TemplateClone.h"
 #include "Framework/WizardRules.h"
 #include "Framework/MaterialFiles.h"
@@ -2216,6 +2217,22 @@ void checkModScaffold()
         DeleteFileA((mods + "/MyMod/" + files[i].first).c_str());
     RemoveDirectoryA((mods + "/MyMod").c_str());
     RemoveDirectoryA(mods.c_str());
+}
+
+// Overgrowth.con read and written again (Framework/OvergrowthScript).
+void checkOvergrowthScript()
+{
+    const OvergrowthScript script = OvergrowthScript::parse(
+        "Overgrowth.viewDistance 1000\r\nOvergrowth.path levels\\a\\overgrowth\\\r\n\r\nOvergrowth.addMaterial rocks 7\r\n"
+        "Overgrowth.setActiveMaterial rocks\r\nOvergrowth.addType 2\r\nOvergrowth.setActiveType 2\r\n"
+        "OvergrowthType.geometry rock_v2\r\nOvergrowthType.density 1.5\r\nOvergrowth.addMaterial empty 1\r\n");
+    CHECK(script.materials.size() == 2 && script.materials[0].types.size() == 1 && script.materials[1].types.empty());
+    CHECK(script.material(7) && script.material(7)->name == "rocks" && !script.material(2));
+    CHECK(overgrowthValue(script.materials[0].types[0].values, "Geometry") == "rock_v2");
+    CHECK(overgrowthValue(script.settings, "viewDistance") == "1000" && overgrowthValue(script.settings, "none").empty());
+    const OvergrowthScript again = OvergrowthScript::parse(script.render());
+    CHECK(again.render() == script.render() && again.materials.size() == 2 && again.materials[1].id == 1);
+    CHECK(overgrowthValue(again.materials[0].types[0].values, "density") == "1.5");
 }
 
 // The undergrowth density map (Framework/UndergrowthMap): square maps only; the renderer's cell mapping
@@ -4833,6 +4850,7 @@ int main()
     checkTerrainRawCompile();
     checkTextureEncode();
     checkTerrainLowDetail();
+    checkOvergrowthScript();
     checkNewLevel();
     checkRoadFiles();
     checkLightmapAtlas();

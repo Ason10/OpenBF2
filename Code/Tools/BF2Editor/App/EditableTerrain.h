@@ -10,6 +10,7 @@
 
 #include "App/TerrainEditing.h"
 #include "Framework/GroundPropertiesFile.h"
+#include "Framework/OvergrowthScript.h"
 
 #include <set>
 #include <string>
@@ -60,6 +61,7 @@ public:
     // in either mode). A tick that repeats the previous command is not sent again (as retail). Not undoable: the maps
     // live in the renderer (as retail).
     bool overgrowthAvailable(std::string& why) const;
+    static std::vector<std::pair<std::string, int> > materialPairs(const std::string& list);
     std::vector<std::pair<std::string, int> > overgrowthMaterials() const;
     bool paintOvergrowth(const TerrainBrushSettings& brush, float x, float z, float radius, bool secondary,
                          std::string& error);
@@ -74,6 +76,9 @@ public:
     // relative to the level folder}: the data files always, the atlas only when the overgrowth's types changed.
     bool saveOvergrowth(std::vector<std::pair<std::string, std::string> >& files, std::string& result);
     void markOvergrowthSaved() { m_overgrowthPainted = false; }
+    // Gives the renderer these settings, materials and types in place of its own, with an atlas of their textures, and
+    // grows the plants again from the maps as they are painted. Writes to the staging folder only.
+    bool applyOvergrowth(const OvergrowthScript& script, std::string& result);
 
     // Terrain lightmaps (the retail Compile > Generate Lightmaps, its terrain part): the renderer's generator traces
     // the primary patches and/or the ring patches (`lightmapGeneration.traceTerrain` after `terrain.drawPrimaryLightmaps`

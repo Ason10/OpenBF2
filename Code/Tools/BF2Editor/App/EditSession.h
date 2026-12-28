@@ -18,6 +18,7 @@
 #include "Framework/LayerSummary.h"
 #include "Framework/LevelObjectFile.h"
 #include "Framework/ObjectLibrary.h"
+#include "Framework/OvergrowthScript.h"
 #include "Framework/SavePlan.h"
 #include "Framework/UndergrowthConfig.h"
 #include "Framework/UndergrowthMap.h"
@@ -781,6 +782,12 @@ public:
     bool applyUndergrowthConfig(int id, const std::string& state, std::string& error);
     bool undergrowthConfigChanged() const;
 
+    // Overgrowth.con's settings, materials and types as edited, read on first use. EditorOvergrowth's commands change
+    // them, undoable; painting is not.
+    const OvergrowthScript& overgrowth();
+    bool overgrowthChanged() const;
+    bool overgrowthCommand(const std::string& action, const std::vector<std::string>& args, std::string& result);
+
     // Object templates (WP7, the object editor; App/EditSessionTemplates.cpp)
     // A template's lines are edited in place in its files (Framework/TemplateFile, App/TemplateDocuments):
     // a get/set property through the engine's own lines first (ObjectTemplate.activeSafe, then
@@ -1449,6 +1456,12 @@ private:
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);
+    bool editOvergrowth(const OvergrowthScript& changed, const std::string& label, std::string& result);
+    void markOvergrowthSaved();
+    OvergrowthScript              m_overgrowth;
+    std::string                   m_overgrowthLevel;        // whose m_overgrowth is
+    std::string                   m_overgrowthSaved;        // as read or last saved
+    std::vector<std::pair<std::string, std::string> > m_overgrowthEdits;       // the script before, after
     TemplateDocuments             m_templateDocuments;
     std::map<int, TemplateEdit>   m_templateEdits;
     int                           m_nextTemplateEdit;

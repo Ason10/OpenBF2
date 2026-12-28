@@ -32,6 +32,7 @@ enum class Kind
 {
     File,           // `filter`: the extensions, blank-separated
     Template,       // `filter`: the class names, blank-separated
+    Overgrowth,     // the objects that can grow as overgrowth
     Material
 };
 
@@ -51,6 +52,7 @@ const Spec kSpecs[] = {
     { "soundfilename", Kind::File, ".wav .ogg" },
     { "projectiletemplate", Kind::Template, "GenericProjectile" },
     { "detonation.endeffecttemplate", Kind::Template, "EffectBundle Bundle" },
+    { "overgrowth geometry", Kind::Overgrowth, "" },
     { "material", Kind::Material, "" },
     { "armor.explosionmaterial", Kind::Material, "" },
 };
@@ -132,6 +134,15 @@ const std::vector<std::string>& objectFiles(const char* extensions)
     return files;
 }
 
+const char kFarMesh[] = "_lod.staticmesh";
+
+// "vegitation/PR/tree/Meshes/tree_lod.staticmesh": tree
+std::string objectOfFarMesh(const std::string& file)
+{
+    const size_t slash = file.rfind('/');
+    return file.substr(slash + 1, file.size() - sizeof(kFarMesh) + 1 - (slash + 1));
+}
+
 void fill(const Spec& spec, EditSession& session)
 {
     g_choices.clear();
@@ -167,6 +178,17 @@ void fill(const Spec& spec, EditSession& session)
         }
         std::sort(g_choices.begin(), g_choices.end(),
                   [](const Choice& a, const Choice& b) { return lowered(a.value) < lowered(b.value); });
+    }
+    else if (spec.kind == Kind::Overgrowth)
+    {
+        const std::vector<std::string>& files = objectFiles(kFarMesh);
+        for (size_t i = 0; i < files.size(); ++i)
+        {
+            Choice choice;
+            choice.value = objectOfFarMesh(files[i]);
+            choice.label = choice.value + "  (" + files[i].substr(0, files[i].find('/')) + ")";
+            g_choices.push_back(choice);
+        }
     }
     else
     {
@@ -208,7 +230,8 @@ bool button(const char* id, const std::string& property, const std::string& valu
         ImGui::OpenPopup("picker");
     }
     ImGui::SetItemTooltip(spec->kind == Kind::File ? "Pick a %s file of the mod's Objects"
-                          : spec->kind == Kind::Template ? "Pick a template (%s)" : "Pick a material%s",
+                          : spec->kind == Kind::Template ? "Pick a template (%s)"
+                          : spec->kind == Kind::Overgrowth ? "Pick an object that can grow%s" : "Pick a material%s",
                           spec->filter);
     // A popup sizes itself to what it holds, so the list has a size of its own.
     if (ImGui::BeginPopup("picker"))
@@ -238,6 +261,15 @@ bool button(const char* id, const std::string& property, const std::string& valu
     }
     ImGui::PopID();
     return picked;
+}
+
+std::string overgrowthMesh(const std::string& object)
+{
+    const std::vector<std::string>& files = objectFiles(kFarMesh);
+    for (size_t i = 0; i < files.size(); ++i)
+        if (_stricmp(objectOfFarMesh(files[i]).c_str(), object.c_str()) == 0)
+            return "Objects/" + files[i];
+    return std::string();
 }
 
 } // namespace PropertyPickers

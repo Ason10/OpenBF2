@@ -211,6 +211,9 @@ public:
     virtual bool setUndergrowthTypeProperty(int id, const std::string& type, const std::string& key,
                                             const std::string& value, std::string& result) = 0;
     virtual bool applyUndergrowthConfig(int id, const std::string& state, std::string& error) = 0;
+    // Overgrowth.con's settings, materials and types (EditorOvergrowth.info | set | addMaterial | removeMaterial |
+    // addType | removeType | type | apply).
+    virtual bool overgrowthCommand(const std::string& action, const std::vector<std::string>& args, std::string& result) = 0;
     // Object bundles, groups and level brushes (App/EditSessionLibrary.cpp): the library folder, bundles
     // saved from the selection and placed (one undoable edit, grouped when setBundleGroup is on), the
     // selection's group, and the brushes - their edits write their files, each stamp or erase is undoable.

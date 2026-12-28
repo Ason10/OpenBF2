@@ -355,6 +355,11 @@ EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z>
               (the density map, Undergrowth.raw; applyChange <id> <before|after> is the replay) |
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
               (Undergrowth.cfg; applyConfig <id> <before|after> is the replay)
+
+EditorOvergrowth.info | set <setting> <value> | addMaterial <name> <id> | removeMaterial <id> |
+              addType <id> <type> <geometry> | removeType <id> <type> | type <id> <type> <key> <value>
+              (Overgrowth.con; apply <id> <before|after> is the replay). The view grows each of these edits at
+              once. A geometry needs an object of that name and one named <geometry>_lod.
 ```
 
 Both of the following deliberately differ from the retail editor, which loses a stock level's

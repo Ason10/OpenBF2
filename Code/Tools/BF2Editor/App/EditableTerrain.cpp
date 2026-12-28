@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EditableTerrain.h"
 
+#include "App/PropertyPickers.h"
 #include "App/TerrainLayerRecords.h"
 #include "Framework/DdsImage.h"
 #include "Framework/EditorConsole.h"
@@ -10,6 +11,7 @@
 #include "Framework/TerrainRawCompile.h"
 #include "Framework/TerrainRawLayers.h"
 #include "Framework/TextureEncode.h"
+#include "Framework/VisibleMesh.h"
 
 #include "Core/ClassManager.h"
 #include "Core/SettingsRepostitory.h"
@@ -423,6 +425,35 @@ int stageAtlasSources(const std::string& folder, const std::string& root, int& m
             ++missing;
     }
     return staged;
+}
+
+// The textures the plants of `geometry` take from the atlas (those of its "_lod" mesh), staged as stageAtlasSources does.
+bool stageGeometryTextures(const std::string& geometry, const std::string& root, std::string& error)
+{
+    std::string bytes;
+    VisibleMesh mesh;
+    const std::string path = PropertyPickers::overgrowthMesh(geometry);
+    if (path.empty() || !readEngineFile(path, bytes))
+    {
+        error = "the overgrowth object " + geometry + " has no " + geometry + "_lod.staticmesh";
+        return false;
+    }
+    if (!mesh.read(bytes, false, error))
+        return false;
+    if (mesh.geoms().empty())
+        return true;
+    for (const VisibleMesh::Material& material : mesh.geoms()[0].materials)
+        for (const std::string& map : material.maps)
+        {
+            std::string data;
+            const std::string target = root + "/" + map;
+            if (!fileExists(target) && readEngineFile(map, data) && !writeWhole(target, data))
+            {
+                error = "could not write " + target;
+                return false;
+            }
+        }
+    return true;
 }
 
 // The lines of an Overgrowth.con that decide the atlas: the types and their geometries.
@@ -1245,12 +1276,15 @@ bool EditableTerrain::overgrowthAvailable(std::string& why) const
 
 std::vector<std::pair<std::string, int> > EditableTerrain::overgrowthMaterials() const
 {
-    // "tree1 [1]\pinebushes [2]"
-    std::vector<std::pair<std::string, int> > out;
     std::string why;
-    if (!overgrowthAvailable(why))
-        return out;
-    const std::string list = runConsoleLine("Overgrowth.getMaterialList").output;
+    return overgrowthAvailable(why) ? materialPairs(runConsoleLine("Overgrowth.getMaterialList").output)
+                                    : std::vector<std::pair<std::string, int> >();
+}
+
+// Overgrowth.getMaterialList's answer: "tree1 [1]\pinebushes [2]".
+std::vector<std::pair<std::string, int> > EditableTerrain::materialPairs(const std::string& list)
+{
+    std::vector<std::pair<std::string, int> > out;
     size_t start = 0;
     while (start < list.size())
     {
@@ -1288,6 +1322,73 @@ bool EditableTerrain::paintOvergrowth(const TerrainBrushSettings& brush, float x
     }
     m_lastOvergrowthCommand = line;
     m_overgrowthPainted = true;
+    return true;
+}
+
+bool EditableTerrain::applyOvergrowth(const OvergrowthScript& script, std::string& result)
+{
+    if (!overgrowthAvailable(result))
+        return false;
+    const std::string folder = overgrowthFolder(), root = m_staging + "/overgrowth";
+    if (folder.empty() || folder[folder.size() - 1] != '/')
+    {
+        result = "the overgrowth's path '" + folder + "' is not a folder";
+        return false;
+    }
+    makeFolders(root + "/" + folder + "x");
+    int missing = 0;
+    stageAtlasSources(folder, root, missing);
+    bool types = false;
+    for (size_t m = 0; m < script.materials.size(); ++m)
+        for (size_t t = 0; t < script.materials[m].types.size(); ++t)
+        {
+            types = true;
+            if (!stageGeometryTextures(overgrowthValue(script.materials[m].types[t].values, "geometry"), root, result))
+                return false;
+        }
+
+    const StagingRedirect redirect(root);
+    const std::string path = runConsoleLine("Overgrowth.path").output;
+    std::string failed;
+    const auto line = [&failed](const std::string& text) {
+        const ConsoleLineResult r = runConsoleLine(text);
+        if (r.failed && failed.empty())
+            failed = text + " answered '" + r.output + "'";
+        return r.output;
+    };
+    // The maps as they are painted, read back below.
+    line("Overgrowth.editorEnable 1");
+    line("Overgrowth.save");
+    // Every change of a type grows the plants again. Without a path the first one only puts the grown plants away, and
+    // the others find nothing to grow.
+    line("Overgrowth.path \"\"");
+    const std::string materials = line("Overgrowth.getMaterialList");
+    for (const std::pair<std::string, int>& old : materialPairs(materials))
+    {
+        line("Overgrowth.setActiveMaterial " + old.first);
+        const std::string names = line("Overgrowth.getTypeList");
+        if (!names.empty())
+        {
+            line("Overgrowth.setActiveType " + names.substr(0, names.find('\\')));
+            line("OvergrowthType.density 0");
+        }
+        line("Overgrowth.removeActiveMaterial");
+    }
+    std::istringstream lines(script.render());
+    std::string text;
+    while (std::getline(lines, text))
+        if (lowered(text).compare(0, 15, "overgrowth.path") != 0 && lowered(text) != "overgrowth.preload")
+            line(text);
+    line("Overgrowth.path " + path);
+    line("Overgrowth.preLoad");
+    if (types)
+        line("Overgrowth.generateAtlas");
+    line("Overgrowth.postLoad");
+    if (!failed.empty())
+    {
+        result = failed;
+        return false;
+    }
     return true;
 }
 
