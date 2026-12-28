@@ -464,6 +464,8 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return m_editableTerrain.importDetailLayers(what == "base" ? 0 : what[0] - '1', file, result)
             && m_editableTerrain.setTechnique(3, ignored);
     }
+    if (action == "terrainLowDetailTexture")
+        return m_editableTerrain.setLowDetailTexture(argument, result);
     if (action == "terrainTechnique")
     {
         std::string error;

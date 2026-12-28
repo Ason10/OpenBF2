@@ -373,6 +373,14 @@ void TerrainPanel::draw(EditSession& session, bool* open)
     if (editable.active() && ImGui::CollapsingHeader("Ground properties"))
         drawGroundProperties(session, editable);
 
+    if (editable.active())
+    {
+        char path[MAX_PATH] = "";
+        if (ImGui::Button("Set low detail texture...") && pickFile("DDS textures (*.dds)\0*.dds\0", path, sizeof(path)))
+            session.runCommand(std::string("EditorTerrain.lowDetailTexture \"") + path + "\"", "terrain");
+        ImGui::SetItemTooltip("The texture drawn over the distant ground; saved with the level.");
+    }
+
     // The surrounding terrain (census §10).
     if (ImGui::CollapsingHeader("Surrounding terrain"))
         surroundingContents(session);

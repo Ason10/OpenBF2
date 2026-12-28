@@ -685,6 +685,21 @@ void EditSession::planTerrainMaps(SavePlan& plan)
     });
 }
 
+void EditSession::planLowDetailTexture(SavePlan& plan)
+{
+    if (m_editableTerrain.lowDetailTexture().empty())
+        return;
+    SavePart& part = plan.part("low detail texture");
+    if (!m_document || !m_document->isOpen())
+    {
+        part.refuse("no level document: the low detail texture lives in the level's folder");
+        return;
+    }
+    part.add(m_document->levelDirectory() + "lowdetailtexture.dds", m_editableTerrain.lowDetailTexture());
+    part.onWritten([this]() { m_editableTerrain.markLowDetailTextureSaved(); });
+    part.onReport([](const SavePart&) { return std::string("low detail texture saved (lowdetailtexture.dds)"); });
+}
+
 void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface)
 {
     if (!heights && !surface)

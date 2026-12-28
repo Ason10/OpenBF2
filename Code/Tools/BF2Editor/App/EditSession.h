@@ -533,6 +533,7 @@ public:
     void planGroundProperties(SavePlan& plan);
     // The painted terrain maps, planned into the level's Editor folder (EditableTerrain::saveMaps stages them).
     void planTerrainMaps(SavePlan& plan);
+    void planLowDetailTexture(SavePlan& plan);
     // The compiled terrain (EditableTerrain::compileTerrain: terraindata.raw and the painted patches' game textures)
     // planned into the level, with the heightmaps when `heights` changed; nothing when neither the heights nor the
     // surface (`surface`: paint, ground properties) changed. Without the editable terrain changed heights are refused.

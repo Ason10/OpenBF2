@@ -369,6 +369,8 @@ EditorTerrain.importDetailLayers <base|4|5|6> <file|-> | importColorMap <file|->
               ColorMap.tga, the names the retail editor used. Replaces what was painted and is not
               undoable; nothing in the level changes until it is saved. The look changes to the detail
               layers, or to the colormap)
+EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
+              saved with the level as its lowdetailtexture.dds. Not undoable)
 
 EditorGround.layers | set <layer> <property> <value> | misc <property> <value> | removeLayer <layer>
               (Editor/GroundProperties.con, saved with the level; undoable, apply <layer> <property>

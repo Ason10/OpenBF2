@@ -924,6 +924,35 @@ bool EditableTerrain::importColorMap(const std::string& file, std::string& resul
             m_colorPainted.insert(std::make_pair(x - patches / 2, z - patches / 2));
     m_painted = true;
     result = "imported the colour map";
+bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& result)
+{
+    if (!m_editable)
+    {
+        result = "the terrain is not editable (start with +editableTerrain 1)";
+        return false;
+    }
+    std::string bytes, error;
+    DdsImage image;
+    if (!readWholeFile(file, bytes))
+    {
+        result = "cannot read " + file;
+        return false;
+    }
+    if (!image.read(bytes, error))
+    {
+        result = file + ": " + error;
+        return false;
+    }
+    // A name of its own each time: the renderer keeps loaded textures by name.
+    const std::string staged = m_staging + "/lowdetailtexture_" + std::to_string(++m_lowDetailTextures) + ".dds";
+    if (!writeWhole(staged, bytes))
+    {
+        result = "cannot write " + staged;
+        return false;
+    }
+    m_editable->setLowDetailTexture(staged);
+    m_lowDetailTexture = bytes;
+    result = "low detail texture set (" + std::to_string(image.width) + " x " + std::to_string(image.height) + ")";
     return true;
 }
 

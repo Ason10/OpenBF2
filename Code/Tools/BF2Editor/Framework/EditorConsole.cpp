@@ -1557,6 +1557,7 @@ std::string terrainImportDetail(const std::string& what, const std::string& file
     return hostToolAction("terrainImportDetail", what + "\n" + (file == "-" ? std::string() : file));
 }
 std::string terrainImportColor(const std::string& file) { return hostToolAction("terrainImportColor", file == "-" ? "" : file); }
+std::string terrainLowDetailTexture(const std::string& file) { return hostToolAction("terrainLowDetailTexture", file); }
 std::string terrainShowSector(int x, int z, int shown)
 {
     return hostToolAction("terrainShowSector", std::to_string(x) + "\n" + std::to_string(z) + "\n" + std::to_string(shown));
@@ -2708,6 +2709,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(merge, terrainMerge, std::string, g_commands != 
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(clearEdits, terrainClearEdits, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(importDetailLayers, terrainImportDetail, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(importColorMap, terrainImportColor, std::string, g_commands != 0, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(lowDetailTexture, terrainLowDetailTexture, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(showSector, terrainShowSector, std::string, g_commands != 0, int, int, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(shownSectors, terrainShownSectors, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(generateOvergrowth, terrainGenerateOvergrowth, std::string, g_commands != 0,
