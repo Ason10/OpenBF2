@@ -35,6 +35,13 @@ public:
     void draw(EditSession& session, const FreeCamera& camera, dice::hfe::dx9rend::IRenderView* view,
               const ImVec2& viewPos, const ImVec2& viewSize);
 
+    // The road tool's edits at a point on the ground, for its clicks and its menu: a point at the end of the active
+    // spline (a new spline without one), or one between the two points whose curve passes nearest.
+    static void addSplinePoint(EditSession& session, const float at[3]);
+    static void insertSplinePoint(EditSession& session, const float at[3]);
+    // The spline whose curve passes within a few metres of the point, -1 for none.
+    static int splineNear(EditSession& session, const float at[3]);
+
 private:
     void drawToolbar(EditSession& session, const ImVec2& viewPos);
     void drawOutlines(EditSession& session, const float viewProjection[16]);
@@ -87,11 +94,16 @@ private:
     // A bundle armed for placing: the click that places it, Esc, and where it would go.
     void handleBundlePlacement(EditSession& session, const float viewProjection[16]);
     // The level's splines (EditorRoad.showSplines): each curve as the renderer's spline evaluates it (Catmull-Rom
-    // through every point), its points - the active spline's larger, its selected point green - and a label naming its
-    // road; a point being dragged is drawn where it would go.
+    // through every point), its points - the active spline's larger, its selected points green - and a label naming its
+    // road; points being dragged are drawn where they would go.
     void drawSplines(EditSession& session, const float viewProjection[16]);
-    // The road tool's mouse (EditSession::setRoadTool): true when it took the mouse this frame.
-    bool handleSplines(EditSession& session, const float viewProjection[16]);
+    // The road tool's mouse and keys (EditSession::setRoadTool).
+    void handleSplines(EditSession& session, const float view[16], const float projection[16], const float viewProjection[16]);
+    // The press that no point, gizmo or curve took: a box, which selects the points of one spline inside it.
+    void handleSplineBox(EditSession& session, const float viewProjection[16]);
+    // The move gizmo on a point that is not an object, `start` where the point is now. While m_pointDragging it has
+    // the mouse and m_pointPivot says where the point would go.
+    void pointGizmo(const float view[16], const float projection[16], const float start[3], bool enabled);
     // The template preview's parts (EditSession::previewParts, [added]): a mark and axes for each child, a figure
     // for each seat's exit point, names for seats, cameras, exits and the picked part. A click on a mark picks it;
     // the picked part gets the gizmo (a move, or a turn in the rotate mode, for a child), and letting go writes it
@@ -173,11 +185,15 @@ private:
     // An undergrowth stroke under way: the button that holds it.
     bool                  m_undergrowthStroke;
     int                   m_undergrowthButton;
-    // A spline point dragged by the road tool: which, whether it moved, where it would go.
+    bool                  m_pointDragging = false;
+    dice::hfe::Mat4       m_pointPivot;
+    // The active spline's selected points on the move, by the gizmo or by a drag over the ground, and how far.
+    bool                  m_splineShifted = false;
+    float                 m_splineShift[3] = { 0.0f, 0.0f, 0.0f };
+    bool                  m_splineBox = false;
+    // The selected spline point dragged over the ground by the road tool: whether it moved, where it would go.
     bool                  m_splineDrag = false;
     bool                  m_splineMoved = false;
-    int                   m_splineDragId = -1;
-    int                   m_splineDragPoint = -1;
     bool                  m_splineTargetValid = false;
     float                 m_splineTarget[3] = { 0.0f, 0.0f, 0.0f };
     float                 m_splinePress[2] = { 0.0f, 0.0f };

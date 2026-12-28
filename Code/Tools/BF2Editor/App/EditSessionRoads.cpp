@@ -54,6 +54,32 @@ bool toInt(const std::string& text, int& value)
     return true;
 }
 
+// Point indices separated by commas, or * for every point; ascending, each once.
+bool toPoints(const std::string& text, int count, std::vector<int>& points)
+{
+    std::set<int> found;
+    if (text == "*")
+        for (int i = 0; i < count; ++i)
+            found.insert(i);
+    else
+        for (size_t start = 0; start <= text.size();)
+        {
+            const size_t end = std::min(text.find(',', start), text.size());
+            int index = 0;
+            if (!toInt(text.substr(start, end - start), index) || index < 0 || index >= count)
+                return false;
+            found.insert(index);
+            start = end + 1;
+        }
+    points.assign(found.begin(), found.end());
+    return !points.empty();
+}
+
+std::string pointsLabel(const std::vector<int>& points)
+{
+    return points.size() == 1 ? "point " + number(points[0]) : number(static_cast<int>(points.size())) + " points";
+}
+
 bool toFloat(const std::string& text, float& value)
 {
     if (text.empty())
@@ -135,6 +161,46 @@ bool EditSession::roadCommand(const std::string& object, const std::string& meth
 }
 
 // ---- edits -----------------------------------------------------------------------------------------------------------
+
+void EditSession::setActiveSpline(int id, int point)
+{
+    setActiveSplinePoints(id, std::vector<int>(point >= 0 ? 1 : 0, point), point);
+}
+
+void EditSession::setActiveSplinePoints(int id, const std::vector<int>& points, int point)
+{
+    m_activeSpline = id;
+    m_activeSplinePoint = point;
+    m_activeSplinePoints = points;
+    std::sort(m_activeSplinePoints.begin(), m_activeSplinePoints.end());
+}
+
+std::vector<int> EditSession::activeSplinePoints() const
+{
+    SplineRecord spline;
+    std::vector<int> points;
+    if (!m_roads.splineRecord(m_activeSpline, spline))
+        return points;
+    for (size_t i = 0; i < m_activeSplinePoints.size(); ++i)
+        if (m_activeSplinePoints[i] < static_cast<int>(spline.points.size()))
+            points.push_back(m_activeSplinePoints[i]);
+    return points;
+}
+
+void EditSession::moveSplinePoints(SplineRecord& spline, const std::vector<int>& points, const float by[3]) const
+{
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        if (points[i] < 0 || static_cast<size_t>(points[i]) >= spline.points.size())
+            continue;
+        float* const at = spline.points[static_cast<size_t>(points[i])].position;
+        for (int k = 0; k < 3; ++k)
+            at[k] += by[k];
+        float ground = 0.0f;
+        if ((spline.snapModes & 2) && groundHeight(at[0], at[2], ground))
+            at[1] = ground;
+    }
+}
 
 bool EditSession::applyRoadChange(const RoadChange& change, bool after, std::string& error)
 {
@@ -662,7 +728,7 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         setActiveSpline(id, -1);
         return true;
     }
-    else if (m == "splineadd" || m == "splineinsert" || m == "splinemove" || m == "splineremovepoint"
+    else if (m == "splineadd" || m == "splineinsert" || m == "splinemove" || m == "splinemoveby" || m == "splineremovepoint"
              || m == "splineset" || m == "splinepoint" || m == "splinedelete")
     {
         int id = 0;
@@ -708,15 +774,21 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
                 after.points.insert(after.points.begin() + index, point);
             label = (m == "splinemove" ? "Move point " : "Add point ") + number(index) + " of spline " + number(id);
         }
-        else if (m == "splineremovepoint")
+        else if (m == "splinemoveby" || m == "splineremovepoint")
         {
-            if (!toInt(arg(1), index) || index < 0 || index >= count)
+            std::vector<int> points;
+            if (!toPoints(arg(1), count, points) || (m == "splinemoveby" && !parseVec3(arg(2), position)))
             {
-                result = "EditorRoad.splineRemovePoint <id> <index> (index 0.." + number(count - 1) + ")";
+                result = "EditorRoad." + method + (m == "splinemoveby" ? " <id> <indices|*> <x/y/z>" : " <id> <indices|*>")
+                       + " (indices 0.." + number(count - 1) + ", separated by commas)";
                 return false;
             }
-            after.points.erase(after.points.begin() + index);
-            label = "Remove point " + number(index) + " of spline " + number(id);
+            if (m == "splinemoveby")
+                moveSplinePoints(after, points, position);
+            else
+                for (size_t i = points.size(); i-- > 0;)
+                    after.points.erase(after.points.begin() + points[i]);
+            label = (m == "splinemoveby" ? "Move " : "Remove ") + pointsLabel(points) + " of spline " + number(id);
         }
         else if (m == "splineset")
         {
@@ -1007,7 +1079,7 @@ bool EditSession::setRoadTool(bool active, std::string& result)
     if (active && m_undergrowthTool)
         setUndergrowthToolActive(false);
     m_roadTool = active;
-    result = active ? "the road tool is on: a click on the ground adds a point to the active spline"
+    result = active ? "the road tool is on: click a point or a spline to select it, Alt+click the ground to add a point"
                     : "the road tool is off";
     return true;
 }

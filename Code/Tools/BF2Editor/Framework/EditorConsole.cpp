@@ -2052,6 +2052,10 @@ std::string editorRoadSplineMove(const std::string& id, const std::string& index
 {
     return roadAction("EditorRoad", "splineMove", id, index, at);
 }
+std::string editorRoadSplineMoveBy(const std::string& id, const std::string& indices, const std::string& by)
+{
+    return roadAction("EditorRoad", "splineMoveBy", id, indices, by);
+}
 std::string editorRoadSplineRemovePoint(const std::string& id, const std::string& index)
 {
     return roadAction("EditorRoad", "splineRemovePoint", id, index);
@@ -2560,6 +2564,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(splineCreateAs, editorRoadSplineCreateAs, std::s
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(splineAdd, editorRoadSplineAdd, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(splineInsert, editorRoadSplineInsert, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(splineMove, editorRoadSplineMove, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_RET_ACTIVE(splineMoveBy, editorRoadSplineMoveBy, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(splineRemovePoint, editorRoadSplineRemovePoint, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(splineSet, editorRoadSplineSet, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_5_RET_ACTIVE(splinePoint, editorRoadSplinePoint, std::string, g_commands != 0, std::string, std::string, std::string, std::string, std::string, "", "", kEditorConsoleTag)

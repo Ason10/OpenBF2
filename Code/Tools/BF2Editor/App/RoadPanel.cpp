@@ -88,9 +88,12 @@ void RoadPanel::draw(EditSession& session, bool* open)
     if (ImGui::Checkbox("Show splines", &shown))
         session.setSplinesShown(shown);
     if (tool)
-        ImGui::TextDisabled("Click the ground: a point at the end of the active spline (a new spline without one). Drag a "
-                            "point to move it; Ctrl+click removes it (or Delete); Alt+click near the active spline "
-                            "inserts one. A road runs from the second to the second-to-last point and needs four.");
+        ImGui::TextWrapped("Click a point or a spline to select it, Shift+click for more points, or drag a box round them; "
+                           "double-click selects the whole spline. Drag a point or the arrows to move what is selected. "
+                           "Alt+click adds a point at the end of the selected spline, or starts a new spline when none is "
+                           "selected. Ctrl+click inserts a point. Backspace removes the selected points, Delete the whole "
+                           "spline, Enter deselects. A road runs from the second to the second-to-last point and needs "
+                           "four.");
     if (ImGui::BeginTabBar("##roadtabs"))
     {
         if (ImGui::BeginTabItem("Splines"))
