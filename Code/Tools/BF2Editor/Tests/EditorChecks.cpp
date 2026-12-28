@@ -49,6 +49,7 @@
 #include "Framework/Shortcuts.h"
 #include "Framework/SourceControl.h"
 #include "Framework/UndergrowthConfig.h"
+#include "Framework/UndergrowthData.h"
 #include "Framework/UndergrowthMap.h"
 #include "Framework/ZipWriter.h"
 
@@ -1679,6 +1680,69 @@ void checkUndergrowthConfig()
     }
     std::printf("[bf2_editor_checks] undergrowth samples: %d of %d written back byte for byte%s%s\n", same, files,
                 first.empty() ? "" : "; first difference: ", first.c_str());
+    CHECK(files > 0 && same == files);
+}
+
+// Undergrowth.dat (Framework/UndergrowthData): read and written back alike; a changed plant value reaches the record and,
+// for the two values kept there, the vertices; another set of plants is refused. With BF2EDITOR_UNDERGROWTH_DATA set to a
+// levels folder, the file of every level in it is written back byte for byte.
+void checkUndergrowthData()
+{
+    const auto number = [](unsigned int value) { return std::string(reinterpret_cast<const char*>(&value), 4); };
+    const auto real = [](float value) { return std::string(reinterpret_cast<const char*>(&value), 4); };
+    const auto text = [&](const std::string& value) { return number(static_cast<unsigned int>(value.size())) + value; };
+    const auto vertex = [&](float y, unsigned char colorScale, float sway) {
+        return real(1.0f) + real(y) + real(2.0f) + number(7) + "\x11" + static_cast<char>(colorScale) + "\x12\x13" + real(sway);
+    };
+    const auto file = [&](float height, float density, unsigned char colorScale, float colour, float sway) {
+        return number(2) + number(1) + text("grass") + number(3) + real(height) + number(1) + text("tuft") + text("blade")
+               + text("green") + real(1.0f) + real(1.0f) + real(0.5f) + real(0.75f) + real(0.0f) + real(90.0f) + real(density)
+               + real(0.25f) + real(colour) + real(sway) + std::string(1, '\0') + number(3) + vertex(-1.0f, colorScale, 0.0f)
+               + vertex(0.0f, colorScale, sway / 2.0f) + vertex(1.0f, colorScale, sway) + number(3)
+               + std::string("\0\0\1\0\2\0", 6) + number(1) + number(0);
+    };
+    const std::string stock = file(0.0f, 2.0f, 0, 1.0f, 0.5f);
+    UndergrowthData data;
+    std::string error;
+    CHECK(data.parse(stock, error) && data.render() == stock);
+
+    UndergrowthConfig config;
+    CHECK(config.parse("Material grass 3\r\n{\r\n\tGeneralHeight 0\r\n\tType tuft\r\n\t{\r\n\t\tMesh blade\r\n\t\tTexture green\r\n"
+                       "\t\tRandomSizeScale 0.5 0.75\r\n\t\tDensity 2\r\n\t\tVariation 0.25\r\n\t\tTypeSwayScale 0.5\r\n\t}\r\n}\r\n", error));
+    CHECK(data.apply(config, error) && data.render() == stock);
+    config.materials[0].generalHeight = 0.5f;
+    config.materials[0].types[0].density = 4.0f;
+    config.materials[0].types[0].terrainColorScale = 0.0f;
+    config.materials[0].types[0].typeSwayScale = 1.0f;
+    CHECK(data.apply(config, error) && data.render() == file(0.5f, 4.0f, 255, 0.0f, 1.0f));
+
+    const std::string before = data.render();
+    config.materials[0].types[0].mesh = "other";
+    CHECK(!data.apply(config, error) && data.render() == before);
+    CHECK(!data.parse(stock.substr(0, stock.size() - 1), error) && !data.loaded());
+    CHECK(!data.parse(stock + "x", error) && !data.parse(number(1) + number(0), error) && !data.parse("", error));
+
+    char folder[MAX_PATH];
+    const DWORD n = GetEnvironmentVariableA("BF2EDITOR_UNDERGROWTH_DATA", folder, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH)
+        return;
+    WIN32_FIND_DATAA found;
+    const HANDLE levels = FindFirstFileA((std::string(folder) + "\\*").c_str(), &found);
+    int files = 0, same = 0;
+    if (levels != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            std::string bytes, why;
+            if (!ObjectLibrary::readTextFile(std::string(folder) + "\\" + found.cFileName + "\\Undergrowth.dat", bytes, why))
+                continue;
+            ++files;
+            if (data.parse(bytes, why) && data.render() == bytes)
+                ++same;
+        } while (FindNextFileA(levels, &found));
+        FindClose(levels);
+    }
+    std::printf("[bf2_editor_checks] undergrowth data: %d of %d written back byte for byte\n", same, files);
     CHECK(files > 0 && same == files);
 }
 
@@ -4811,6 +4875,7 @@ int main()
     checkShortcuts();
     checkLevelPacking();
     checkUndergrowthConfig();
+    checkUndergrowthData();
     checkLevelCopier();
     checkObjectLibrary();
     checkTemplateFile();

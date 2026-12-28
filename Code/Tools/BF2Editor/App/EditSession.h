@@ -20,6 +20,7 @@
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SavePlan.h"
 #include "Framework/UndergrowthConfig.h"
+#include "Framework/UndergrowthData.h"
 #include "Framework/UndergrowthMap.h"
 #include "Framework/Selection.h"
 #include "App/AnimationDocuments.h"
@@ -748,8 +749,8 @@ public:
     // with the level (File > Save). The view's undergrowth tool (EditorUndergrowth.tool, U) paints the
     // active material in a disc - the middle button or Shift+left paints 0, erasing - one undoable edit per
     // stroke (EditorUndergrowth.applyChange <id> before|after is the replay). 1.50's undergrowth has no
-    // editing hooks (its five are empty), so the renderer keeps the map it loaded: the painted undergrowth
-    // grows when the level loads again; the view marks the painted cells meanwhile.
+    // editing hooks (its five are empty), so after each edit the renderer loads the edited files again
+    // from a staging folder; the view marks the cells of the stroke under way.
     bool undergrowthInfo(std::string& result);
     bool setUndergrowthTool(bool active, std::string& result);
     bool undergrowthToolActive() const { return m_undergrowthTool; }
@@ -1433,6 +1434,7 @@ private:
     std::string                   m_panelTemplate;      // EditorObjectTemplate.show, for the panel
     // Undergrowth (App/EditSessionUndergrowth.cpp).
     bool loadUndergrowth(std::string& error);
+    void growUndergrowth();
     UndergrowthMap                m_undergrowth;
     UndergrowthConfig             m_undergrowthConfig;
     std::string                   m_undergrowthSaved;       // the map as read or last saved
@@ -1447,6 +1449,8 @@ private:
     std::map<int, UndergrowthChange> m_undergrowthChanges;
     int                           m_nextUndergrowthChange;
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved
+    UndergrowthData               m_undergrowthData;            // not loaded: a level without Undergrowth.dat
+    std::string                   m_undergrowthStaging;         // the renderer reads the edited files from here
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);
     TemplateDocuments             m_templateDocuments;

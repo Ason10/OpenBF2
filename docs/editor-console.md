@@ -354,7 +354,8 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
 EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z> | erase <x> <z>
               (the density map, Undergrowth.raw; applyChange <id> <before|after> is the replay) |
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
-              (Undergrowth.cfg; applyConfig <id> <before|after> is the replay)
+              (Undergrowth.cfg, and Undergrowth.dat, which the game reads the plants from; applyConfig <id>
+              <before|after> is the replay). The view grows each of these edits at once.
 ```
 
 Both of the following deliberately differ from the retail editor, which loses a stock level's
