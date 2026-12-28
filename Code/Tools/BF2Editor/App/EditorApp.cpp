@@ -836,6 +836,9 @@ int EditorApp::runInteractive()
             camera.setModifiedWheelReserved(session.terrainToolActive() || session.brushToolActive());
             camera.setRightButtonReserved(session.terrainToolActive() || session.brushToolActive()
                                           || session.undergrowthToolActive());
+            camera.setModifiedWheelReserved(session.terrainToolActive() || session.brushToolActive()
+                                            || (session.gizmoMode() == GizmoMode::Rotate && !session.selection().empty()
+                                                && ImGui::GetIO().KeyCtrl));
             float farPlane = shell.options().viewDistance;
             std::string levelDistance, ignored;
             if (shell.levelViewDistance() && session.levelSetting("viewDistance", levelDistance, ignored)

@@ -348,6 +348,8 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
     else if (!handleStepKeys(session))
     {
         handleGizmo(session, worldToView, projection->m, viewProjection);
+        handleTurnWheel(session);
+        drawTurnDialog(session);
         handleClicks(session);
     }
     handleShortcuts(session, camera);
@@ -1955,6 +1957,51 @@ bool ViewportTools::handleStepKeys(EditSession& session)
         finishDrag(session);
     }
     return true;
+void ViewportTools::turnSelection(EditSession& session, float degrees, bool aboutAnchor)
+{
+    Mat4 pivot;
+    const unsigned id = session.selection().primary();
+    if (!EditSession::transformOf(id, pivot))
+        return;
+    float anchor[3];
+    if (aboutAnchor && EditSession::worldAnchorOf(id, anchor))
+        for (int k = 0; k < 3; ++k)
+            pivot.m[12 + k] = anchor[k];
+    takeDragItems(session);
+    m_groundDrag = m_dragDouble = false;
+    m_dragMode = static_cast<int>(GizmoMode::Rotate);
+    m_pivotStart = m_pivot = pivot;
+    matrixTurnAboutUp(m_pivotStart.m, degrees, m_pivot.m);
+    previewDrag(session);
+    finishDrag(session);
+}
+
+void ViewportTools::handleTurnWheel(EditSession& session)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    if (session.gizmoMode() != GizmoMode::Rotate || m_dragging || !io.KeyCtrl || io.MouseWheel == 0.0f || pointerOverUi())
+        return;
+    // [CHOSEN, not recovered] the step is the toolbar's rotation snap.
+    turnSelection(session, io.MouseWheel > 0.0f ? m_rotateSnap : -m_rotateSnap, io.KeyShift || session.rotateAroundAnchor());
+}
+
+void ViewportTools::drawTurnDialog(EditSession& session)
+{
+    const char* const title = "Turn the selection";
+    if (m_askTurn)
+        ImGui::OpenPopup(title);
+    m_askTurn = false;
+    if (!ImGui::BeginPopupModal(title, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::SliderFloat("Degrees", &m_turnDegrees, -180.0f, 180.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+    const bool turn = ImGui::Button("Turn") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    if (turn)
+        turnSelection(session, m_turnDegrees, session.rotateAroundAnchor());
+    if (turn || cancel)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void ViewportTools::previewDrag(EditSession& session)
@@ -1995,8 +2042,10 @@ void ViewportTools::finishDrag(EditSession& session)
     if (changes.empty())
     {
         // A click on the gizmo that moved nothing; a double click on its centre opens the numeric
-        // fields, as a double click on the object does.
-        if (m_dragDouble)
+        // fields, as a double click on the object does, or asks for an angle to turn several objects by.
+        if (m_dragDouble && m_dragMode == static_cast<int>(GizmoMode::Rotate) && session.selection().size() > 1)
+            m_askTurn = true;
+        else if (m_dragDouble)
             openSelectionPanel(session);
         return;
     }

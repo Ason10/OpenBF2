@@ -75,6 +75,16 @@ private:
     void handleAnchorGizmo(EditSession& session, const float view[16], const float projection[16], unsigned id,
                            const dice::hfe::Mat4& transform);
     void beginDrag(EditSession& session, const dice::hfe::Mat4& pivotStart, bool ground);
+    void takeDragItems(EditSession& session);
+    // Turns the selection by this many degrees about the primary object's own up axis, through its pivot or its
+    // anchor. One undoable edit.
+    void turnSelection(EditSession& session, float degrees, bool aboutAnchor);
+    // The rotate mode's Ctrl+wheel: a step each way, about the anchor with Shift.
+    void handleTurnWheel(EditSession& session);
+    // The angle asked for by a double click on the rotate gizmo with several objects selected.
+    void drawTurnDialog(EditSession& session);
+    bool                  m_askTurn = false;
+    float                 m_turnDegrees = 0.0f;
     void previewDrag(EditSession& session);
     // A double click: the Selection panel's numeric fields, focused.
     void openSelectionPanel(EditSession& session);

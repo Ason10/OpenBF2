@@ -8,6 +8,8 @@
 
 #include "Framework/EditorConfig.h"
 
+#include <cmath>
+
 namespace bf2editor
 {
 
@@ -60,6 +62,21 @@ inline bool matrixFollowPivot(const float start[16], const float pivotStart[16],
     matrixMultiply(inverse, pivot, change);
     matrixMultiply(start, change, out);
     return true;
+}
+
+// The matrix turned about its own up axis (row 1), its place kept. Positive degrees raise the yaw. `out` may not
+// alias `m`.
+inline void matrixTurnAboutUp(const float m[16], float degrees, float out[16])
+{
+    const float angle = degrees * 3.14159265f / 180.0f;
+    const float c = std::cos(angle), s = std::sin(angle);
+    for (int k = 0; k < 4; ++k)
+    {
+        out[k] = m[k] * c - m[8 + k] * s;
+        out[4 + k] = m[4 + k];
+        out[8 + k] = m[k] * s + m[8 + k] * c;
+        out[12 + k] = m[12 + k];
+    }
 }
 
 } // namespace bf2editor

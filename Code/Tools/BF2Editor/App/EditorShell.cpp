@@ -1881,6 +1881,7 @@ void EditorShell::drawEngine(const ShellStatus& status)
         ImGui::TextDisabled("Left click selects, a left drag draws a box; the move gizmo's centre slides");
         ImGui::TextDisabled("the selection over the ground, Ctrl when a drag starts copies. Undo %s, redo %s;",
                             keys.display("edit.undo").c_str(), keys.display("edit.redo").c_str());
+        ImGui::TextDisabled("Rotate mode: Ctrl+wheel turns the selection a step, with Shift about its anchor;");
         ImGui::TextDisabled("every key is listed (and changed) in Tools > Keyboard shortcuts.");
     }
     ImGui::End();

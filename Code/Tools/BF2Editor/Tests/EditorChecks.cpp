@@ -498,6 +498,13 @@ void checkMatrices()
     CHECK(matrixFollowPivot(member, pivotStart, pivotStart, moved) && closeTo(moved[12], 12.0f) && closeTo(moved[0], 1.0f));
     const float lifted[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 5, 0, 1 };
     CHECK(matrixFollowPivot(member, pivotStart, lifted, moved) && closeTo(moved[12], 12.0f) && closeTo(moved[13], 5.0f));
+    // Turned about its own up axis: a step of 90 degrees points its forward axis along +X and keeps its place.
+    float turned[16];
+    matrixTurnAboutUp(member, 90.0f, turned);
+    CHECK(closeTo(turned[8], 1.0f) && closeTo(turned[10], 0.0f) && closeTo(turned[2], -1.0f) && closeTo(turned[12], 12.0f));
+    float back[16];
+    matrixTurnAboutUp(turned, -90.0f, back);
+    CHECK(closeTo(back[0], 1.0f) && closeTo(back[10], 1.0f) && closeTo(back[5], 1.0f));
 }
 
 ObjectPlacement placementOf(const LevelObjectFile& file, size_t record)
