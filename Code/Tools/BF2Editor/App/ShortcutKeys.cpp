@@ -78,13 +78,13 @@ int imguiKeyOf(const std::string& name)
     return found == byName.end() ? ImGuiKey_None : found->second;
 }
 
-bool shortcutPressed(const char* id, bool anywhere)
+bool shortcutPressed(const char* id, bool anywhere, bool repeat)
 {
     const KeyChord& chord = shortcuts().chord(id);
     if (chord.empty() || g_suspended)
         return false;
     const ImGuiKey key = static_cast<ImGuiKey>(imguiKeyOf(chord.key));
-    if (key == ImGuiKey_None || !ImGui::IsKeyPressed(key, false))
+    if (key == ImGuiKey_None || !ImGui::IsKeyPressed(key, repeat))
         return false;
     const ImGuiIO& io = ImGui::GetIO();
     if (io.KeyCtrl != chord.ctrl || io.KeyShift != chord.shift || io.KeyAlt != chord.alt)
