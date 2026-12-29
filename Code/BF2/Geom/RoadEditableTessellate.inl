@@ -1212,6 +1212,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
     Vec3 normal = makeVec3(0.0f, 0.0f, 0.0f);
     std::vector<RoadEditableVertex> leftSamples;
     std::vector<RoadEditableVertex> rightSamples;
+    std::vector<unsigned int> sections;              // the end of each section's samples; the game takes the road as one
 
     leftSpline->nextSegment();                                               // +0x6C: restart
     for (int segment = 1; segment < leftSpline->getControlPointCount() - 2; ++segment)
@@ -1219,7 +1220,14 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
         leftSpline->nextSegment();
         while (leftSpline->nextSample(&position, &normal))                   // +0x70
             leftSamples.push_back(RoadEditableVertex(position, normal));
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // The editor's renderer picks rows and builds the mesh from one control point to the next.
+        sections.push_back(static_cast<unsigned int>(leftSamples.size()));
+#endif
     }
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
+    sections.push_back(static_cast<unsigned int>(leftSamples.size()));
+#endif
     rightSpline->nextSegment();
     for (int segment = 1; segment < rightSpline->getControlPointCount() - 2; ++segment)
     {
@@ -1249,6 +1257,15 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
     std::vector<RoadEditableVertex> thirdColumn;     // right (three columns); empty otherwise
     RoadEditableVertex firstAnchor;
     RoadEditableVertex secondAnchor;
+    std::vector<unsigned int> sectionRows;           // the end of each section's rows
+    unsigned int section = 0;
+    unsigned int sectionStart = 0;
+    // The sample a row's error is measured towards, from the last row: one past the end for the game's last sample.
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    const int towards = -1;
+#else
+    const int towards = 1;
+#endif
 
     if (!mirror0 && !mirror1)
     {
@@ -1273,6 +1290,13 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
         unsigned int nextRow = 1;
         for (unsigned int i = 1; i < leftSamples.size(); ++i)
         {
+            if (i == sections[section])
+            {
+                ++section;
+                sectionStart = i;
+                nextRow = i + 1;
+                continue;
+            }
             bool keep = false;
             for (unsigned int j = nextRow; j <= i; ++j)
             {
@@ -1280,7 +1304,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                 const float d1x = a.x - left[j].position.x;
                 const float d1y = a.y - left[j].position.y;
                 const float d1z = a.z - left[j].position.z;
-                const Vec3& ahead = left[i + 1].position;        // one past the end for the last i
+                const Vec3& ahead = left[i + towards].position;
                 const float ex = ahead.x - a.x;
                 const float ey = ahead.y - a.y;
                 const float ez = ahead.z - a.z;
@@ -1292,7 +1316,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                 const float d2x = b.x - right[j].position.x;
                 const float d2y = b.y - right[j].position.y;
                 const float d2z = b.z - right[j].position.z;
-                const Vec3& aheadRight = right[i + 1].position;
+                const Vec3& aheadRight = right[i + towards].position;
                 const float fx = aheadRight.x - b.x;
                 const float fy = aheadRight.y - b.y;
                 const float fz = aheadRight.z - b.z;
@@ -1307,7 +1331,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                     break;
                 }
                 const float rightError = lengthSumZYX(c2x, c2y, c2z) / lengthSumZYX(fx, fy, fz);
-                if (m_template->getMaxTesselatedError(0) < rightError || i == leftSamples.size() - 1)
+                if (m_template->getMaxTesselatedError(0) < rightError || i == sections[section] - 1)
                 {
                     keep = true;
                     break;
@@ -1320,7 +1344,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             RoadEditableVertex rightVertex = rightSamples[i];
             if (m_noise)
             {
-                const float noiseX = static_cast<float>(i) * 0.1f;           // flt_101DD25C
+                const float noiseX = static_cast<float>(i - sectionStart) * 0.1f;    // flt_101DD25C
                 leftVertex.position.x = m_noise->sample(noiseX, 0.0f, 0.0f, 0.0f) + leftVertex.position.x;
                 rightVertex.position.x = m_noise->sample(noiseX + 1000.0f, 0.0f, 0.0f, 0.0f)
                                        + rightVertex.position.x;
@@ -1344,6 +1368,8 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             firstAnchor = leftVertex;
             secondAnchor = rightVertex;
             nextRow = i + 1;
+            if (i == sections[section] - 1)
+                sectionRows.push_back(static_cast<unsigned int>(firstColumn.size()));
         }
 
         // the fade ramps
@@ -1406,21 +1432,6 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             }
             return static_cast<int>(vertices.size()) - 2;
         }
-
-        RoadPolygon outline;
-        for (unsigned int k = 0; k < firstColumn.size(); ++k)
-        {
-            const int index = static_cast<int>(vertices.size());
-            outline.push_back(index);
-            vertices.push_back(firstColumn[k]);
-        }
-        for (unsigned int k = 0; k < secondColumn.size(); ++k)
-        {
-            const int index = static_cast<int>(vertices.size());
-            outline.insert(outline.begin(), index);
-            vertices.push_back(secondColumn[k]);
-        }
-        m_pendingPolygons.push_back(outline);
     }
     else
     {
@@ -1472,6 +1483,13 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
         unsigned int nextRow = 1;
         for (unsigned int i = 1; i < sampleCount; ++i)
         {
+            if (i == sections[section])
+            {
+                ++section;
+                sectionStart = i;
+                nextRow = i + 1;
+                continue;
+            }
             bool keep = false;
             for (unsigned int j = nextRow; j <= i; ++j)
             {
@@ -1479,7 +1497,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                 const float d1x = a.x - left[j].position.x;
                 const float d1y = a.y - left[j].position.y;
                 const float d1z = a.z - left[j].position.z;
-                const Vec3& ahead = left[i + 1].position;        // one past the end for the last i
+                const Vec3& ahead = left[i + towards].position;
                 const float ex = ahead.x - a.x;
                 const float ey = ahead.y - a.y;
                 const float ez = ahead.z - a.z;
@@ -1491,7 +1509,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                 const float d2x = b.x - right[j].position.x;
                 const float d2y = b.y - right[j].position.y;
                 const float d2z = b.z - right[j].position.z;
-                const Vec3& aheadRight = right[i + 1].position;
+                const Vec3& aheadRight = right[i + towards].position;
                 const float fx = aheadRight.x - b.x;
                 const float fy = aheadRight.y - b.y;
                 const float fz = aheadRight.z - b.z;
@@ -1506,7 +1524,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
                     break;
                 }
                 const float rightError = lengthSumXZY(c2x, c2y, c2z) / lengthSumXZY(fx, fy, fz);
-                if (m_template->getMaxTesselatedError(0) < rightError || i == sampleCount - 1)
+                if (m_template->getMaxTesselatedError(0) < rightError || i == sections[section] - 1)
                 {
                     keep = true;
                     break;
@@ -1519,7 +1537,7 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             RoadEditableVertex rightVertex = rightSamples[i];
             if (m_noise)
             {
-                const float noiseX = static_cast<float>(i) * 0.1f;
+                const float noiseX = static_cast<float>(i - sectionStart) * 0.1f;
                 leftVertex.position.x = m_noise->sample(noiseX, 0.0f, 0.0f, 0.0f) + leftVertex.position.x;
                 rightVertex.position.x = m_noise->sample(noiseX + 1000.0f, 0.0f, 0.0f, 0.0f)
                                        + rightVertex.position.x;
@@ -1572,6 +1590,8 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             secondAnchor = centreVertex;
             thirdAnchor = rightVertex;
             nextRow = i + 1;
+            if (i == sections[section] - 1)
+                sectionRows.push_back(static_cast<unsigned int>(firstColumn.size()));
         }
 
         // the fade ramps
@@ -1654,40 +1674,71 @@ int RoadEditable::tessellate(std::vector<RoadEditableVertex>& vertices, std::vec
             }
             return static_cast<int>(4u * ((static_cast<unsigned int>(vertices.size()) - 2u) / 3u));
         }
-
-        RoadPolygon leftHalf;
-        RoadPolygon rightHalf;
-        for (unsigned int k = 0; k < firstColumn.size(); ++k)
-        {
-            const int index = static_cast<int>(vertices.size());
-            leftHalf.push_back(index);
-            vertices.push_back(firstColumn[k]);
-        }
-        for (unsigned int k = 0; k < secondColumn.size(); ++k)
-        {
-            const int index = static_cast<int>(vertices.size());
-            leftHalf.insert(leftHalf.begin(), index);
-            const int sameIndex = static_cast<int>(vertices.size());
-            rightHalf.push_back(sameIndex);
-            vertices.push_back(secondColumn[k]);
-        }
-        for (unsigned int k = 0; k < thirdColumn.size(); ++k)
-        {
-            const int index = static_cast<int>(vertices.size());
-            rightHalf.insert(rightHalf.begin(), index);
-            vertices.push_back(thirdColumn[k]);
-        }
-        m_pendingPolygons.push_back(leftHalf);
-        m_pendingPolygons.push_back(rightHalf);
     }
 
     // final road: dice, triangulate, texture, drape
-    const unsigned int start = static_cast<unsigned int>(vertices.size());
-    splitAndTriangulate(vertices, indices);
-    assignTexCoords(firstColumn, secondColumn, thirdColumn, vertices, start, 0);
-    if (mirror0 || mirror1)
-        assignTexCoords(secondColumn, thirdColumn, firstColumn, vertices, start, 0);
-    assignTexCoords(firstColumn, secondColumn, thirdColumn, vertices, start, (mirror0 || mirror1) ? 2 : 1);
+    for (unsigned int s = 0; s < sectionRows.size(); ++s)
+    {
+        // a section begins on the last row of the one before
+        const unsigned int from = s ? sectionRows[s - 1] - 1 : 0;
+        const auto rowsOf = [&](const std::vector<RoadEditableVertex>& column) {
+            return column.empty() ? column
+                                  : std::vector<RoadEditableVertex>(column.begin() + from, column.begin() + sectionRows[s]);
+        };
+        const std::vector<RoadEditableVertex> firstRows = rowsOf(firstColumn);
+        const std::vector<RoadEditableVertex> secondRows = rowsOf(secondColumn);
+        const std::vector<RoadEditableVertex> thirdRows = rowsOf(thirdColumn);
+        if (thirdRows.empty())
+        {
+            RoadPolygon outline;
+            for (unsigned int k = 0; k < firstRows.size(); ++k)
+            {
+                const int index = static_cast<int>(vertices.size());
+                outline.push_back(index);
+                vertices.push_back(firstRows[k]);
+            }
+            for (unsigned int k = 0; k < secondRows.size(); ++k)
+            {
+                const int index = static_cast<int>(vertices.size());
+                outline.insert(outline.begin(), index);
+                vertices.push_back(secondRows[k]);
+            }
+            m_pendingPolygons.push_back(outline);
+        }
+        else
+        {
+            RoadPolygon leftHalf;
+            RoadPolygon rightHalf;
+            for (unsigned int k = 0; k < firstRows.size(); ++k)
+            {
+                const int index = static_cast<int>(vertices.size());
+                leftHalf.push_back(index);
+                vertices.push_back(firstRows[k]);
+            }
+            for (unsigned int k = 0; k < secondRows.size(); ++k)
+            {
+                const int index = static_cast<int>(vertices.size());
+                leftHalf.insert(leftHalf.begin(), index);
+                const int sameIndex = static_cast<int>(vertices.size());
+                rightHalf.push_back(sameIndex);
+                vertices.push_back(secondRows[k]);
+            }
+            for (unsigned int k = 0; k < thirdRows.size(); ++k)
+            {
+                const int index = static_cast<int>(vertices.size());
+                rightHalf.insert(rightHalf.begin(), index);
+                vertices.push_back(thirdRows[k]);
+            }
+            m_pendingPolygons.push_back(leftHalf);
+            m_pendingPolygons.push_back(rightHalf);
+        }
+        const unsigned int start = static_cast<unsigned int>(vertices.size());
+        splitAndTriangulate(vertices, indices);
+        assignTexCoords(firstRows, secondRows, thirdRows, vertices, start, 0);
+        if (mirror0 || mirror1)
+            assignTexCoords(secondRows, thirdRows, firstRows, vertices, start, 0);
+        assignTexCoords(firstRows, secondRows, thirdRows, vertices, start, (mirror0 || mirror1) ? 2 : 1);
+    }
 
     world::IHeightmapCluster* const cluster = static_cast<world::IHeightmapCluster*>(static_cast<void*>(
         ::dice::hfe::classManager->getSingleton(::renddx9abi::HostString("HeightmapCluster"))));   // +0x48

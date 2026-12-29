@@ -527,6 +527,12 @@ double TerrainEditing::savedHeight(float x, float z) const
     return c->getHeightInWorldCoords(x, z);
 }
 
+bool TerrainEditing::heightMoved(float x, float z) const
+{
+    IHeightmapCluster* const c = cluster();
+    return c && savedHeight(x, z) != c->getHeightInWorldCoords(x, z);
+}
+
 std::vector<TerrainEditing::Sector> TerrainEditing::sectors() const
 {
     std::vector<Sector> out;

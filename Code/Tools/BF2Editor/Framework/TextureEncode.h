@@ -21,6 +21,10 @@ DdsImage halveBox(const DdsImage& image);
 // from the one before by the box filter.
 std::string encodeDxt1(const DdsImage& image, bool mipmaps);
 
+// One level's DXT5 blocks of `image`, without a header, and the header of a DXT5 file with `levels` levels.
+std::string encodeDxt5Level(const DdsImage& image);
+std::string dxt5Header(int width, int height, int levels);
+
 // A 16-bit R5G6B5 DDS of `image` without mips, each channel rounded to its bits.
 std::string encodeR5G6B5(const DdsImage& image);
 

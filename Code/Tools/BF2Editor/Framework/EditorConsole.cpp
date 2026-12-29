@@ -1271,6 +1271,30 @@ void undergrowthType(int id, const std::string& type, const std::string& key, co
         logLine(LogLevel::Info, "undergrowth: %s", r.c_str());
 }
 
+std::string undergrowthAddMaterial(const std::string& name, int id)
+{
+    std::string r;
+    return answered(g_commands->addUndergrowthMaterial(id, name, r), r);
+}
+
+std::string undergrowthRemoveMaterial(int id)
+{
+    std::string r;
+    return answered(g_commands->removeUndergrowthMaterial(id, r), r);
+}
+
+std::string undergrowthAddType(int id, const std::string& type)
+{
+    std::string r;
+    return answered(g_commands->addUndergrowthType(id, type, r), r);
+}
+
+std::string undergrowthRemoveType(int id, const std::string& type)
+{
+    std::string r;
+    return answered(g_commands->removeUndergrowthType(id, type, r), r);
+}
+
 std::string undergrowthApplyConfig(int id, const std::string& state)
 {
     std::string error;
@@ -2725,6 +2749,10 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyChange, undergrowthApply, std::string, g_co
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(setting, undergrowthSetting, std::string, g_commands != 0, std::string, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(materialHeight, undergrowthMaterialHeight, std::string, g_commands != 0, int, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_4(type, undergrowthType, g_commands != 0, int, std::string, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(addMaterial, undergrowthAddMaterial, std::string, g_commands != 0, std::string, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(removeMaterial, undergrowthRemoveMaterial, std::string, g_commands != 0, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(addType, undergrowthAddType, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(removeType, undergrowthRemoveType, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyConfig, undergrowthApplyConfig, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
 
 BF2_CONSOLE_OBJECT("EditorOvergrowth", 2, 0)

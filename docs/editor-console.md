@@ -394,8 +394,14 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
 EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z> | erase <x> <z>
               (the density map, Undergrowth.raw; applyChange <id> <before|after> is the replay) |
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
+              | addMaterial <name> <id> | removeMaterial <id> | addType <id> <type> | removeType <id> <type>
               (Undergrowth.cfg, and Undergrowth.dat, which the game reads the plants from; applyConfig <id>
-              <before|after> is the replay). The view grows each of these edits at once.
+              <before|after> is the replay). The view grows each of these edits at once. A new type is empty and
+              grows once it has a mesh or a texture: type keys mesh and texture take the name of a file in
+              bf2editor/Content/Terrain/Undergrowth (.obj, .dds) without its extension, or - for none; without a
+              mesh the type is two crossed quads of crossSize <width/height>. A texture the level's
+              UndergrowthAtlas does not have is added, the atlas packed again and saved with the level. A
+              removed material's painted places keep its number.
 
 EditorOvergrowth.info | set <setting> <value> | addMaterial <name> <id> | removeMaterial <id> |
               addType <id> <type> <geometry> | removeType <id> <type> | type <id> <type> <key> <value>

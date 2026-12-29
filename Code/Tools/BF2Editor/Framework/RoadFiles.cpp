@@ -384,6 +384,29 @@ bool compiledMeshIsRoad(const std::string& mesh, const std::string& name)
     return path.size() == tail.size() || path[path.size() - tail.size() - 1] == '/';
 }
 
+int compiledRoadBlock(const CompiledRoadsFile& file, const std::string& name)
+{
+    for (size_t b = 0; b < file.blocks.size(); ++b)
+        if (compiledMeshIsRoad(file.blocks[b].mesh, name))
+            return static_cast<int>(b);
+    return -1;
+}
+
+void mergeCompiledRoads(CompiledRoadsFile& file, const CompiledRoadsFile& fresh, const std::vector<std::string>& names)
+{
+    for (size_t n = 0; n < names.size(); ++n)
+    {
+        const int from = compiledRoadBlock(fresh, names[n]);
+        const int to = compiledRoadBlock(file, names[n]);
+        if (from < 0)
+            continue;
+        if (to < 0)
+            file.blocks.push_back(fresh.blocks[from]);
+        else
+            file.blocks[to] = fresh.blocks[from];
+    }
+}
+
 bool readRoadMeshInfo(const std::string& data, RoadMeshInfo& info, std::string& error)
 {
     info = RoadMeshInfo();

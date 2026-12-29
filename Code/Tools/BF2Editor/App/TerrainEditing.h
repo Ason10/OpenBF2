@@ -127,6 +127,8 @@ public:
     bool changedSinceSave() const;
     // The cluster's height at world (x, z) as it was then, for a place on the tiles' sample grids; and the sea level.
     double savedHeight(float x, float z) const;
+    // The ground at a world position is not where the open or the last save had it.
+    bool heightMoved(float x, float z) const;
     float savedSeaLevel() const { return m_savedSeaLevel; }
 
     // The surrounding terrain (census §10)

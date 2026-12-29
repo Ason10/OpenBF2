@@ -4,6 +4,7 @@
 
 #include "App/EditSession.h"
 #include "App/MaterialDocuments.h"
+#include "App/StagingFolder.h"
 #include "Framework/EditorLog.h"
 
 #include "Game/Objects/IObjectTemplate.h"
@@ -34,6 +35,7 @@ enum class Kind
     Template,       // `filter`: the class names, blank-separated
     Vehicle,        // what an object spawner can make
     Overgrowth,     // the objects that can grow as overgrowth
+    Undergrowth,    // `filter`: the extension of the files in the retail editor's undergrowth folder
     Material
 };
 
@@ -55,6 +57,8 @@ const Spec kSpecs[] = {
     { "detonation.endeffecttemplate", Kind::Template, "EffectBundle Bundle" },
     { "objecttemplate", Kind::Vehicle, "" },
     { "overgrowth geometry", Kind::Overgrowth, "" },
+    { "undergrowth mesh", Kind::Undergrowth, ".obj" },
+    { "undergrowth texture", Kind::Undergrowth, ".dds" },
     { "material", Kind::Material, "" },
     { "armor.explosionmaterial", Kind::Material, "" },
 };
@@ -192,6 +196,24 @@ void fill(const Spec& spec, EditSession& session)
             g_choices.push_back(choice);
         }
     }
+    else if (spec.kind == Kind::Undergrowth)
+    {
+        Choice none;
+        none.label = "(none)";
+        none.value = "-";
+        g_choices.push_back(none);
+        std::vector<std::string> files;
+        listFolderFiles("bf2editor/Content/Terrain/Undergrowth", "", files);
+        for (size_t i = 0; i < files.size(); ++i)
+        {
+            const size_t dot = files[i].find_last_of('.');
+            if (dot == std::string::npos || lowered(files[i].substr(dot)) != spec.filter)
+                continue;
+            Choice choice;
+            choice.label = choice.value = files[i].substr(0, dot);
+            g_choices.push_back(choice);
+        }
+    }
     else if (spec.kind == Kind::Vehicle)
     {
         const std::vector<std::string> vehicles = EditSession::vehicleTemplates();
@@ -244,6 +266,7 @@ bool button(const char* id, const std::string& property, const std::string& valu
     ImGui::SetItemTooltip(spec->kind == Kind::File ? "Pick a %s file of the mod's Objects"
                           : spec->kind == Kind::Template ? "Pick a template (%s)"
                           : spec->kind == Kind::Overgrowth ? "Pick an object that can grow%s"
+                          : spec->kind == Kind::Undergrowth ? "Pick a %s file of bf2editor/Content/Terrain/Undergrowth"
                           : spec->kind == Kind::Vehicle ? "Pick a vehicle%s" : "Pick a material%s",
                           spec->filter);
     // A popup sizes itself to what it holds, so the list has a size of its own.

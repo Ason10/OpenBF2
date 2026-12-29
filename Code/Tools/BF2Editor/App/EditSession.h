@@ -21,6 +21,7 @@
 #include "Framework/ObjectLibrary.h"
 #include "Framework/OvergrowthScript.h"
 #include "Framework/SavePlan.h"
+#include "Framework/UndergrowthAtlas.h"
 #include "Framework/UndergrowthConfig.h"
 #include "Framework/UndergrowthData.h"
 #include "Framework/UndergrowthMap.h"
@@ -829,8 +830,15 @@ public:
     float undergrowthScale() const { return m_terrain.spacing(); }
     bool undergrowthChanged() const;
     void planUndergrowth(SavePlan& plan);
-    // Edits supported Undergrowth.cfg values with undoable text snapshots. Adding materials,
-    // types, meshes, or textures requires atlas/data generation that is not implemented.
+    // Edits of Undergrowth.cfg, undoable by text snapshots. Each also bakes what the plants need: a mesh from its .obj,
+    // and the atlas packed again when a type takes a texture it does not have. Refused, with nothing changed, when a
+    // mesh or texture cannot be read.
+    bool addUndergrowthMaterial(int id, const std::string& name, std::string& result);
+    bool removeUndergrowthMaterial(int id, std::string& result);
+    bool addUndergrowthType(int id, const std::string& type, std::string& result);
+    bool removeUndergrowthType(int id, const std::string& type, std::string& result);
+    // Whether a new overgrowth or undergrowth material or type can have the name.
+    static bool validGrowthName(const std::string& name, std::string& error);
     bool setUndergrowthSetting(const std::string& key, float value, std::string& result);
     bool setUndergrowthMaterialHeight(int id, float value, std::string& result);
     bool setUndergrowthTypeProperty(int id, const std::string& type, const std::string& key, const std::string& value,
@@ -1569,6 +1577,7 @@ private:
     // Undergrowth (App/EditSessionUndergrowth.cpp).
     bool loadUndergrowth(std::string& error);
     void growUndergrowth();
+    bool bakeUndergrowth(std::string& error);
     UndergrowthMap                m_undergrowth;
     UndergrowthConfig             m_undergrowthConfig;
     std::string                   m_undergrowthSaved;       // the map as read or last saved
@@ -1584,6 +1593,9 @@ private:
     int                           m_nextUndergrowthChange;
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved
     UndergrowthData               m_undergrowthData;            // not loaded: a level without Undergrowth.dat
+    UndergrowthAtlas              m_undergrowthAtlas;
+    int                           m_undergrowthAtlasEdits = 0;  // how often it was packed again
+    int                           m_undergrowthAtlasSaved = 0;
     std::string                   m_undergrowthStaging;         // the renderer reads the edited files from here
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);

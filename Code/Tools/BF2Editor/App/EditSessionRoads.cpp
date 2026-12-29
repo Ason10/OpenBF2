@@ -1079,7 +1079,12 @@ bool EditSession::setRoadTool(bool active, std::string& result)
 
 void EditSession::planRoads(SavePlan& plan, bool force)
 {
-    if (!m_roads.isOpen() || (!m_roads.changed() && !(force && m_roads.hasEditableRoads())))
+    if (!m_roads.isOpen())
+        return;
+    std::set<std::string> groundMoved;
+    if (m_terrain.changedSinceSave())
+        groundMoved = m_roads.roadsWhere([this](float x, float z) { return m_terrain.heightMoved(x, z); });
+    if (!m_roads.changed() && groundMoved.empty() && !(force && m_roads.hasEditableRoads()))
         return;
     SavePart& part = plan.part("roads");
     if (!m_document || !m_document->isOpen())
@@ -1089,7 +1094,7 @@ void EditSession::planRoads(SavePlan& plan, bool force)
     }
     std::vector<std::pair<std::string, std::string> > levelFiles, templateFiles;
     std::string staged;
-    if (!m_roads.stageSave(m_document->levelDirectory(), force, levelFiles, templateFiles, staged))
+    if (!m_roads.stageSave(m_document->levelDirectory(), force, groundMoved, levelFiles, templateFiles, staged))
     {
         part.refuse("roads: " + staged);
         return;

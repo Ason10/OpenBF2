@@ -54,6 +54,8 @@ set(bf2_editor_framework_sources
     "${BF2_EDITOR_ROOT}/Framework/OvergrowthScript.h"
     "${BF2_EDITOR_ROOT}/Framework/UndergrowthConfig.cpp"
     "${BF2_EDITOR_ROOT}/Framework/UndergrowthConfig.h"
+    "${BF2_EDITOR_ROOT}/Framework/UndergrowthAtlas.cpp"
+    "${BF2_EDITOR_ROOT}/Framework/UndergrowthAtlas.h"
     "${BF2_EDITOR_ROOT}/Framework/UndergrowthData.cpp"
     "${BF2_EDITOR_ROOT}/Framework/UndergrowthData.h"
     "${BF2_EDITOR_ROOT}/Framework/UndergrowthMap.cpp"

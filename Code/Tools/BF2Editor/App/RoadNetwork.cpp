@@ -171,6 +171,19 @@ void makeFolders(const std::string& path)
             CreateDirectoryA(path.substr(0, i).c_str(), 0);
 }
 
+// The road writers' text with the line ends of the level's other scripts.
+std::string withCrLf(const std::string& text)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        if (text[i] == '\n')
+            out += '\r';
+        out += text[i];
+    }
+    return out;
+}
+
 bool writeWhole(const std::string& path, const std::string& data)
 {
     makeFolders(path);
@@ -375,6 +388,25 @@ std::vector<RoadArea> RoadNetwork::changedRoadAreas() const
         areas.insert(areas.end(), now.begin(), now.end());
     }
     return areas;
+}
+
+std::set<std::string> RoadNetwork::roadsWhere(const std::function<bool(float x, float z)>& test) const
+{
+    const auto covers = [&test](const RoadArea& area) {
+        for (float x = -area.radius; x <= area.radius; x += 1.0f)
+            for (float z = -area.radius; z <= area.radius; z += 1.0f)
+                if (test(area.x + x, area.z + z))
+                    return true;
+        return false;
+    };
+    std::set<std::string> names;
+    for (size_t r = 0; r < m_roads.size(); ++r)
+    {
+        const std::vector<RoadArea> areas = roadAreas(m_roads[r].name);
+        if (std::any_of(areas.begin(), areas.end(), covers))
+            names.insert(m_roads[r].name);
+    }
+    return names;
 }
 
 RoadNetwork::Road* RoadNetwork::findRoad(const std::string& name)
@@ -786,7 +818,10 @@ bool RoadNetwork::roadRow(const ConsoleRow& row, std::string& result)
             road->object->invalidate();
     }
     if (!m_loading)
+    {
+        noteRoadChange(road->name);
         m_changed = true;
+    }
     return true;
 }
 
@@ -878,7 +913,10 @@ bool RoadNetwork::templateRow(const ConsoleRow& row, std::string& result)
             const std::vector<std::string> users = roadsWithTemplate(entry->name);
             for (size_t r = 0; r < users.size(); ++r)
                 if (Road* road = findRoad(users[r]))
+                {
+                    noteRoadChange(road->name);
                     road->object->invalidate();
+                }
         }
     return true;
 }
@@ -918,7 +956,10 @@ bool RoadNetwork::textureRow(const ConsoleRow& row, std::string& result)
             const std::vector<std::string> users = roadsWithTemplate(entry->name);
             for (size_t r = 0; r < users.size(); ++r)
                 if (Road* road = findRoad(users[r]))
+                {
+                    noteRoadChange(road->name);
                     road->object->setTemplate(entry->object);     // its textures again, and a rebuild
+                }
         }
     return true;
 }
@@ -1358,7 +1399,7 @@ std::string RoadNetwork::describe() const
 
 // ---- saving ----------------------------------------------------------------------------------------------------------
 
-bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
+bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const std::set<std::string>& groundMoved,
                             std::vector<std::pair<std::string, std::string> >& levelFiles,
                             std::vector<std::pair<std::string, std::string> >& templateFiles, std::string& result)
 {
@@ -1371,7 +1412,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
         result = "no level's roads are open";
         return false;
     }
-    if (!m_changed && !(force && hasEditableRoads()))
+    if (!m_changed && groundMoved.empty() && !(force && hasEditableRoads()))
         return true;
     if (!settings || !io::fileManager)
     {
@@ -1440,8 +1481,8 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
     // [CHOSEN] a level that never had the files and has no spline left gets none (retail wrote them empty).
     if (m_hadFiles || !splines.empty())
     {
-        if (!writeWhole(level + "Editor/Splines.con", splinesConText(splines))
-            || !writeWhole(level + "Editor/Roads.con", roadsConText(roads)))
+        if (!writeWhole(level + "Editor/Splines.con", withCrLf(splinesConText(splines)))
+            || !writeWhole(level + "Editor/Roads.con", withCrLf(roadsConText(roads))))
         {
             result = "could not write the staged Editor/Splines.con, Editor/Roads.con";
             return false;
@@ -1449,6 +1490,18 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
         levelFiles.push_back(std::make_pair(level + "Editor/Splines.con", std::string("Editor/Splines.con")));
         levelFiles.push_back(std::make_pair(level + "Editor/Roads.con", std::string("Editor/Roads.con")));
     }
+
+    // A road that was not changed, on ground that did not move, keeps its mesh and its entry; `force` compiles them all.
+    std::string existing;
+    if (!readWhole(levelDirectory + "CompiledRoads.con", existing))
+        readEngineFile(m_levelPath + "CompiledRoads.con", existing);
+    CompiledRoadsFile merged = parseCompiledRoads(existing);
+    if (existing.empty())
+        merged.newline = "\n";
+    const auto needsCompile = [&](const std::string& name) {
+        return force || m_changedRoads.count(name) || groundMoved.count(name) || compiledRoadBlock(merged, name) < 0
+               || !io::fileManager->fileExists(m_levelPath + "Roads/" + name + "_compiled.mesh");
+    };
 
     // The roads compiled by the renderer into the staging folder: each appends its entry to the staged
     // CompiledRoads.con (opened for append: it must exist) and writes Roads/<road>_compiled.mesh.
@@ -1468,6 +1521,8 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
         for (size_t r = 0; r < roads.size(); ++r)
         {
             Road* const road = findRoad(roads[r].name);
+            if (road && !needsCompile(road->name))
+                continue;
             if (road && road->object->compile(levelArgument))
                 compiled.push_back(road->name);
             else
@@ -1493,33 +1548,16 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
         levelFiles.push_back(std::make_pair(mesh, "Roads/" + compiled[c] + "_compiled.mesh"));
     }
 
-    // CompiledRoads.con: the level's own entries, less those of the roads this editor makes (loaded or new), then ours.
-    std::string existing;
-    if (!readWhole(levelDirectory + "CompiledRoads.con", existing))
-        readEngineFile(m_levelPath + "CompiledRoads.con", existing);
-    CompiledRoadsFile merged = parseCompiledRoads(existing);
-    if (existing.empty())
-        merged.newline = "\n";
-    std::set<std::string, NoCase> editable = m_loadedRoads;
-    for (size_t r = 0; r < m_roads.size(); ++r)
-        editable.insert(m_roads[r].name);
-    size_t kept = 0;
-    for (size_t b = 0; b < merged.blocks.size();)
-    {
-        bool editableBlock = false;
-        for (std::set<std::string, NoCase>::const_iterator it = editable.begin(); it != editable.end() && !editableBlock;
-             ++it)
-            editableBlock = compiledMeshIsRoad(merged.blocks[b].mesh, *it);
-        if (editableBlock)
+    // CompiledRoads.con: the level's own entries, less those of the roads that are gone or have no geometry, with ours.
+    std::vector<std::string> gone = skipped;
+    for (std::set<std::string, NoCase>::const_iterator it = m_loadedRoads.begin(); it != m_loadedRoads.end(); ++it)
+        if (!findRoad(*it))
+            gone.push_back(*it);
+    for (size_t g = 0; g < gone.size(); ++g)
+        for (int b = compiledRoadBlock(merged, gone[g]); b >= 0; b = compiledRoadBlock(merged, gone[g]))
             merged.blocks.erase(merged.blocks.begin() + b);
-        else
-        {
-            ++b;
-            ++kept;
-        }
-    }
-    const CompiledRoadsFile fresh = parseCompiledRoads(ours);
-    merged.blocks.insert(merged.blocks.end(), fresh.blocks.begin(), fresh.blocks.end());
+    mergeCompiledRoads(merged, parseCompiledRoads(ours), compiled);
+    const size_t kept = merged.blocks.size() - compiled.size();
     if (!writeWhole(stagedCompiled, compiledRoadsText(merged)))
     {
         result = "could not write " + stagedCompiled;

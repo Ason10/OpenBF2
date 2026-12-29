@@ -711,10 +711,10 @@ void ClassicLayout::tweakUndergrowth(EditSession& session)
         }
         else if (m_target == Target::UndergrowthType && type)
         {
-            const struct { const char* label; const char* key; std::string value; Kind kind; } rows[] = {
-                { "Mesh", 0, type->mesh, Kind::Text },
-                { "Texture", 0, type->texture, Kind::Text },
-                { "CrossSize", 0, pairText(type->crossSize), Kind::Numbers },
+            const struct { const char* label; const char* key; std::string value; Kind kind; const char* picker; } rows[] = {
+                { "Mesh", "mesh", type->mesh, Kind::Text, "undergrowth mesh" },
+                { "Texture", "texture", type->texture, Kind::Text, "undergrowth texture" },
+                { "CrossSize", "crossSize", pairText(type->crossSize), Kind::Numbers },
                 { "RandomSizeScale", "randomSizeScale", pairText(type->randomSizeScale), Kind::Numbers },
                 { "Density", "density", formatConsoleFloat(type->density), Kind::Number },
                 { "Variation", "variation", formatConsoleFloat(type->variation), Kind::Number },
@@ -723,8 +723,8 @@ void ClassicLayout::tweakUndergrowth(EditSession& session)
                 { "SwayScale", "typeSwayScale", formatConsoleFloat(type->typeSwayScale), Kind::Number },
             };
             for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i)
-                if (grid.row(rows[i].label, rows[i].label, rows[i].value, rows[i].kind, typed, !rows[i].key))
-                    line = "EditorUndergrowth.type " + id + " " + type->name + " " + rows[i].key + " " + typed;
+                if (grid.row(rows[i].label, rows[i].picker ? rows[i].picker : rows[i].label, rows[i].value, rows[i].kind, typed))
+                    line = "EditorUndergrowth.type " + id + " " + type->name + " " + rows[i].key + " " + (typed.empty() ? "-" : typed);
         }
     }
     grid.end();

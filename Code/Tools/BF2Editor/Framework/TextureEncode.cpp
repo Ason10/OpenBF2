@@ -12,13 +12,16 @@ namespace bf2editor
 namespace
 {
 
+const unsigned kDxt1 = 0x31545844;
+const unsigned kDxt5 = 0x35545844;
+
 void putU32(std::string& out, unsigned value)
 {
     out.append(reinterpret_cast<const char*>(&value), 4);
 }
 
 // nvdxt's header: the linear size always set, the mip count and the complex caps only with a chain.
-std::string ddsHeader(int width, int height, bool dxt1, unsigned linearSize, int mipLevels)
+std::string ddsHeader(int width, int height, unsigned fourCC, unsigned linearSize, int mipLevels)
 {
     std::string out("DDS ");
     putU32(out, 124);
@@ -31,12 +34,12 @@ std::string ddsHeader(int width, int height, bool dxt1, unsigned linearSize, int
     for (int i = 0; i < 11; ++i)
         putU32(out, 0);
     putU32(out, 32);
-    putU32(out, dxt1 ? 0x4u : 0x40u);
-    putU32(out, dxt1 ? 0x31545844u : 0u);               // "DXT1"
-    putU32(out, dxt1 ? 0u : 16u);
-    putU32(out, dxt1 ? 0u : 0xF800u);
-    putU32(out, dxt1 ? 0u : 0x07E0u);
-    putU32(out, dxt1 ? 0u : 0x001Fu);
+    putU32(out, fourCC ? 0x4u : 0x40u);
+    putU32(out, fourCC);
+    putU32(out, fourCC ? 0u : 16u);
+    putU32(out, fourCC ? 0u : 0xF800u);
+    putU32(out, fourCC ? 0u : 0x07E0u);
+    putU32(out, fourCC ? 0u : 0x001Fu);
     putU32(out, 0);
     putU32(out, mipLevels ? 0x401008u : 0x1000u);
     for (int i = 0; i < 4; ++i)
@@ -234,11 +237,36 @@ void encodeBlock(const unsigned texels[16], unsigned char out[8])
     storeBlock(bestC0, bestC1, bestIndices, out);
 }
 
-std::string dxt1Level(const DdsImage& image)
+// The alpha half of a DXT5 block: the block's range in eight even steps.
+void encodeAlpha(const unsigned texels[16], unsigned char out[8])
+{
+    int low = 255, high = 0;
+    for (int i = 0; i < 16; ++i)
+    {
+        const int a = static_cast<int>(texels[i] >> 24);
+        low = a < low ? a : low;
+        high = a > high ? a : high;
+    }
+    static const unsigned kIndexOfStep[8] = { 1, 7, 6, 5, 4, 3, 2, 0 };
+    unsigned long long bits = 0;
+    for (int i = 0; i < 16 && high > low; ++i)
+    {
+        const int above = static_cast<int>(texels[i] >> 24) - low;
+        const int step = (above * 7 * 2 + (high - low)) / (2 * (high - low));
+        bits |= static_cast<unsigned long long>(kIndexOfStep[step]) << (3 * i);
+    }
+    out[0] = static_cast<unsigned char>(high);
+    out[1] = static_cast<unsigned char>(low);
+    for (int i = 0; i < 6; ++i)
+        out[2 + i] = static_cast<unsigned char>(bits >> (8 * i));
+}
+
+std::string encodeLevel(const DdsImage& image, bool alpha)
 {
     const int blocksX = (image.width + 3) / 4;
     const int blocksY = (image.height + 3) / 4;
-    std::string out(static_cast<size_t>(blocksX) * blocksY * 8, '\0');
+    const size_t blockBytes = alpha ? 16 : 8;
+    std::string out(static_cast<size_t>(blocksX) * blocksY * blockBytes, '\0');
     for (int by = 0; by < blocksY; ++by)
     {
         for (int bx = 0; bx < blocksX; ++bx)
@@ -253,7 +281,11 @@ std::string dxt1Level(const DdsImage& image)
                     texels[y * 4 + x] = image.pixels[static_cast<size_t>(sy) * image.width + sx];
                 }
             }
-            encodeBlock(texels, reinterpret_cast<unsigned char*>(&out[(static_cast<size_t>(by) * blocksX + bx) * 8]));
+            unsigned char* const block =
+                reinterpret_cast<unsigned char*>(&out[(static_cast<size_t>(by) * blocksX + bx) * blockBytes]);
+            if (alpha)
+                encodeAlpha(texels, block);
+            encodeBlock(texels, block + blockBytes - 8);
         }
     }
     return out;
@@ -299,22 +331,32 @@ std::string encodeDxt1(const DdsImage& image, bool mipmaps)
     if (mipmaps)
         for (int w = image.width, h = image.height; w > 1 || h > 1; w = w > 1 ? w / 2 : 1, h = h > 1 ? h / 2 : 1)
             ++levels;
-    std::string out = ddsHeader(image.width, image.height, true,
+    std::string out = ddsHeader(image.width, image.height, kDxt1,
                                 static_cast<unsigned>(((image.width + 3) / 4) * ((image.height + 3) / 4) * 8),
                                 mipmaps ? levels : 0);
     DdsImage level = image;
     for (int i = 0; i < levels; ++i)
     {
-        out += dxt1Level(level);
+        out += encodeLevel(level, false);
         if (i + 1 < levels)
             level = halveBox(level);
     }
     return out;
 }
 
+std::string encodeDxt5Level(const DdsImage& image)
+{
+    return encodeLevel(image, true);
+}
+
+std::string dxt5Header(int width, int height, int levels)
+{
+    return ddsHeader(width, height, kDxt5, static_cast<unsigned>(((width + 3) / 4) * ((height + 3) / 4) * 16), levels);
+}
+
 std::string encodeR5G6B5(const DdsImage& image)
 {
-    std::string out = ddsHeader(image.width, image.height, false, static_cast<unsigned>(image.width * image.height * 2), 0);
+    std::string out = ddsHeader(image.width, image.height, 0, static_cast<unsigned>(image.width * image.height * 2), 0);
     out.reserve(out.size() + image.pixels.size() * 2);
     for (size_t i = 0; i < image.pixels.size(); ++i)
     {

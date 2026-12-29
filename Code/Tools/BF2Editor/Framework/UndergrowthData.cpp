@@ -4,7 +4,10 @@
 #include "Framework/UndergrowthConfig.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstring>
+#include <sstream>
 
 namespace bf2editor
 {
@@ -14,9 +17,10 @@ namespace
 
 const unsigned int kVersion = 2;
 
-// A vertex of the file; the texture coordinates and the bytes between are left as they are.
+// A vertex of the file; the bytes named here are the ones the editor writes.
 const size_t kVertexSize = 24;
 const size_t kVertexY = 4;
+const size_t kVertexCoordinates = 12;
 const size_t kVertexColorScale = 17;
 const size_t kVertexSway = 20;
 
@@ -83,6 +87,17 @@ void appendBlock(std::string& out, const std::string& bytes, size_t itemSize)
     out += bytes;
 }
 
+// A vertex of the file without its two baked values; the atlas coordinates are in 1/32767 of the page.
+std::string vertexBytes(const float position[3], float u, float v)
+{
+    std::string out;
+    append(out, position, 12);
+    const short coordinates[2] = { static_cast<short>(u * 32767.0f), static_cast<short>(v * 32767.0f) };
+    append(out, coordinates, 4);
+    out.resize(kVertexSize, '\0');
+    return out;
+}
+
 bool sameName(const std::string& a, const std::string& b)
 {
     return _stricmp(a.c_str(), b.c_str()) == 0;
@@ -137,6 +152,9 @@ bool UndergrowthData::parse(const std::string& bytes, std::string& error)
         return false;
     }
     m_materials.swap(materials);
+    m_baked.clear();
+    for (size_t m = 0; m < m_materials.size(); ++m)
+        m_baked.insert(m_baked.end(), m_materials[m].types.begin(), m_materials[m].types.end());
     m_loaded = true;
     return true;
 }
@@ -175,22 +193,78 @@ std::string UndergrowthData::render() const
     return out;
 }
 
-bool UndergrowthData::apply(const UndergrowthConfig& config, std::string& error)
+std::string UndergrowthData::textureOf(const UndergrowthType& type)
 {
-    std::vector<Material> materials = m_materials;
-    bool same = m_loaded && materials.size() == config.materials.size();
-    for (size_t m = 0; same && m < materials.size(); ++m)
+    return type.texture.empty() ? type.mesh : type.texture;
+}
+
+// The type of the file with the same mesh and texture: the one of the same material and name before any other.
+const UndergrowthData::Type* UndergrowthData::baked(const UndergrowthMaterial& material, const UndergrowthType& type) const
+{
+    const auto same = [&](const Type& have) { return sameName(have.mesh, type.mesh) && sameName(have.texture, type.texture); };
+    const auto sameSize = [&](const Type& have) {
+        return !type.mesh.empty() || (have.size[0] == type.crossSize[0] && have.size[1] == type.crossSize[1]);
+    };
+    for (size_t m = 0; m < m_materials.size(); ++m)
+        for (size_t t = 0; m_materials[m].id == material.id && t < m_materials[m].types.size(); ++t)
+            if (sameName(m_materials[m].types[t].name, type.name) && same(m_materials[m].types[t])
+                && sameSize(m_materials[m].types[t]))
+                return &m_materials[m].types[t];
+    for (size_t i = 0; i < m_baked.size(); ++i)
+        if (same(m_baked[i]) && sameSize(m_baked[i]))
+            return &m_baked[i];
+    return 0;
+}
+
+bool UndergrowthData::apply(const UndergrowthConfig& config, const FindTexture& findTexture, const ReadMesh& readMesh,
+                            std::string& error)
+{
+    if (!m_loaded)
+    {
+        error = "the level has no readable Undergrowth.dat";
+        return false;
+    }
+    std::vector<Material> materials;
+    std::vector<Type> added;
+    for (size_t m = 0; m < config.materials.size(); ++m)
     {
         const UndergrowthMaterial& from = config.materials[m];
-        Material& to = materials[m];
-        same = sameName(to.name, from.name) && to.id == from.id && to.types.size() == from.types.size();
+        Material to;
+        to.name = from.name;
+        to.id = from.id;
         to.generalHeight = from.generalHeight;
-        for (size_t t = 0; same && t < to.types.size(); ++t)
+        for (size_t t = 0; t < from.types.size(); ++t)
         {
             const UndergrowthType& source = from.types[t];
-            Type& type = to.types[t];
-            same = sameName(type.name, source.name) && sameName(type.mesh, source.mesh) && sameName(type.texture, source.texture);
-            const bool vertices = type.terrainColorScale != source.terrainColorScale || type.typeSwayScale != source.typeSwayScale;
+            const Type* const have = baked(from, source);
+            Type type = have ? *have : Type();
+            type.name = source.name;
+            type.mesh = source.mesh;
+            type.texture = source.texture;
+            if (!have)
+            {
+                const std::string texture = textureOf(source);
+                AtlasRect rect;
+                std::string text;
+                std::copy(source.crossSize, source.crossSize + 2, type.size);
+                type.slopeRange[1] = 1.0f;          // any slope
+                if (!texture.empty() && !findTexture(texture, rect))
+                {
+                    error = "the undergrowth atlas has no texture " + texture + ", which the type " + source.name + " needs";
+                    return false;
+                }
+                if (!source.mesh.empty() && !readMesh(source.mesh, text))
+                {
+                    error = "no mesh file " + source.mesh + ".obj for the type " + source.name;
+                    return false;
+                }
+                if (!source.mesh.empty() && !bakeMesh(type, text, rect, error))
+                    return false;
+                if (source.mesh.empty() && !texture.empty())
+                    bakeCross(type, rect);
+            }
+            const bool vertices = !have || type.terrainColorScale != source.terrainColorScale
+                                  || type.typeSwayScale != source.typeSwayScale;
             std::copy(source.randomSizeScale, source.randomSizeScale + 2, type.randomSizeScale);
             type.density = source.density;
             type.variation = source.variation;
@@ -199,15 +273,143 @@ bool UndergrowthData::apply(const UndergrowthConfig& config, std::string& error)
             type.skew = source.skew ? 1 : 0;
             if (vertices)
                 bakeVertices(type);
+            if (!have)
+                added.push_back(type);
+            to.types.push_back(type);
         }
-    }
-    if (!same)
-    {
-        error = "Undergrowth.dat holds other materials, types, meshes or textures than Undergrowth.cfg";
-        return false;
+        materials.push_back(to);
     }
     m_materials.swap(materials);
+    m_baked.insert(m_baked.end(), added.begin(), added.end());
     return true;
+}
+
+std::vector<std::string> UndergrowthData::missingTextures(const UndergrowthConfig& config, const FindTexture& findTexture) const
+{
+    std::vector<std::string> missing;
+    for (size_t m = 0; m < config.materials.size(); ++m)
+        for (size_t t = 0; t < config.materials[m].types.size(); ++t)
+        {
+            const std::string texture = textureOf(config.materials[m].types[t]);
+            AtlasRect rect;
+            if (!texture.empty() && !baked(config.materials[m], config.materials[m].types[t]) && !findTexture(texture, rect)
+                && std::find_if(missing.begin(), missing.end(), [&](const std::string& a) { return sameName(a, texture); })
+                       == missing.end())
+                missing.push_back(texture);
+        }
+    return missing;
+}
+
+void UndergrowthData::moveTextures(const FindTexture& from, const FindTexture& to)
+{
+    for (size_t m = 0; m < m_materials.size(); ++m)
+        for (size_t t = 0; t < m_materials[m].types.size(); ++t)
+            moveTexture(m_materials[m].types[t], from, to);
+    for (size_t i = 0; i < m_baked.size(); ++i)
+        moveTexture(m_baked[i], from, to);
+}
+
+void UndergrowthData::moveTexture(Type& type, const FindTexture& from, const FindTexture& to)
+{
+    const std::string& texture = type.texture.empty() ? type.mesh : type.texture;
+    AtlasRect was, is;
+    if (texture.empty() || !from(texture, was) || !to(texture, is))
+        return;
+    const float start[2] = { was.u, was.v }, size[2] = { was.width, was.height };
+    const float newStart[2] = { is.u, is.v }, newSize[2] = { is.width, is.height };
+    for (size_t at = kVertexCoordinates; at < type.vertices.size(); at += kVertexSize)
+    {
+        short coordinates[2];
+        std::memcpy(coordinates, &type.vertices[at], 4);
+        for (int k = 0; k < 2; ++k)
+        {
+            const float inside = (coordinates[k] / 32767.0f - start[k]) / size[k];
+            coordinates[k] = static_cast<short>(std::lround((inside * newSize[k] + newStart[k]) * 32767.0f));
+        }
+        std::memcpy(&type.vertices[at], coordinates, 4);
+    }
+}
+
+// The triangles of an .obj, as the renderer's own loader reads them: z turned round, v from the top, equal corners shared.
+bool UndergrowthData::bakeMesh(Type& type, const std::string& text, const AtlasRect& rect, std::string& error)
+{
+    const size_t kMostVertices = 65535;                 // the indices are 16-bit
+    std::vector<std::array<float, 3> > positions;
+    std::vector<std::array<float, 2> > coordinates;
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line))
+    {
+        std::replace(line.begin(), line.end(), '/', ' ');
+        std::istringstream words(line);
+        std::string kind;
+        words >> kind;
+        if (kind == "v")
+        {
+            std::array<float, 3> p = { { 0.0f, 0.0f, 0.0f } };
+            words >> p[0] >> p[1] >> p[2];
+            p[2] = -p[2];
+            positions.push_back(p);
+        }
+        else if (kind == "vt")
+        {
+            std::array<float, 2> c = { { 0.0f, 0.0f } };
+            words >> c[0] >> c[1];
+            c[1] = 1.0f - c[1];
+            coordinates.push_back(c);
+        }
+        else if (kind == "f")
+        {
+            for (int corner = 0; corner < 3; ++corner)
+            {
+                size_t position = 0, coordinate = 0, normal = 0;
+                if (!(words >> position >> coordinate >> normal) || position < 1 || position > positions.size() || coordinate < 1
+                    || coordinate > coordinates.size())
+                {
+                    error = "the mesh " + type.mesh + " has a face without a point, texture point and normal at each corner";
+                    return false;
+                }
+                const std::array<float, 2>& c = coordinates[coordinate - 1];
+                std::string vertex = vertexBytes(positions[position - 1].data(), c[0] * rect.width + rect.u,
+                                                 c[1] * rect.height + rect.v);
+                size_t index = 0;
+                const size_t count = type.vertices.size() / kVertexSize;
+                while (index < count && type.vertices.compare(index * kVertexSize, kVertexSize, vertex) != 0)
+                    ++index;
+                if (index == count)
+                    type.vertices += vertex;
+                if (index >= kMostVertices)
+                {
+                    error = "the mesh " + type.mesh + " has too many points";
+                    return false;
+                }
+                const unsigned short stored = static_cast<unsigned short>(index);
+                append(type.indices, &stored, sizeof(stored));
+            }
+        }
+    }
+    if (type.vertices.empty())
+    {
+        error = "the mesh " + type.mesh + " has no faces";
+        return false;
+    }
+    return true;
+}
+
+// Two upright quads across each other, the type's size wide and high.
+void UndergrowthData::bakeCross(Type& type, const AtlasRect& rect)
+{
+    static const unsigned short kIndices[12] = { 0, 1, 3, 1, 2, 3, 4, 5, 7, 5, 6, 7 };
+    static const float kCorners[4][2] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+    for (int quad = 0; quad < 2; ++quad)
+        for (int i = 0; i < 4; ++i)
+        {
+            const float across = (kCorners[i][0] - 0.5f) * type.size[0];
+            const float position[3] = { quad ? 0.0f : across, kCorners[i][1] * type.size[1], quad ? across : 0.0f };
+            type.vertices += vertexBytes(position, rect.u + kCorners[i][0] * rect.width,
+                                         rect.v + (1.0f - kCorners[i][1]) * rect.height);
+        }
+    append(type.indices, kIndices, sizeof(kIndices));
 }
 
 // The two values the renderer's loader keeps in the vertices: the terrain colour's share, and a sway that grows from none

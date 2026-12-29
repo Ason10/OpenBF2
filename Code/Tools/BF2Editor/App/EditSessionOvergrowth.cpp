@@ -32,14 +32,6 @@ bool isNumber(const std::string& text)
     return !text.empty() && end && *end == 0;
 }
 
-bool validName(const std::string& name, std::string& error)
-{
-    if (!name.empty() && name.find_first_of(" \t\"\\") == std::string::npos)
-        return true;
-    error = "'" + name + "' is not a name: no blanks, quotes or backslashes";
-    return false;
-}
-
 // Whether the renderer can grow the object: it draws the far plants with the object's "_lod" twin.
 bool validGeometry(const std::string& geometry, std::string& error)
 {
@@ -63,6 +55,14 @@ bool setValue(OvergrowthValues& values, const std::string& name, const std::stri
 }
 
 } // namespace
+
+bool EditSession::validGrowthName(const std::string& name, std::string& error)
+{
+    if (!name.empty() && name.find_first_of(" \t\"\\") == std::string::npos)
+        return true;
+    error = "'" + name + "' is not a name: no blanks, quotes or backslashes";
+    return false;
+}
 
 const OvergrowthScript& EditSession::overgrowth()
 {
@@ -152,7 +152,7 @@ bool EditSession::overgrowthCommand(const std::string& action, const std::vector
     OvergrowthMaterial* const material = script.material(id);
     if (action == "addMaterial")
     {
-        if (!validName(args[1], result))
+        if (!validGrowthName(args[1], result))
             return false;
         if (id < 1 || id > kLastOvergrowthMaterial || material)
         {
@@ -188,7 +188,7 @@ bool EditSession::overgrowthCommand(const std::string& action, const std::vector
             type = &material->types[i];
     if (action == "addType")
     {
-        if (!validName(args[1], result) || !validGeometry(args[2], result))
+        if (!validGrowthName(args[1], result) || !validGeometry(args[2], result))
             return false;
         if (type)
         {

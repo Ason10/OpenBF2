@@ -925,14 +925,10 @@ template <class Material>
 void ClassicLayout::growthMaterials(ClassicList& list, const std::vector<Material>& materials, Target material, Target type)
 {
     typedef RetailIcons::Small Icon;
-    const bool overgrowth = type == Target::OvergrowthType;
-    // The undergrowth's materials and types cannot be added or removed yet.
     const auto menu = [&](const char* id, const char* add, GrowthAsk ask, const char* remove, const auto& choose) {
         if (!list.visible() || !ImGui::BeginPopupContextItem(id))
             return;
-        if (!overgrowth)
-            unavailable(add ? add : remove);
-        else if (add && item(add))
+        if (add && item(add))
         {
             choose();
             askGrowth(ask);
@@ -996,28 +992,41 @@ void ClassicLayout::askGrowth(GrowthAsk ask)
     m_newGrowthName[0] = 0;
     m_newGrowthGeometry.clear();
     m_newGrowthId = 1;
-    while (ask == GrowthAsk::AddMaterial && m_newGrowthId < 15 && session()->overgrowth().material(m_newGrowthId))
+    while (ask == GrowthAsk::AddMaterial && m_newGrowthId < 15 && growthNumberTaken(*session(), m_newGrowthId))
         ++m_newGrowthId;
+}
+
+bool ClassicLayout::growthNumberTaken(EditSession& session, int id) const
+{
+    if (m_terrainTool == TerrainTool::Overgrowth)
+        return session.overgrowth().material(id) != 0;
+    const UndergrowthConfig* const config = session.undergrowthConfig();
+    for (size_t i = 0; config && i < config->materials.size(); ++i)
+        if (config->materials[i].id == id)
+            return true;
+    return false;
 }
 
 void ClassicLayout::growthDialog(EditSession& session)
 {
-    static const char kTitle[] = "Overgrowth";
+    const bool overgrowth = m_terrainTool == TerrainTool::Overgrowth;
+    const char* const kTitle = overgrowth ? "Overgrowth" : "Undergrowth";
+    const std::string commands = overgrowth ? "EditorOvergrowth." : "EditorUndergrowth.";
     if (m_growthAskOpens)
         ImGui::OpenPopup(kTitle);
     m_growthAskOpens = false;
     if (!ImGui::BeginPopupModal(kTitle, 0, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const std::string material = std::to_string(m_growthMaterial);
-    const bool type = m_target == Target::OvergrowthType;
+    const bool type = m_target == Target::OvergrowthType || m_target == Target::UndergrowthType;
     std::string line;
     bool ready = true;
     if (m_growthAsk == GrowthAsk::Remove)
     {
         ImGui::TextUnformatted(type ? "Are you sure you want to remove the selected type?"
                                     : "Are you sure you want to remove the selected material and its types?");
-        line = type ? "EditorOvergrowth.removeType " + material + " " + m_growthType
-                    : "EditorOvergrowth.removeMaterial " + material;
+        line = type ? commands + "removeType " + material + " " + m_growthType
+                    : commands + "removeMaterial " + material;
     }
     else
     {
@@ -1032,7 +1041,7 @@ void ClassicLayout::growthDialog(EditSession& session)
             for (int id = 1; id <= 15; ++id)
             {
                 ImGui::PushID(id);
-                ImGui::BeginDisabled(session.overgrowth().material(id) != 0);
+                ImGui::BeginDisabled(growthNumberTaken(session, id));
                 if (ImGui::ColorButton("##colour", ImGui::ColorConvertU32ToFloat4(materialColour(id)),
                                        ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop))
                     m_newGrowthId = id;
@@ -1042,9 +1051,11 @@ void ClassicLayout::growthDialog(EditSession& session)
                     ImGui::SameLine();
             }
             ImGui::Text("Colour %d", m_newGrowthId);
-            ready = ready && !session.overgrowth().material(m_newGrowthId);
-            line = "EditorOvergrowth.addMaterial " + name + " " + std::to_string(m_newGrowthId);
+            ready = ready && !growthNumberTaken(session, m_newGrowthId);
+            line = commands + "addMaterial " + name + " " + std::to_string(m_newGrowthId);
         }
+        else if (!overgrowth)
+            line = commands + "addType " + material + " " + name;
         else
         {
             ImGui::AlignTextToFramePadding();
@@ -1052,7 +1063,7 @@ void ClassicLayout::growthDialog(EditSession& session)
             ImGui::SameLine();
             PropertyPickers::button("geometry", "overgrowth geometry", m_newGrowthGeometry, session, m_newGrowthGeometry);
             ready = ready && !m_newGrowthGeometry.empty();
-            line = "EditorOvergrowth.addType " + material + " " + name + " " + m_newGrowthGeometry;
+            line = commands + "addType " + material + " " + name + " " + m_newGrowthGeometry;
         }
     }
     ImGui::BeginDisabled(!ready);
@@ -1066,8 +1077,8 @@ void ClassicLayout::growthDialog(EditSession& session)
     if (!accepted)
         return;
     if (m_growthAsk == GrowthAsk::Remove)
-        m_target = Target::OvergrowthGeneral;
-    run(line, "overgrowth");
+        m_target = overgrowth ? Target::OvergrowthGeneral : Target::UndergrowthGeneral;
+    run(line, overgrowth ? "overgrowth" : "undergrowth");
 }
 
 void ClassicLayout::roadTree(EditSession& session, ClassicList& list)

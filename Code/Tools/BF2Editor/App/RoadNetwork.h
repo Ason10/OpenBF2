@@ -7,7 +7,8 @@
 // folder, the mesh given the chunk table the 1.50 compile leaves out).
 // Built differently from retail: the level's other compiled roads stay in CompiledRoads.con (retail rewrote the file from
 // its editable roads only, which emptied every stock level's: none ships editable sources); a template is written only
-// when it changed (retail rewrote every loaded template); nothing is written for a level that never had editable roads.
+// when it changed (retail rewrote every loaded template), and a road is compiled only when it, its template or the
+// ground under it changed; nothing is written for a level that never had editable roads.
 // The renderer's road objects need the editor RendDX9 image, a loaded level and the renderer's road singletons.
 // Editor-only code (D3).
 #ifndef BF2EDITOR_APP_ROADNETWORK_H
@@ -94,6 +95,8 @@ public:
     std::vector<RoadArea> undrawnRoadAreas(const std::string& levelPath) const;
     // The ground under the roads changed since the open or the last save, where they were and where they are.
     std::vector<RoadArea> changedRoadAreas() const;
+    // The roads with ground under them that passes `test`, sampled every metre.
+    std::set<std::string> roadsWhere(const std::function<bool(float x, float z)>& test) const;
     // The retail "Apply spline": the road's footprint (its template's width plus 2 m and the noise's range) rendered
     // top down and its heights written into the editable heightmap cluster, the terrain told to rebuild the rectangle
     // (RE+7C; the editor's renderer takes the 8-bit target, which the shipped body skips on current cards); then the road
@@ -111,7 +114,8 @@ public:
     // the one merged (the engine's copy when it has none). Roads with no geometry yet (fewer than four points) are
     // compiled into neither file and named in `result`. Nothing is staged when nothing changed, unless `force` asks for
     // a level that has or had editable roads. False with `result` saying why.
-    bool stageSave(const std::string& levelDirectory, bool force,
+    // A road is compiled when it, its template or the ground under it (`groundMoved`) changed.
+    bool stageSave(const std::string& levelDirectory, bool force, const std::set<std::string>& groundMoved,
                    std::vector<std::pair<std::string, std::string> >& levelFiles,
                    std::vector<std::pair<std::string, std::string> >& templateFiles, std::string& result);
     // The level has editable roads or splines, or had the files at the open.

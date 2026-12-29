@@ -118,6 +118,10 @@ CompiledRoadsFile parseCompiledRoads(const std::string& text);
 std::string compiledRoadsText(const CompiledRoadsFile& file);
 // Whether a block's mesh is road `name`'s compiled mesh (".../Roads/<name>_compiled.mesh", either slash, any case).
 bool compiledMeshIsRoad(const std::string& mesh, const std::string& name);
+// The block of road `name`; -1 without one.
+int compiledRoadBlock(const CompiledRoadsFile& file, const std::string& name);
+// Puts the freshly compiled roads into `file`: each in the place of the block it replaces, a new one at the end.
+void mergeCompiledRoads(CompiledRoadsFile& file, const CompiledRoadsFile& fresh, const std::vector<std::string>& names);
 
 // What a compiled road mesh holds.
 struct RoadMeshInfo

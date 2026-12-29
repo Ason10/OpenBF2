@@ -210,6 +210,10 @@ public:
     virtual bool setUndergrowthMaterialHeight(int id, float value, std::string& result) = 0;
     virtual bool setUndergrowthTypeProperty(int id, const std::string& type, const std::string& key,
                                             const std::string& value, std::string& result) = 0;
+    virtual bool addUndergrowthMaterial(int id, const std::string& name, std::string& result) = 0;
+    virtual bool removeUndergrowthMaterial(int id, std::string& result) = 0;
+    virtual bool addUndergrowthType(int id, const std::string& type, std::string& result) = 0;
+    virtual bool removeUndergrowthType(int id, const std::string& type, std::string& result) = 0;
     virtual bool applyUndergrowthConfig(int id, const std::string& state, std::string& error) = 0;
     // Overgrowth.con's settings, materials and types (EditorOvergrowth.info | set | addMaterial | removeMaterial |
     // addType | removeType | type | apply).

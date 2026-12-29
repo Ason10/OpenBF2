@@ -218,7 +218,8 @@ std::string UndergrowthConfig::render() const
                 out += "\t\tMesh " + type.mesh + nl;
             else if (!type.texture.empty())
                 out += "\t\tCrossSize " + number(type.crossSize[0]) + " " + number(type.crossSize[1]) + nl;
-            out += "\t\tTexture " + type.texture + nl;
+            if (!type.texture.empty())
+                out += "\t\tTexture " + type.texture + nl;
             out += "\t\tRandomSizeScale " + number(type.randomSizeScale[0]) + " " + number(type.randomSizeScale[1]) + nl;
             out += "\t\tDensity " + number(type.density) + nl;
             out += "\t\tVariation " + number(type.variation) + nl;

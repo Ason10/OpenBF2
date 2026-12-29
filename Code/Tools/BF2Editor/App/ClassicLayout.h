@@ -163,10 +163,11 @@ private:
     template <class Material>
     void growthMaterials(ClassicList& list, const std::vector<Material>& materials, Target material, Target type);
     void chooseGrowth(Target target, int material, const std::string& type);
-    // Asks for a new overgrowth material or type, or whether to remove the chosen one.
+    // Asks for a new material or type of the open growth tool, or whether to remove the chosen one.
     enum class GrowthAsk { Nothing, AddMaterial, AddType, Remove };
     void askGrowth(GrowthAsk ask);
     void growthDialog(EditSession& session);
+    bool growthNumberTaken(EditSession& session, int id) const;
     // Asks for a road's or road template's name, or says why a road button did nothing.
     enum class RoadAsk { Message, Connect, NewTemplate, Rename };
     void askRoad(RoadAsk ask);
