@@ -50,7 +50,9 @@ public:
 
     // Soldier mode's mouse (App/PlayTest.h): captured, the cursor is hidden and held inside the window and the raw
     // movement (WM_INPUT) and buttons go to the play-test. Losing the focus releases it.
-    void setMouseCaptured(bool captured);
+    // `inPlace` holds the cursor where it is, not at the window's centre: it shows there again when released (the
+    // camera's look). A capture needs the focus.
+    void setMouseCaptured(bool captured, bool inPlace = false);
     bool mouseCaptured() const { return m_mouseCaptured; }
     // The movement since the last call (mouse counts) and the buttons held.
     void takeRawMouse(float& dx, float& dy, bool buttons[2]);
@@ -71,6 +73,8 @@ private:
     bool       m_closeRequested;
     bool       m_minimized;
     bool       m_mouseCaptured;
+    bool       m_heldInPlace = false;
+    POINT      m_heldAt = POINT();      // screen position, while held in place
     long       m_rawDx;
     long       m_rawDy;
     bool       m_rawButtons[2];

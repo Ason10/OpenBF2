@@ -153,7 +153,7 @@ float FreeCamera::pitchDegrees() const
     return m_pitch * kDegrees;
 }
 
-void FreeCamera::update(float seconds)
+void FreeCamera::update(float seconds, float lookX, float lookY)
 {
     const ImGuiIO& io = ImGui::GetIO();
 
@@ -165,9 +165,9 @@ void FreeCamera::update(float seconds)
         m_looking = false;
     if (m_looking)
     {
-        m_yaw += io.MouseDelta.x * kLookSensitivity * m_lookFactor;
+        m_yaw += lookX * kLookSensitivity * m_lookFactor;
         if (m_mode != CameraMode::TopDown)
-            m_pitch -= io.MouseDelta.y * kLookSensitivity * m_lookFactor;
+            m_pitch -= lookY * kLookSensitivity * m_lookFactor;
         if (m_pitch > kMaxPitch)  m_pitch = kMaxPitch;
         if (m_pitch < -kMaxPitch) m_pitch = -kMaxPitch;
     }

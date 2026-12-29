@@ -40,8 +40,9 @@ public:
     void setLookSensitivity(float factor) { m_lookFactor = factor < 0.1f ? 0.1f : (factor > 5.0f ? 5.0f : factor); }
     float lookSensitivity() const { return m_lookFactor; }
 
-    // Reads this frame's ImGui input (between ImGuiHost::beginFrame and endFrame) and moves.
-    void update(float seconds);
+    // Reads this frame's ImGui input (between ImGuiHost::beginFrame and endFrame) and moves. `lookX` and `lookY`: the
+    // mouse's movement in pixels, which the cursor's position does not show while it is held for the look.
+    void update(float seconds, float lookX, float lookY);
 
     // Writes the view: camera matrix, field of view, aspect (height / width), far plane, viewport.
     void apply(dice::hfe::dx9rend::IRenderView* view, int width, int height) const;
