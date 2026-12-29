@@ -3,6 +3,7 @@
 #include "Framework/TextureEncode.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace bf2editor
@@ -322,6 +323,24 @@ std::string encodeR5G6B5(const DdsImage& image)
                              static_cast<float>(p & 0xFF) };
         const unsigned short v = pack565(c);
         out.append(reinterpret_cast<const char*>(&v), 2);
+    }
+    return out;
+}
+
+DdsImage paintBesideRoads(const DdsImage& game, const DdsImage& before, const DdsImage& after)
+{
+    const int kCompressionNoise = 16;       // DXT1 moves a channel this far without a road there
+    DdsImage out = game;
+    for (size_t i = 0; i < out.pixels.size(); ++i)
+    {
+        if (((before.pixels[i] ^ after.pixels[i]) & 0x00FFFFFFu) == 0)
+            continue;
+        bool road = false;
+        for (int shift = 0; shift < 24; shift += 8)
+            road = road || std::abs(static_cast<int>((game.pixels[i] >> shift) & 255)
+                                    - static_cast<int>((before.pixels[i] >> shift) & 255)) > kCompressionNoise;
+        if (!road)
+            out.pixels[i] = after.pixels[i];
     }
     return out;
 }

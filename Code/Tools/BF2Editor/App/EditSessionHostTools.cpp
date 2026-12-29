@@ -385,7 +385,7 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         // The painted maps are written into the staging folder first, so the compile reads the current weights.
         std::vector<std::pair<std::string, std::string> > files;
         std::string warning;
-        return m_editableTerrain.saveMaps(files, result) && m_editableTerrain.compileTerrain(m_terrain, files, result, warning);
+        return m_editableTerrain.saveMaps(files, result) && m_editableTerrain.compileTerrain(m_terrain, m_roads, files, result, warning);
     }
     if (action == "terrainShownSectors")
     {

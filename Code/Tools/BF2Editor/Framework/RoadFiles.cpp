@@ -424,6 +424,66 @@ bool readRoadMeshInfo(const std::string& data, RoadMeshInfo& info, std::string& 
     return true;
 }
 
+bool readRoadMeshAreas(const std::string& data, std::vector<RoadArea>& areas, std::string& error)
+{
+    RoadMeshInfo info;
+    if (!readRoadMeshInfo(data, info, error))
+        return false;
+    MeshReader in(data);
+    RoadArea area;
+    if (!info.hasChunkTable)
+    {
+        in.skip(4);
+        area.x = in.get<float>();
+        in.skip(4);
+        area.z = in.get<float>();
+        area.radius = in.get<float>();
+        areas.push_back(area);
+        return true;
+    }
+    in.skip(data.size() - static_cast<size_t>(info.chunks) * 24);
+    for (unsigned c = 0; c < info.chunks; ++c)
+    {
+        in.skip(8);
+        area.radius = in.get<float>();
+        area.x = in.get<float>();
+        in.skip(4);
+        area.z = in.get<float>();
+        areas.push_back(area);
+    }
+    return true;
+}
+
+std::vector<RoadArea> splineRoadAreas(const SplineRecord& spline, float width)
+{
+    std::vector<RoadArea> areas;
+    const std::vector<SplinePointRecord>& points = spline.points;
+    for (size_t s = 0; s + 1 < points.size(); ++s)
+    {
+        const float* const p0 = points[s ? s - 1 : 0].position;
+        const float* const p1 = points[s].position;
+        const float* const p2 = points[s + 1].position;
+        const float* const p3 = points[s + 2 < points.size() ? s + 2 : s + 1].position;
+        const float length = std::sqrt((p2[0] - p1[0]) * (p2[0] - p1[0]) + (p2[2] - p1[2]) * (p2[2] - p1[2]));
+        const int steps = static_cast<int>(length / 4.0f) + 1;
+        const auto curve = [&](int axis, float t) {
+            const float in = 0.5f * (p2[axis] - p0[axis]), out = 0.5f * (p3[axis] - p1[axis]);
+            const float t2 = t * t, t3 = t2 * t;
+            return (2.0f * t3 - 3.0f * t2 + 1.0f) * p1[axis] + (3.0f * t2 - 2.0f * t3) * p2[axis]
+                   + (t3 - 2.0f * t2 + t) * in + (t3 - t2) * out;
+        };
+        for (int i = 0; i <= steps; ++i)
+        {
+            RoadArea area;
+            area.x = curve(0, static_cast<float>(i) / steps);
+            area.z = curve(2, static_cast<float>(i) / steps);
+            area.radius = 0.5f * width;
+            areas.push_back(area);
+        }
+    }
+    return areas;
+}
+
 bool appendRoadMeshChunkTable(std::string& data, RoadMeshInfo& info, std::string& error)
 {
     if (!readRoadMeshInfo(data, info, error))

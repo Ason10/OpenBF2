@@ -22,6 +22,8 @@ namespace dice { namespace hfe { namespace geom { class ITerrainEditable; } } }
 namespace bf2editor
 {
 
+class RoadNetwork;
+
 class EditableTerrain
 {
 public:
@@ -129,14 +131,23 @@ public:
     // weights from the staged editor detail maps - saveMaps writes the painted ones -, the surrounding sectors whose
     // heightmap the cluster holds, the ground properties' layers and far terrain), and the game textures of the patches
     // painted since the last compile (Framework/TextureEncode): their detail maps from the editor detail maps, their
-    // colormaps from the editor colormaps, and their low-detail maps from the editor detail maps and the layers'
-    // low-detail types (Framework/TerrainLowDetail) - every patch's when a type changed since the level's maps were
+    // colormaps drawn from above by the renderer with their roads, and their low-detail maps from the editor detail maps
+    // and the layers' low-detail types (Framework/TerrainLowDetail) - every patch's when a type changed since the level's maps were
     // built, none while the types are unknown. `files` gets each as {staged path, path relative to the level folder}.
     // Only what was edited since `saved` was marked saved changes in terraindata.raw. `warning` says when the level's paint
     // maps hold less ground than its compiled terrain in a painted patch: that patch is compiled from the maps.
     // The level's own files are not changed. False with `result` saying why.
-    bool compileTerrain(const TerrainEditing& saved, std::vector<std::pair<std::string, std::string> >& files,
+    bool compileTerrain(const TerrainEditing& saved, RoadNetwork& roads,
+                        std::vector<std::pair<std::string, std::string> >& files,
                         std::string& result, std::string& warning);
+    // The game's colormaps of the painted patches and of those under a changed road (RoadNetwork::changedRoadAreas), as the
+    // retail save made them: each patch drawn from above from its editor colormap with the roads on it, built final. The
+    // editor colormaps stay without roads. In a patch with a road the editor cannot draw (compiled, without an editable
+    // road) the new paint goes into the level's own colormap beside the road; when that cannot be done it is kept, and
+    // `warning` says so [CHOSEN, not recovered]. A patch without an editor colormap keeps the game's (retail). `files` as
+    // compileTerrain's.
+    bool compileColormaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files,
+                          std::string& result, std::string& warning);
     // After the compiled files were copied into the level: the painted patches start over, and the level's low-detail
     // maps hold the current types.
     void markCompiled();
@@ -165,6 +176,8 @@ private:
     // path to give it. Answers the patches per side, 0 with `error`.
     int stageTiles(const std::string& file, const std::string& levelFile, int size, std::string& target,
                    std::string& error) const;
+    // The base name of the game's colormaps; empty without one.
+    std::string colormapBaseName() const;
     // The primary heightmap's sides in patches; 0 with `error` when it does not divide.
     int patchesPerSide(std::string& error) const;
     void loadGround(const std::string& levelPath, const std::vector<std::string>& lines);

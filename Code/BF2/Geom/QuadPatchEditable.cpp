@@ -117,6 +117,10 @@ static_assert(sizeof(RenderFlags) == 24, "renderScene's toggle block is 24 bytes
 #endif
 void rendererRenderOrthoTopDown(IDirect3DSurface9* target, IDirect3DSurface9* depthStencil,
                                 Vec3 position, float orthoExtent, RenderFlags flags);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool postProductionGetDrawFog();
+void postProductionSetDrawFog(bool on);
+#endif
 } // namespace dx9rend
 
 namespace geom {
@@ -2505,10 +2509,53 @@ void QuadPatchEditable::makeCompDetailMaps()
     }
 }
 
+// Compiles the rendered "<path>_u8888.dds" into "<path>.dds" and deletes the rendered one.
+void QuadPatchEditable::compileColormap(const vc71::string& path)
+{
+    TerrainEditable* const te = editableTerrain;
+    {
+        // The argument blocks are built right to left: the options, the directory, the file.
+        const TerrainEditableString options(te->m_colormapSettings);           // +0x7C8
+        vc71::string outputDirectory;
+        {
+            const vc71::string directory = te->getColormapDirectory();         // P+0xEC
+            outputDirectory = ::renddx9abi::toVc71String(te->getLevelSavePath());
+            outputDirectory += directory;
+        }
+        vc71::string file(path);
+        file += "_u8888.dds";
+        te->runNvdxt(::renddx9abi::toHostString(file), ::renddx9abi::toHostString(outputDirectory), options);   // E+0xF4
+    }
+    {
+        vc71::string target(path);
+        target += ".dds";
+        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(target));
+    }
+    {
+        vc71::string target(path);
+        target += ".dds";
+        vc71::string source(path);
+        source += "_u8888_.dds";
+        ::dice::hfe::fileManager->moveFile(::renddx9abi::makeHostString(source),
+                                           ::renddx9abi::makeHostString(target));   // +0x24
+    }
+    {
+        vc71::string input(path);
+        input += "_u8888.dds";
+        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(input));
+    }
+    {
+        vc71::string leftover(path);
+        leftover += "_u8888_.dds";
+        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(leftover));
+    }
+}
+
 // Burns the patch colormap, optionally rendering edited layers before DDS compilation.
 // Deletes the destination first and preserves the compatibility target-release sequence.
+// [CHOSEN, not recovered] Without `compile` the rendered "_u8888" picture is left for the editor's own encoder.
 // [CHOSEN, not recovered] Unused render-flag storage is zero-initialized.
-void QuadPatchEditable::burnColormap(const vc71::string& base)
+bool QuadPatchEditable::burnColormap(const vc71::string& base, bool compile)
 {
     TerrainEditable* const te = editableTerrain;
     const int size = te->m_patchColormapSize;                                 // +0x48
@@ -2519,13 +2566,14 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
         path += ::renddx9abi::toVc71String(colormapBase);
         path += m_fileName;
     }
+    if (compile)
     {
         vc71::string dds(path);
         dds += ".dds";
         ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(dds));   // +0x20
     }
     if (hasNoDetailLayers)                                                    // +0x10C
-        return;
+        return true;
     if (!m_colormapEdited)                                                    // +0x32A
     {
         vc71::string target(::renddx9abi::toVc71String(te->getLevelSavePath()));
@@ -2536,7 +2584,7 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
         const bool missing = !::dice::hfe::fileManager->fileExists(::renddx9abi::makeHostString(dds));   // +0x1C
         if (missing)
             dx9rend::textureManagerSaveTexture(engineTexture(colormap), target);
-        return;
+        return true;
     }
 
     dx9rend::stateManagerPush();
@@ -2592,7 +2640,16 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
     position.x = (static_cast<float>(gridX) + 0.5f) * extent;
     position.y = 500.0f;
     position.z = patchSizeF * te->m_primaryWorldScale.z * (static_cast<float>(gridZ) + 0.5f);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    renderTarget->AddRef();     // [CHOSEN, not recovered] the draw consumes one reference, and the picture is read below
+    // [CHOSEN, not recovered] an orthographic view has one depth everywhere, which a level's near fog may cover whole
+    const bool savedFog = dx9rend::postProductionGetDrawFog();
+    dx9rend::postProductionSetDrawFog(false);
+#endif
     dx9rend::rendererRenderOrthoTopDown(renderTarget, depthStencil, position, extent, flags);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    dx9rend::postProductionSetDrawFog(savedFog);
+#endif
 
     toggles[1693] = saved1693;
     toggles[1713] = saved1713;
@@ -2615,7 +2672,7 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
     dx9rend::EngineTexture* const big = engineTexture(dx9rend::textureManagerCreateEmpty(
         static_cast<unsigned int>(size), static_cast<unsigned int>(size), 21, 0, 0, 0));   // levels 0: the full chain
     IDirect3DSurface9* const bigSurface = dx9rend::textureGetLevelSurface(big, 0, 0x7FFFFFFF);
-    D3DXLoadSurfaceFromSurface(bigSurface, 0, 0, renderTarget, 0, 0, 0xFFFFFFFFu, 0);
+    const bool drawn = SUCCEEDED(D3DXLoadSurfaceFromSurface(bigSurface, 0, 0, renderTarget, 0, 0, 0xFFFFFFFFu, 0));
     dx9rend::EngineTexture* const flipped = engineTexture(dx9rend::textureManagerCreateEmpty(
         static_cast<unsigned int>(size), static_cast<unsigned int>(size), 21, 0, 0, 0));
     IDirect3DSurface9* const flippedSurface = dx9rend::textureGetLevelSurface(flipped, 0, 0x7FFFFFFF);
@@ -2633,47 +2690,14 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
     }
     flippedSurface->UnlockRect();
     bigSurface->UnlockRect();
+    if (drawn)
     {
         vc71::string name(path);
         name += "_u8888";
         dx9rend::textureManagerSaveTexture(flipped, name);
     }
-    {
-        // The argument blocks are built right to left: the options, the directory, the file.
-        const TerrainEditableString options(te->m_colormapSettings);           // +0x7C8
-        vc71::string outputDirectory;
-        {
-            const vc71::string directory = te->getColormapDirectory();         // P+0xEC
-            outputDirectory = ::renddx9abi::toVc71String(te->getLevelSavePath());
-            outputDirectory += directory;
-        }
-        vc71::string file(path);
-        file += "_u8888.dds";
-        te->runNvdxt(::renddx9abi::toHostString(file), ::renddx9abi::toHostString(outputDirectory), options);   // E+0xF4
-    }
-    {
-        vc71::string target(path);
-        target += ".dds";
-        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(target));
-    }
-    {
-        vc71::string target(path);
-        target += ".dds";
-        vc71::string source(path);
-        source += "_u8888_.dds";
-        ::dice::hfe::fileManager->moveFile(::renddx9abi::makeHostString(source),
-                                           ::renddx9abi::makeHostString(target));   // +0x24
-    }
-    {
-        vc71::string input(path);
-        input += "_u8888.dds";
-        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(input));
-    }
-    {
-        vc71::string leftover(path);
-        leftover += "_u8888_.dds";
-        ::dice::hfe::fileManager->deleteFile(::renddx9abi::makeHostString(leftover));
-    }
+    if (drawn && compile)
+        compileColormap(path);
     flippedSurface->Release();
     bigSurface->Release();
     terrainReleaseTexture(big);
@@ -2684,6 +2708,7 @@ void QuadPatchEditable::burnColormap(const vc71::string& base)
     renderTarget->Release();
     depthStencil->Release();
     dx9rend::stateManagerPop();
+    return drawn;
 }
 
 } // namespace geom

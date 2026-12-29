@@ -349,6 +349,34 @@ void RoadNetwork::releaseRoad(Road& road)
     road.noise = 0;
 }
 
+std::vector<RoadArea> RoadNetwork::roadAreas(const std::string& name) const
+{
+    const Road* const road = findRoad(name);
+    SplineRecord spline;
+    RoadTemplateRecord roadTemplate;
+    if (!road || !splineRecord(road->splineId, spline) || !templateRecord(road->templateName, roadTemplate))
+        return std::vector<RoadArea>();
+    return splineRoadAreas(spline, roadTemplate.width);
+}
+
+void RoadNetwork::noteRoadChange(const std::string& name)
+{
+    if (!name.empty() && !m_changedRoads.count(name))
+        m_changedRoads[name] = roadAreas(name);
+}
+
+std::vector<RoadArea> RoadNetwork::changedRoadAreas() const
+{
+    std::vector<RoadArea> areas;
+    for (const auto& changed : m_changedRoads)
+    {
+        areas.insert(areas.end(), changed.second.begin(), changed.second.end());
+        const std::vector<RoadArea> now = roadAreas(changed.first);
+        areas.insert(areas.end(), now.begin(), now.end());
+    }
+    return areas;
+}
+
 RoadNetwork::Road* RoadNetwork::findRoad(const std::string& name)
 {
     for (size_t i = 0; i < m_roads.size(); ++i)
@@ -514,6 +542,7 @@ bool RoadNetwork::open(const std::string& levelName, const std::string& levelPat
     for (size_t i = 0; i < m_roads.size(); ++i)
         m_loadedRoads.insert(m_roads[i].name);
     m_changed = false;
+    m_changedRoads.clear();
 
     char text[256];
     std::snprintf(text, sizeof(text), "roads: %u templates from %d files, %u splines, %u roads",
@@ -1148,6 +1177,7 @@ bool RoadNetwork::applySpline(int id, const SplineRecord* record, std::string& e
         it = m_splines.insert(std::make_pair(id, Spline())).first;
         it->second.object = spline;
     }
+    noteRoadChange(roadOnSpline(id));
     writeSplineState(it->second.object, *record);
     rebuildRoadOn(id);
     m_changed = true;
@@ -1189,10 +1219,12 @@ bool RoadNetwork::applyTemplate(const std::string& name, const RoadTemplateRecor
         m_templates.push_back(made);
         entry = &m_templates.back();
     }
+    const std::vector<std::string> users = roadsWithTemplate(name);
+    for (size_t r = 0; r < users.size(); ++r)
+        noteRoadChange(users[r]);
     writeTemplateState(entry->object, *record);
     entry->changed = true;
     m_changed = true;
-    const std::vector<std::string> users = roadsWithTemplate(name);
     for (size_t r = 0; r < users.size(); ++r)
         if (Road* road = findRoad(users[r]))
             road->object->setTemplate(entry->object);
@@ -1206,6 +1238,9 @@ bool RoadNetwork::applyRoad(const std::string& name, const RoadRecord* record, s
         error = "no level's roads are open";
         return false;
     }
+    noteRoadChange(name);
+    if (record)
+        noteRoadChange(record->name);
     Road* road = findRoad(name);
     if (!record)
     {
@@ -1245,6 +1280,41 @@ bool RoadNetwork::setGhost(const std::string& name, bool ghost, std::string& err
     }
     road->object->setGhost(ghost);
     return true;
+}
+
+void RoadNetwork::drawFinal(const std::function<void()>& draw)
+{
+    std::vector<dice::hfe::geom::IRoadEditable*> ghosts;
+    for (size_t r = 0; r < m_roads.size(); ++r)
+        if (m_roads[r].object->getGhost())
+            ghosts.push_back(m_roads[r].object);
+    for (size_t g = 0; g < ghosts.size(); ++g)
+        ghosts[g]->setGhost(false);
+    draw();
+    for (size_t g = 0; g < ghosts.size(); ++g)
+        ghosts[g]->setGhost(true);
+}
+
+std::vector<RoadArea> RoadNetwork::undrawnRoadAreas(const std::string& levelPath) const
+{
+    std::vector<RoadArea> areas;
+    std::string text;
+    if (!readEngineFile(levelPath + "CompiledRoads.con", text))
+        return areas;
+    const CompiledRoadsFile file = parseCompiledRoads(text);
+    for (size_t b = 0; b < file.blocks.size(); ++b)
+    {
+        const std::string& mesh = file.blocks[b].mesh;
+        bool editable = mesh.empty();
+        for (std::set<std::string, NoCase>::const_iterator it = m_loadedRoads.begin(); it != m_loadedRoads.end() && !editable; ++it)
+            editable = compiledMeshIsRoad(mesh, *it);
+        std::string data, error;
+        if (editable)
+            continue;
+        if (!readEngineFile(mesh, data) || !readRoadMeshAreas(data, areas, error))
+            logLine(LogLevel::Warning, "roads: %s could not be read: %s", mesh.c_str(), error.c_str());
+    }
+    return areas;
 }
 
 bool RoadNetwork::projectToTerrain(const std::string& name, std::string& error)
@@ -1474,6 +1544,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
 void RoadNetwork::markSaved()
 {
     m_changed = false;
+    m_changedRoads.clear();
     for (size_t t = 0; t < m_templates.size(); ++t)
         m_templates[t].changed = false;
     m_loadedRoads.clear();

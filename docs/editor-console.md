@@ -343,15 +343,18 @@ EditorTerrain.compile   (writes the painted maps into the staging folder, then c
               the last compile: their detail maps (the editor detail maps halved, R5G6B5 when the patch
               draws a layer above 2, else DXT1), their low-detail maps (red the layers of low-detail type 1,
               blue those of type 2, as the renderer builds them; halved to 256, DXT1 with mips) and
-              their colormaps (DXT1 with mips). Every patch's low-detail map is rebuilt when a layer's
+              their colormaps (DXT1 with mips; the patch drawn from above from its editor colormap with its
+              roads built final, as the retail save drew it). Every patch's low-detail map is rebuilt when a layer's
               low-detail type changed; none while the types are unknown (see EditorGround). The level's
               files are not changed; EditorLevel.save compiles and copies them in whenever the heights,
               the paint or the ground properties changed, with the heightmaps when the heights did.
               Built differently: only painted patches get new textures (the retail save rewrote them
               all, and the surrounding sectors' low-detail maps, from editor maps a stock level does
-              not have); the textures come from the editor's own encoders, not nvdxt; and a painted
-              patch's colormap is its editor colormap - the retail editor rendered the patch with its
-              roads into it. Saving changed heights needs +editableTerrain 1)
+              not have) and the textures come from the editor's own encoders, not nvdxt. Where a painted
+              patch has a road the editor cannot draw, one compiled without an editable road, the paint goes into
+              the level's own colormap beside the road. A road that was moved, reconnected or
+              deleted also gets the colormaps of the patches it touches and touched drawn again, by EditorLevel.save.
+              Saving changed heights needs +editableTerrain 1)
 
 EditorTerrain.brush mode paint | brush paints <detail|color|both> | brush layer <0..5> |
               brush colorSource <texture|color> | brush color <r/g/b>   (the paint brush; a stroke
