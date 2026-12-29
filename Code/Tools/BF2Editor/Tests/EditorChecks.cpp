@@ -1644,6 +1644,10 @@ void checkUndergrowthConfig()
                 "\t\tTypeSwayScale 1\r\n\t\tSkew 0\r\n\t}\r\n}\r\n\r\n";
     CHECK(cfg.render() == expected);
     CHECK(!cfg.parse("Material x 1\r\n{\r\n\tWhat 1\r\n}\r\n", error));
+    // A type without a texture has no line for it: the renderer would take the next word as the name.
+    CHECK(cfg.parse(expected, error));
+    cfg.materials[0].types[0].texture.clear();
+    CHECK(cfg.render().find("Mesh triangle_grass\r\n\t\tRandomSizeScale") != std::string::npos && cfg.parse(cfg.render(), error));
 
     // The stock files, when a folder of them is given.
     char folder[MAX_PATH];
