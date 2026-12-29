@@ -11,6 +11,7 @@
 #include "App/RetailIcons.h"
 #include "App/TestHarness.h"
 #include "App/TexturePalette.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/EditorSettings.h"
 #include "Framework/SourceControl.h"
@@ -247,6 +248,13 @@ bool textureSlot(const char* id, const std::string& texture, std::string& picked
     return chosen;
 }
 
+// The reason alone, without the edit line the undo history names before it.
+std::string plainReason(const std::string& answer)
+{
+    const size_t at = answer.compare(0, 1, "'") == 0 ? answer.find("': ") : std::string::npos;
+    return at == std::string::npos ? answer : answer.substr(at + 3);
+}
+
 } // namespace
 
 void unavailableButton(const char* label, float width)
@@ -398,6 +406,8 @@ void ClassicLayout::drawWindows(const ShellStatus& status, bool fullView)
         drawEditorPanel();
     if (m_showOutput)
         drawOutput();
+    if (EditSession* const s = session())
+        roadDialog(*s);
     g_firstDraw = false;
 }
 
@@ -1004,11 +1014,22 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
             if (!list.branch(group.first.c_str(), group.first, Icon::Folder))
                 continue;
             for (const RoadRecord& road : group.second)
+            {
                 if (list.leaf(road.name.c_str(), road.name, Icon::Dot, road.splineId == session.activeSpline()))
                 {
                     session.setActiveSpline(road.splineId, -1);
                     m_target = Target::Road;
                 }
+                if (list.visible() && ImGui::BeginPopupContextItem(road.name.c_str()))
+                {
+                    if (item("Rename..."))
+                    {
+                        session.setActiveSpline(road.splineId, -1);
+                        askRoad(RoadAsk::Rename);
+                    }
+                    ImGui::EndPopup();
+                }
+            }
             list.close();
         }
         list.close();
@@ -1030,7 +1051,7 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
                 continue;
             for (int k = 0; k < 2; ++k)
             {
-                const std::string label = "Texture " + std::to_string(k + 1);
+                const std::string label = k == 0 ? "Primary Texture Layer" : "Secondary Texture Layer";
                 if (list.leaf(label.c_str(), label, Icon::Document,
                               active && m_target == Target::RoadTexture && m_roadTexture == k))
                 {
@@ -1387,50 +1408,30 @@ void ClassicLayout::roadSection(EditSession& session)
     const int spline = session.activeSpline();
     const std::string road = spline >= 0 ? roads.roadOnSpline(spline) : std::string();
     ImGui::BeginDisabled(!session.roadToolActive());
+    const std::string noSpline = spline < 0 ? "No active spline! Choose one in the view first." : "";
+    const std::string noRoad = !noSpline.empty() ? noSpline : road.empty() ? "Spline has no road! Connect gives it one." : "";
     caption("Template");
-    // The active template's name; a new one typed over it is what Create New Template makes.
-    ImGui::SetNextItemWidth(-1.0f);
-    ImGui::InputTextWithHint("##newTemplate", active.c_str(), m_templateName, sizeof(m_templateName));
-    ImGui::BeginDisabled(!m_templateName[0]);
+    shownField("##template", active);
     if (fullButton("Create New Template"))
-    {
-        run(active.empty() ? "EditorRoad.templateCreate " + std::string(m_templateName)
-                           : "EditorRoad.templateCreateFrom " + std::string(m_templateName) + " " + active, "roads");
-        m_templateName[0] = 0;
-    }
-    ImGui::EndDisabled();
-    ImGui::SetItemTooltip("A copy of the active template under the new name.");
+        askRoad(RoadAsk::NewTemplate);
 
     caption("Road");
-    if (road.empty())
-    {
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputTextWithHint("##road", "road name", m_roadName, sizeof(m_roadName));
-    }
-    else
-        shownField("##road", road);
+    shownField("##road", road);
     const float half = buttonWidth(2);
-    ImGui::BeginDisabled(spline < 0 || active.empty() || !road.empty() || !m_roadName[0]);
     if (ImGui::Button("Connect", ImVec2(half, 0.0f)))
-    {
-        run("EditorRoad.connect " + std::string(m_roadName), "roads");
-        if (roads.hasRoad(m_roadName))
-            m_roadName[0] = 0;
-    }
-    ImGui::EndDisabled();
+        askRoad(RoadAsk::Connect);
+    ImGui::SetItemTooltip("Makes a road of the template on the active spline.");
     ImGui::SameLine();
-    ImGui::BeginDisabled(road.empty());
     if (ImGui::Button("Disconnect", ImVec2(half, 0.0f)))
-        run("EditorRoad.disconnect", "roads");
-    if (fullButton("Build Final Road"))
-        run("EditorRoad.build " + road + " final", "roads");
-    ImGui::EndDisabled();
+        runRoad("EditorRoad.disconnect", noRoad);
+    // As in the original, the button turns a road built final back into its ghost.
+    const bool builtFinal = !road.empty() && !roads.ghost(road);
+    if (fullButton(builtFinal ? "Build Ghost Road" : "Build Final Road"))
+        runRoad("EditorRoad.build " + road + (builtFinal ? " ghost" : " final"), noRoad);
     if (fullButton("Build All Final Roads"))
         run("EditorRoad.build * final", "roads");
-    ImGui::BeginDisabled(road.empty());
     if (fullButton("Apply Spline"))
-        run("EditorRoad.apply " + road, "roads");
-    ImGui::EndDisabled();
+        runRoad("EditorRoad.apply " + road, noRoad);
     ImGui::SetItemTooltip("Sets the ground under the road to the road's surface (undoable).");
     if (fullButton("Refresh"))
         run("EditorRoad.refresh", "roads");
@@ -1451,22 +1452,111 @@ void ClassicLayout::roadSection(EditSession& session)
     if (ImGui::Button("New Spline", ImVec2(half, 0.0f)))
         run("EditorRoad.splineCreate", "roads");
     ImGui::SameLine();
-    ImGui::BeginDisabled(spline < 0);
     if (ImGui::Button("Delete Spline", ImVec2(half, 0.0f)))
-        run("EditorRoad.splineDelete " + std::to_string(spline), "roads");
-    ImGui::EndDisabled();
+        runRoad("EditorRoad.splineDelete " + std::to_string(spline), noSpline);
     unavailableButton("Snap Spline", -1.0f);
-    ImGui::BeginDisabled(session.activeSplinePoint() < 0);
+    const std::string noPoint = session.activeSplinePoint() < 0 ? "No spline point is selected. Click an end point first." : "";
     if (ImGui::Button("Merge Copy", ImVec2(half, 0.0f)))
-        run("EditorRoad.splineMark", "roads");
-    ImGui::EndDisabled();
+        runRoad("EditorRoad.splineMark", noPoint);
     ImGui::SetItemTooltip("Select the end point the splines join at first.");
     ImGui::SameLine();
-    ImGui::BeginDisabled(session.activeSplinePoint() < 0 || session.markedSpline() < 0 || session.markedSpline() == spline);
     if (ImGui::Button("Merge Paste", ImVec2(half, 0.0f)))
-        run("EditorRoad.splineMerge", "roads");
+        runRoad("EditorRoad.splineMerge", !noPoint.empty() ? noPoint
+                                          : session.markedSpline() < 0 ? "Use Merge Copy on the other spline first."
+                                          : session.markedSpline() == spline ? "Select a point of another spline than the copied one."
+                                                                             : "");
     ImGui::EndDisabled();
+}
+
+void ClassicLayout::askRoad(RoadAsk ask)
+{
+    m_roadAsk = ask;
+    m_roadAskOpens = true;
+    if (ask == RoadAsk::Message)
+        return;
+    m_roadWhy.clear();
+    const std::string name = ask == RoadAsk::Connect ? m_roadName
+                             : ask == RoadAsk::Rename ? session()->roads().roadOnSpline(session()->activeSpline()) : std::string();
+    std::snprintf(m_roadInput, sizeof(m_roadInput), "%s", name.c_str());
+}
+
+void ClassicLayout::runRoad(const std::string& line, const std::string& why)
+{
+    m_roadWhy = why;
+    if (why.empty())
+    {
+        const ConsoleLineResult result = runConsoleLine(line);
+        if (!result.failed)
+            return;
+        m_roadWhy = plainReason(result.output);
+    }
+    logLine(LogLevel::Warning, "roads: %s", m_roadWhy.c_str());
+    askRoad(RoadAsk::Message);
+}
+
+void ClassicLayout::roadDialog(EditSession& session)
+{
+    const char* const title = m_roadAsk == RoadAsk::Connect ? "Create Road" : m_roadAsk == RoadAsk::NewTemplate ? "Create Road Template"
+                              : m_roadAsk == RoadAsk::Rename ? "Rename Road" : "Roads";
+    if (m_roadAskOpens)
+        ImGui::OpenPopup(title);
+    m_roadAskOpens = false;
+    if (!ImGui::BeginPopupModal(title, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    if (m_roadAsk == RoadAsk::Message)
+    {
+        ImGui::TextUnformatted(m_roadWhy.c_str());
+        if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    const std::string road = session.roads().roadOnSpline(session.activeSpline());
+    std::string line = "EditorRoad.templateCreate ";
+    std::string missing;
+    if (m_roadAsk == RoadAsk::Rename)
+        line = "EditorRoad.rename " + road + " ";
+    else if (m_roadAsk == RoadAsk::Connect)
+    {
+        line = "EditorRoad.connect ";
+        if (session.activeSpline() < 0)
+            missing = "No active spline! Choose one in the view first.";
+        else if (!road.empty())
+            missing = "The spline already has the road [" + road + "]. Disconnect it first.";
+        else if (session.activeRoadTemplate().empty())
+            missing = "No active RoadTemplate! Choose one under Road Templates in Resources first.";
+        else
+            ImGui::Text("Template: %s", session.activeRoadTemplate().c_str());
+    }
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    const bool entered = ImGui::InputText("Name", m_roadInput, sizeof(m_roadInput),
+                                          ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+    const std::string why = missing.empty() ? m_roadWhy : missing;
+    if (!why.empty())
+        ImGui::TextUnformatted(why.c_str());
+    ImGui::BeginDisabled(!missing.empty());
+    const bool pressed = ImGui::Button("OK");
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    bool done = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    if (missing.empty() && !done && (pressed || entered))
+    {
+        const std::string name = m_roadInput;
+        const ConsoleLineResult result = name.empty() ? ConsoleLineResult() : runConsoleLine(line + "\"" + name + "\"");
+        done = !name.empty() && !result.failed;
+        m_roadWhy = name.empty() ? "Name cannot be empty!" : done ? std::string() : plainReason(result.output);
+        if (done && m_roadAsk == RoadAsk::Connect)
+            m_roadName = name;
+        if (done && m_roadAsk == RoadAsk::NewTemplate)
+        {
+            run("EditorRoad.activeTemplate " + name, "roads");
+            m_target = Target::RoadTemplate;
+        }
+    }
+    if (done)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void ClassicLayout::terrainSections(EditSession& session)
