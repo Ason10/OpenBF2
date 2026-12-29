@@ -167,6 +167,12 @@ private:
     enum class GrowthAsk { Nothing, AddMaterial, AddType, Remove };
     void askGrowth(GrowthAsk ask);
     void growthDialog(EditSession& session);
+    // Asks for a road's or road template's name, or says why a road button did nothing.
+    enum class RoadAsk { Message, Connect, NewTemplate, Rename };
+    void askRoad(RoadAsk ask);
+    void roadDialog(EditSession& session);
+    // Runs the line, or shows why it cannot be run when "why" says so.
+    void runRoad(const std::string& line, const std::string& why);
     void drawTweaker();
     // App/ClassicTweaker.cpp
     void drawTweak(EditSession& session);
@@ -248,8 +254,11 @@ private:
     bool         m_templateReadOnly = false;
     std::vector<EditSession::TemplateProperty> m_templateProperties;
     bool         m_showColorTextures = false;
-    char         m_roadName[64] = "";
-    char         m_templateName[64] = "";
+    RoadAsk      m_roadAsk = RoadAsk::Message;
+    bool         m_roadAskOpens = false;
+    char         m_roadInput[64] = "";
+    std::string  m_roadName;                // the last road connected, offered for the next one
+    std::string  m_roadWhy;                 // what stopped the last road command
     std::string  m_consoleObject;           // the Output panel's console line
     std::string  m_consoleMethod;
     char         m_consoleText[256] = "";
