@@ -661,8 +661,22 @@ bool clipPolygon(const Vec3& a, const Vec3& b, std::vector<RoadPolygon>& pieces,
     {
         if (crossingNew[j] == -1)
             continue;
+        const RoadEditableVertex& crossing = newVertices[static_cast<unsigned int>(crossingNew[j])];
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // The editor's renderer takes the first vertex within a centimetre before it adds one.
+        unsigned int reused = 0;
+        while (reused < vertices.size()
+               && !(lengthSumZYX(vertices[reused].position.x - crossing.position.x,
+                                 vertices[reused].position.y - crossing.position.y,
+                                 vertices[reused].position.z - crossing.position.z) < 0.01))
+            ++reused;
+        crossingVertex[j] = static_cast<int>(reused);
+        if (reused < vertices.size())
+            continue;
+#else
         crossingVertex[j] = static_cast<int>(vertices.size());
-        vertices.push_back(newVertices[static_cast<unsigned int>(crossingNew[j])]);
+#endif
+        vertices.push_back(crossing);
     }
 
     std::vector<int> sortedEdges;
@@ -1085,6 +1099,16 @@ void RoadEditable::splitAndTriangulate(std::vector<RoadEditableVertex>& vertices
     PolygonCut cut;
     cut.x = 0.0f;
     cut.z = 0.0f;                                    // the axis word is not initialised (shipped)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The editor's renderer keeps with each pending polygon the cut that made it. Where a road crosses itself a cut can
+    // answer the polygon it was given: the same cut again finishes the polygon, or the list would never drain.
+    PolygonCut uncut;
+    uncut.x = 0.0f;
+    uncut.z = 0.0f;
+    uncut.axis = -1;                                 // [CHOSEN, not recovered] the shipped word is not initialised
+    std::vector<PolygonCut> madeBy(m_pendingPolygons.size, uncut);
+    unsigned int current = 0;
+#endif
     while (m_pendingPolygons.size != 0)
     {
         RoadPolygon& polygon = m_pendingPolygons.front();
@@ -1092,6 +1116,17 @@ void RoadEditable::splitAndTriangulate(std::vector<RoadEditableVertex>& vertices
         {
             if (classifyPolygon(polygon, cut, vertices))
             {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                const PolygonCut last = madeBy[current];
+                if (cut.axis == last.axis && std::fabs(cut.x - last.x) + std::fabs(cut.z - last.z) <= FLT_EPSILON)
+                {
+                    ::renddx9abi::logf("RoadEditable.cpp:1331: TBM: Something is strange with this final road!!");
+                    m_readyPolygons.push_back(polygon);
+                    m_pendingPolygons.pop_front();
+                    ++current;
+                    continue;
+                }
+#endif
                 Vec3 lineStart;
                 Vec3 lineEnd;
                 if (cut.axis == 0)
@@ -1113,6 +1148,9 @@ void RoadEditable::splitAndTriangulate(std::vector<RoadEditableVertex>& vertices
                 {
                     for (unsigned int k = 0; k < pieces.size(); ++k)
                         m_pendingPolygons.push_back(pieces[k]);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                    madeBy.insert(madeBy.end(), pieces.size(), cut);
+#endif
                 }
                 else
                 {
@@ -1142,6 +1180,9 @@ void RoadEditable::splitAndTriangulate(std::vector<RoadEditableVertex>& vertices
             }
         }
         m_pendingPolygons.pop_front();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        ++current;
+#endif
     }
 
     while (m_readyPolygons.size != 0)
