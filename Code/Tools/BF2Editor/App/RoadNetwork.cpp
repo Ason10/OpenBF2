@@ -171,6 +171,19 @@ void makeFolders(const std::string& path)
             CreateDirectoryA(path.substr(0, i).c_str(), 0);
 }
 
+// The road writers' text with the line ends of the level's other scripts.
+std::string withCrLf(const std::string& text)
+{
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        if (text[i] == '\n')
+            out += '\r';
+        out += text[i];
+    }
+    return out;
+}
+
 bool writeWhole(const std::string& path, const std::string& data)
 {
     makeFolders(path);
@@ -1370,8 +1383,8 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force,
     // [CHOSEN] a level that never had the files and has no spline left gets none (retail wrote them empty).
     if (m_hadFiles || !splines.empty())
     {
-        if (!writeWhole(level + "Editor/Splines.con", splinesConText(splines))
-            || !writeWhole(level + "Editor/Roads.con", roadsConText(roads)))
+        if (!writeWhole(level + "Editor/Splines.con", withCrLf(splinesConText(splines)))
+            || !writeWhole(level + "Editor/Roads.con", withCrLf(roadsConText(roads))))
         {
             result = "could not write the staged Editor/Splines.con, Editor/Roads.con";
             return false;
