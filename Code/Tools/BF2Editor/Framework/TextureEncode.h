@@ -24,6 +24,11 @@ std::string encodeDxt1(const DdsImage& image, bool mipmaps);
 // A 16-bit R5G6B5 DDS of `image` without mips, each channel rounded to its bits.
 std::string encodeR5G6B5(const DdsImage& image);
 
+// The game's colormap with the editor's new paint, for ground with a road in the picture that nothing can draw again: a
+// texel takes `after` where the paint changed it from `before`, except where `game` differed from `before` already, which
+// is the road. All three the same size.
+DdsImage paintBesideRoads(const DdsImage& game, const DdsImage& before, const DdsImage& after);
+
 } // namespace bf2editor
 
 #endif // BF2EDITOR_FRAMEWORK_TEXTUREENCODE_H

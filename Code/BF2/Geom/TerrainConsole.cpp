@@ -6,7 +6,9 @@
 #include "../../RendDX9Abi/PluginAbi.h"
 #if BF2_PLUGIN_ABI_NATIVE
 
+#include "QuadPatchEditable.h"
 #include "Terrain.h"
+#include "TerrainEditable.h"
 
 #include "../../RendDX9Abi/HfeAbi.h"
 #include "../../RendDX9Abi/PluginEntry.h"
@@ -94,6 +96,16 @@ bool getDrawPrimaryLightmaps() { return terrain()->m_drawMain != 0; }
 void setDrawPrimaryLightmaps(bool on) { terrain()->m_drawMain = on ? 1 : 0; }
 bool getDrawSurroundingLightmaps() { return terrain()->m_flag359 != 0; }
 void setDrawSurroundingLightmaps(bool on) { terrain()->m_flag359 = on ? 1 : 0; }
+
+// [CHOSEN, not recovered] Draws one patch from above with its roads, as the retail save does for the game's colormap,
+// into "<colormap base name><patch>_u8888.dds" under the save path. `index` counts along x first. False when it failed.
+bool consoleRenderColormap(int index)
+{
+    TerrainEditable* const te = static_cast<TerrainEditable*>(
+        static_cast<ITerrainEditable*>(terrain()->queryInterface(kIID_ITerrainEditable)));
+    return te && index >= 0 && index < te->m_patchCount * te->m_patchCount
+        && te->m_editablePatches[index]->burnColormap(::renddx9abi::toVc71String(te->getColormapBaseName()), false);
+}
 #endif
 
 BF2_CONSOLE_OBJECT("terrain", 2, 0)
@@ -112,6 +124,7 @@ BF2_CONSOLE_PROPERTY_FN(drawPrimaryLightmaps, bool, terrain() != 0,
                         getDrawPrimaryLightmaps(), setDrawPrimaryLightmaps, kTerrainConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawSurroundingLightmaps, bool, terrain() != 0,
                         getDrawSurroundingLightmaps(), setDrawSurroundingLightmaps, kTerrainConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(renderColormap, consoleRenderColormap, bool, terrain() != 0, int, kTerrainConsoleTag)
 #endif
 
 } // anonymous namespace

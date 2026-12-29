@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EditableTerrain.h"
 
+#include "App/RoadNetwork.h"
 #include "App/TerrainLayerRecords.h"
 #include "Framework/DdsImage.h"
 #include "Framework/EditorConsole.h"
@@ -938,10 +939,176 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
     return true;
 }
 
-bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::string> >& files, std::string& result)
+int EditableTerrain::patchesPerSide(std::string& error) const
+{
+    using namespace dice::hfe;
+    if (!m_editable)
+    {
+        error = "the terrain is not editable (start with +editableTerrain 1)";
+        return 0;
+    }
+    world::IHeightmapCluster* const cluster =
+        classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
+    const world::IHeightmap* const heightmap = cluster ? cluster->getPrimaryHeightmap() : 0;
+    int sizeX = 0, sizeZ = 0;
+    if (heightmap)
+        heightmap->getSize(sizeX, sizeZ);
+    const int patchSize = m_editable->getPatchSize();
+    const int patches = patchSize > 0 ? sizeX / patchSize : 0;
+    if (patches < 1 || sizeX != sizeZ)
+    {
+        error = "the primary heightmap does not divide into terrain patches";
+        return 0;
+    }
+    return patches;
+}
+
+std::string EditableTerrain::colormapBaseName() const
+{
+    for (size_t i = 0; i < m_baseNames.size(); ++i)
+        if (m_baseNames[i].find("/Colormaps") != std::string::npos)
+            return m_baseNames[i];
+    return std::string();
+}
+
+bool EditableTerrain::compileColormaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files,
+                                       std::string& result, std::string& warning)
+{
+    using namespace dice::hfe;
+    const std::string levelPath = "Levels/" + m_level + "/";
+    const std::string colormapBase = colormapBaseName();
+    const int patches = patchesPerSide(result);
+    if (!patches)
+        return false;
+    const float extent = static_cast<float>(m_editable->getPatchSize()) * m_editable->getPrimaryWorldScale().x;
+    // The nearest point of the patch to the area's centre lies in the area.
+    const auto touches = [extent](const RoadArea& area, const std::pair<int, int>& patch) {
+        const float dx = area.x - std::min(std::max(area.x, patch.first * extent), (patch.first + 1) * extent);
+        const float dz = area.z - std::min(std::max(area.z, patch.second * extent), (patch.second + 1) * extent);
+        return dx * dx + dz * dz <= area.radius * area.radius;
+    };
+    std::set<std::pair<int, int> > changed = m_colorPainted;
+    const std::vector<RoadArea> moved = roads.changedRoadAreas();
+    for (int z = -patches / 2; z < patches - patches / 2; ++z)
+        for (int x = -patches / 2; x < patches - patches / 2; ++x)
+            for (size_t a = 0; a < moved.size(); ++a)
+                if (touches(moved[a], std::make_pair(x, z)))
+                {
+                    changed.insert(std::make_pair(x, z));
+                    break;
+                }
+    if (colormapBase.empty() || changed.empty())
+        return true;
+    if (lowered(colormapBase).compare(0, levelPath.size(), lowered(levelPath)) != 0)
+    {
+        result = "the colormaps' base name " + colormapBase + " lies outside " + levelPath + ": they are not this level's";
+        return false;
+    }
+    const std::vector<RoadArea> undrawn = roads.undrawnRoadAreas(levelPath);
+    const auto patchName = [](const std::pair<int, int>& patch) {
+        char name[16];
+        std::snprintf(name, sizeof(name), "%02ix%02i", patch.first, patch.second);
+        return std::string(name);
+    };
+    std::vector<std::pair<int, int> > drawn, beside;
+    std::string kept;
+    for (std::set<std::pair<int, int> >::const_iterator it = changed.begin(); it != changed.end(); ++it)
+    {
+        const int x = it->first + patches / 2, z = it->second + patches / 2;
+        if (x < 0 || z < 0 || x >= patches || z >= patches)
+            continue;
+        bool drawable = true;
+        for (size_t a = 0; a < undrawn.size() && drawable; ++a)
+            drawable = !touches(undrawn[a], *it);
+        if (drawable)
+            drawn.push_back(std::make_pair(x, z));
+        else if (m_colorPainted.count(*it))
+            beside.push_back(std::make_pair(x, z));
+        else
+            kept += (kept.empty() ? "" : ", ") + patchName(std::make_pair(x, z));
+    }
+
+    makeFolders(m_staging + "/" + colormapBase);
+    const std::string previous = settings->stringGet(kSavePathKey, std::string());
+    settings->stringSet(kSavePathKey, m_staging);
+    std::string failed;
+    roads.drawFinal([&]() {
+        for (size_t d = 0; d < drawn.size() && failed.empty(); ++d)
+        {
+            const ConsoleLineResult r = runConsoleLine("terrain.renderColormap "
+                                                       + std::to_string(drawn[d].first + drawn[d].second * patches));
+            if (r.failed || trimmed(r.output) != "1")
+                failed = r.failed ? r.output : "the renderer could not read the picture back";
+        }
+    });
+    settings->stringSet(kSavePathKey, previous);
+    if (!failed.empty())
+    {
+        result = "the colormaps could not be drawn: " + failed;
+        return false;
+    }
+    const auto add = [&](const std::string& file, const DdsImage& picture) {
+        if (!writeWhole(m_staging + "/" + file + ".dds", encodeDxt1(picture, true)))
+        {
+            result = "the colormap " + file + " could not be written";
+            return false;
+        }
+        files.push_back(std::make_pair(m_staging + "/" + file + ".dds", (file + ".dds").substr(levelPath.size())));
+        return true;
+    };
+    for (size_t d = 0; d < drawn.size(); ++d)
+    {
+        const std::string file = colormapBase + patchName(drawn[d]);
+        std::string data, error;
+        DdsImage picture;
+        if (!readWholeFile(m_staging + "/" + file + "_u8888.dds", data))
+            continue;       // a patch without detail layers has no colormap in the game, one without an editor colormap keeps it
+        if (!picture.read(data, error))
+        {
+            result = "the drawn colormap " + file + " could not be read: " + error;
+            return false;
+        }
+        if (!add(file, picture))
+            return false;
+    }
+    const size_t at = colormapBase.find("/Colormaps");
+    const std::string editorBase = colormapBase.substr(0, at) + "/Editor" + colormapBase.substr(at);
+    for (size_t b = 0; b < beside.size(); ++b)
+    {
+        const std::string name = patchName(beside[b]);
+        std::string gameData, beforeData, afterData, error;
+        DdsImage game, before, after;
+        if (!readEngineFile(colormapBase + name + ".dds", gameData) || !game.read(gameData, error))
+        {
+            kept += (kept.empty() ? "" : ", ") + name;
+            continue;
+        }
+        // A level without an editor colormap for the patch started from the game's.
+        const bool own = readEngineFile(editorBase + name + ".dds", beforeData);
+        if (!before.read(own ? beforeData : gameData, error)
+            || !readWholeFile(m_staging + "/" + editorBase + name + ".dds", afterData) || !after.read(afterData, error)
+            || game.pixels.size() != before.pixels.size() || game.pixels.size() != after.pixels.size())
+        {
+            kept += (kept.empty() ? "" : ", ") + name;
+            continue;
+        }
+        if (!add(colormapBase + name, paintBesideRoads(game, before, after)))
+            return false;
+    }
+    if (!kept.empty())
+        warning += (warning.empty() ? "" : "; ")
+                 + ("the game's colormap of these terrain squares was kept, without the change, because it holds roads the "
+                    "level has no editable road for: " + kept);
+    return true;
+}
+
+bool EditableTerrain::compileTerrain(RoadNetwork& roads,
+                                     std::vector<std::pair<std::string, std::string> >& files,
+                                     std::string& result, std::string& warning)
 {
     using namespace dice::hfe;
     files.clear();
+    warning.clear();
     if (!m_editable)
     {
         result = "the terrain is not editable (start with +editableTerrain 1)";
@@ -1077,17 +1244,12 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
 
     // The game textures of the painted patches; the others keep theirs. A detail map is written when one of its three
     // layers has triangles, R5G6B5 when the patch draws a layer above 2 and DXT1 otherwise, from the editor detail map
-    // halved by the box filter, without mips (the retail writer's nvdxt settings). A colormap is the editor colormap as
-    // DXT1 with the box-filtered mip chain [CHOSEN, not recovered: the retail editor rendered the patch top-down, its
-    // roads drawn in, and compiled that with a Kaiser filter].
-    std::string colormapBase, lowDetailBase;
-    for (size_t i = 0; i < m_baseNames.size(); ++i)
-    {
-        if (colormapBase.empty() && m_baseNames[i].find("/Colormaps") != std::string::npos)
-            colormapBase = m_baseNames[i];
-        if (lowDetailBase.empty() && lowered(m_baseNames[i]).find("/lowdetailmaps") != std::string::npos)
+    // halved by the box filter, without mips (the retail writer's nvdxt settings). The colormaps
+    // are drawn by compileColormaps.
+    std::string lowDetailBase;
+    for (size_t i = 0; i < m_baseNames.size() && lowDetailBase.empty(); ++i)
+        if (lowered(m_baseNames[i]).find("/lowdetailmaps") != std::string::npos)
             lowDetailBase = m_baseNames[i];
-    }
     const std::string gameDetailBase = detailBase.substr(0, detailBase.find("/Editor")) +
                                        detailBase.substr(detailBase.find("/Editor") + 7);
     // The low-detail maps: QuadPatchEditable::rebuildLowDetailMap over the editor detail maps, halved by the box filter
@@ -1107,13 +1269,17 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
     const auto inLevel = [&levelPath](const std::string& name) {
         return name.empty() || lowered(name).compare(0, levelPath.size(), lowered(levelPath)) == 0;
     };
-    const bool insideLevel = inLevel(gameDetailBase) && inLevel(colormapBase) && inLevel(lowDetailBase);
-    if (!insideLevel && (!m_detailPainted.empty() || !m_colorPainted.empty() || lowDetailAll))
+    const bool insideLevel = inLevel(gameDetailBase) && inLevel(lowDetailBase);
+    if (!insideLevel && (!m_detailPainted.empty() || lowDetailAll))
     {
         result = "the terrain's texture base names lie outside " + levelPath + ": its game textures are not this level's";
         return false;
     }
-    int detailMaps = 0, colormaps = 0, lowDetailMaps = 0;
+    const size_t beforeColormaps = files.size();
+    if (!compileColormaps(roads, files, result, warning))
+        return false;
+    const int colormaps = static_cast<int>(files.size() - beforeColormaps);
+    int detailMaps = 0, lowDetailMaps = 0;
     for (size_t p = 0; p < compiled.patches.size(); ++p)
     {
         const std::pair<int, int> place(compiled.patches[p].gridX, compiled.patches[p].gridZ);
@@ -1154,27 +1320,6 @@ bool EditableTerrain::compileTerrain(std::vector<std::pair<std::string, std::str
                 files.push_back(std::make_pair(target, (gameDetailBase + suffix).substr(levelPath.size())));
                 ++detailMaps;
             }
-        }
-        if (m_colorPainted.count(place) && !colormapBase.empty())
-        {
-            const size_t at = colormapBase.find("/Colormaps");
-            const std::string editorColormap = colormapBase.substr(0, at) + "/Editor" + colormapBase.substr(at) + name + ".dds";
-            std::string data;
-            DdsImage editor;
-            if (!readWholeFile(m_staging + "/" + editorColormap, data) || !editor.read(data, error))
-            {
-                result = "the editor colormap " + editorColormap + " cannot be read";
-                return false;
-            }
-            const std::string target = m_staging + "/" + colormapBase + name + ".dds";
-            makeFolders(target);
-            if (!writeWhole(target, encodeDxt1(editor, true)))
-            {
-                result = "cannot write " + target;
-                return false;
-            }
-            files.push_back(std::make_pair(target, (colormapBase + name + ".dds").substr(levelPath.size())));
-            ++colormaps;
         }
         if (lowDetail && (lowDetailAll || m_detailPainted.count(place)))
         {

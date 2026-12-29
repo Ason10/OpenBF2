@@ -181,7 +181,8 @@ public:
     void commitAllLayers();
 
     // R3: saving. Strings by reference (`retn 4`). [INFERRED] names.
-    void burnColormap(const vc71::string& base);                           // (`base` read only when not edited)
+    bool burnColormap(const vc71::string& base, bool compile = true);   // (`base` read only when not edited)
+    void compileColormap(const vc71::string& path);
     void saveDetailMaps(const vc71::string& suffix);
     void saveLightmap(const vc71::string& base);
     void removeCompDetailMaps();

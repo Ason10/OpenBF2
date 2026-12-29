@@ -3069,6 +3069,14 @@ void checkTextureEncode()
         for (int x = 0; x < 512; ++x)
             gradient.pixels[y * 512 + x] = 0xFF000000u | (static_cast<unsigned>(x / 2) << 16) |
                                            (static_cast<unsigned>(y / 2) << 8) | static_cast<unsigned>((x + y) / 4);
+    // New paint beside a road only the game's picture has: painted ground changes, the road and unpainted ground stay.
+    DdsImage ground, withRoad, painted;
+    ground.width = withRoad.width = painted.width = 3;
+    ground.height = withRoad.height = painted.height = 1;
+    ground.pixels = { 0xFF406020u, 0xFF406020u, 0xFF406020u };
+    withRoad.pixels = { 0xFF446424u, 0xFFA0A0A0u, 0xFF446424u };
+    painted.pixels = { 0xFFFF0000u, 0xFFFF0000u, 0xFF406020u };
+    CHECK(paintBesideRoads(withRoad, ground, painted).pixels == (std::vector<unsigned>{ 0xFFFF0000u, 0xFFA0A0A0u, 0xFF446424u }));
     const std::string colormap = encodeDxt1(gradient, true);
     CHECK(colormap.size() == 174904 && headerWord(colormap, 8) == 0xA1007u && headerWord(colormap, 28) == 10u
           && headerWord(colormap, 108) == 0x401008u && headerWord(colormap, 20) == 131072u);
@@ -3752,7 +3760,30 @@ void checkRoadFiles()
     std::string error;
     CHECK(readRoadMeshInfo(mesh, info, error) && !info.hasChunkTable && info.vertices == 202 && info.indices == 600);
     const size_t tableAt = mesh.size();
+    // The ground it covers: without the table the mesh's own sphere, with it one circle per chunk.
+    std::vector<RoadArea> whole, areas;
+    CHECK(readRoadMeshAreas(mesh, whole, error) && whole.size() == 1);
     CHECK(appendRoadMeshChunkTable(mesh, info, error) && info.hasChunkTable && info.chunks >= 3);
+    CHECK(readRoadMeshAreas(mesh, areas, error) && areas.size() == info.chunks);
+    CHECK(areas.front().radius > 0.0f && areas.back().x - areas.front().x > 100.0f);
+    // And a road that is not compiled, along its spline: through the points, bulging outwards between them, no gap.
+    SplineRecord bend;
+    const float corner[4][3] = { { 0.0f, 0.0f, 0.0f }, { 100.0f, 0.0f, 0.0f }, { 100.0f, 0.0f, 100.0f }, { 0.0f, 0.0f, 100.0f } };
+    for (int p = 0; p < 4; ++p)
+    {
+        SplinePointRecord point;
+        std::memcpy(point.position, corner[p], sizeof(point.position));
+        bend.points.push_back(point);
+    }
+    const std::vector<RoadArea> along = splineRoadAreas(bend, 8.0f);
+    float farthest = 0.0f, gap = 0.0f;
+    for (size_t a = 1; a < along.size(); ++a)
+    {
+        farthest = std::max(farthest, along[a].x);
+        gap = std::max(gap, std::hypot(along[a].x - along[a - 1].x, along[a].z - along[a - 1].z));
+    }
+    CHECK(along.front().x == 0.0f && along.back().z == 100.0f && along.front().radius == 4.0f);
+    CHECK(farthest > 105.0f && gap < 8.0f && splineRoadAreas(SplineRecord(), 8.0f).empty());
     RoadMeshInfo again;
     CHECK(readRoadMeshInfo(mesh, again, error) && again.hasChunkTable && again.chunks == info.chunks);
     bool covered = mesh.size() == tableAt + 4 + 24 * info.chunks;

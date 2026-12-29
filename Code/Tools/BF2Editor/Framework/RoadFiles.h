@@ -131,6 +131,16 @@ struct RoadMeshInfo
 };
 // Reads a compiled road mesh (any version the 1.50 reader takes). False with `error` when it is cut short.
 bool readRoadMeshInfo(const std::string& data, RoadMeshInfo& info, std::string& error);
+// The ground a compiled road covers, as circles seen from above: its chunks' spheres, or the whole mesh's without a table.
+struct RoadArea
+{
+    float x = 0.0f;
+    float z = 0.0f;
+    float radius = 0.0f;
+};
+bool readRoadMeshAreas(const std::string& data, std::vector<RoadArea>& areas, std::string& error);
+// The ground a road of `width` metres on the spline covers, as the renderer's curve runs through the points.
+std::vector<RoadArea> splineRoadAreas(const SplineRecord& spline, float width);
 // Appends the chunk table a 1.4 mesh needs and the 1.50 compile does not write: u32 count, then per chunk u32 first
 // index, u32 index count, f32 radius and the world-space centre of the chunk's bounding sphere (the centroid of the
 // vertices it uses, as D3DXComputeBoundingSphere computes one, and the farthest of them). [CHOSEN, not recovered] the

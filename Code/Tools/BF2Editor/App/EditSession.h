@@ -498,6 +498,8 @@ public:
     // planned into the level, with the heightmaps when `heights` changed; nothing when neither the heights nor the
     // surface (`surface`: paint, ground properties) changed. Without the editable terrain changed heights are refused.
     void planCompiledTerrain(SavePlan& plan, bool heights, bool surface);
+    // The game's colormaps under the changed roads (EditableTerrain::compileColormaps), when the terrain is not compiled.
+    void planRoadColormaps(SavePlan& plan);
     // The level's overgrowth, regenerated and planned into its overgrowth folder (EditableTerrain::saveOvergrowth);
     // with `required` false a level without one plans nothing.
     void planOvergrowth(SavePlan& plan, bool required);

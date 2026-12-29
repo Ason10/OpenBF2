@@ -16,6 +16,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/RoadFiles.h"
 
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -87,6 +88,12 @@ public:
     // the compile writes). Not saved: a road loads as a ghost (retail).
     bool setGhost(const std::string& name, bool ghost, std::string& error);
     bool ghost(const std::string& name) const;
+    // Runs `draw` with every road built final, as the game shows them; the ghosts are ghosts again afterwards.
+    void drawFinal(const std::function<void()>& draw);
+    // The ground under the compiled roads of the level that have no editable road: the editor does not draw them.
+    std::vector<RoadArea> undrawnRoadAreas(const std::string& levelPath) const;
+    // The ground under the roads changed since the open or the last save, where they were and where they are.
+    std::vector<RoadArea> changedRoadAreas() const;
     // The retail "Apply spline": the road's footprint (its template's width plus 2 m and the noise's range) rendered
     // top down and its heights written into the editable heightmap cluster, the terrain told to rebuild the rectangle
     // (RE+7C; the editor's renderer takes the 8-bit target, which the shipped body skips on current cards); then the road
@@ -150,6 +157,9 @@ private:
     // range -0.15..0.15, three octaves; the seed when not -1), queued for drawing.
     bool createRoad(const std::string& name, int splineId, const std::string& templateName, int seed, std::string& error);
     void releaseRoad(Road& road);
+    std::vector<RoadArea> roadAreas(const std::string& name) const;
+    // Keeps where a road was when it is changed for the first time.
+    void noteRoadChange(const std::string& name);
     void writeSplineState(dice::hfe::geom::IEditorSpline* spline, const SplineRecord& record);
     // A spline object's state as its file records it.
     static void readSplineRecord(dice::hfe::geom::IEditorSpline* spline, int id, SplineRecord& record);
@@ -171,6 +181,7 @@ private:
     std::vector<Template>                 m_templates;
     std::vector<Road>                     m_roads;
     std::set<std::string, NoCase>         m_loadedRoads;          // the roads Roads.con made at the open
+    std::map<std::string, std::vector<RoadArea>, NoCase> m_changedRoads;   // the changed roads and where they were
     std::vector<std::string>              m_refusals;             // what the open could not make, the first few
     int                                   m_refusedRows = 0;
 

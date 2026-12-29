@@ -677,6 +677,13 @@ void postProductionGetWaterFogColor255(float rgb[3])
     rgb[2] = F(o, 0x58) * 255.0f;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace { bool g_drawFog = true; }
+
+bool postProductionGetDrawFog()        { return g_drawFog; }
+void postProductionSetDrawFog(bool on) { g_drawFog = on; }
+#endif
+
 // Updates shader and device fog from camera depth below the water plane.
 // Interpolates water fog over ten units; NaN depth selects the low bound.
 // Fog coefficient division is unchecked when start and end coincide.
@@ -738,6 +745,15 @@ void postProductionUpdateFog(float underwaterDepth)
         raShaderConstantsSetFogColor(rgbw);
         raShaderConstantsSetFogRange(waterRange);
     }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] no fog: the range that is clear at every distance.
+    if (!g_drawFog)
+    {
+        const float clear[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+        raShaderConstantsSetFogRange(clear);
+        raShaderConstantsSetWaterFogRange(clear);
+    }
+#endif
 }
 
 void postProductionGetHemiState(float outState[4])
