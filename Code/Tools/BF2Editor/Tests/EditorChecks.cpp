@@ -3749,6 +3749,16 @@ void checkRoadFiles()
           && compiledFile.blocks[0].mesh == "Levels\\X\\Roads\\tarmac8_compiled.mesh");
     CHECK(compiledRoadsText(compiledFile) == compiled);
     CHECK(parseCompiledRoads(std::string()).blocks.empty() && compiledRoadsText(parseCompiledRoads(std::string())).empty());
+    // A road compiled again takes the place it had, a new one goes last, and the others keep their entries.
+    const auto entry = [](const std::string& name, const std::string& position) {
+        return "object.create Dirt\nobject.geometry.loadMesh Levels\\a\\Roads\\" + name + "_compiled.mesh\nobject.absoluteposition "
+               + position + "\n\n";
+    };
+    CompiledRoadsFile roadsFile = parseCompiledRoads(entry("one", "1/1/1") + entry("two", "2/2/2") + entry("three", "3/3/3"));
+    mergeCompiledRoads(roadsFile, parseCompiledRoads(entry("two", "9/9/9") + entry("four", "4/4/4")), { "Two", "four", "five" });
+    CHECK(compiledRoadsText(roadsFile) == compiledRoadsText(parseCompiledRoads(entry("one", "1/1/1") + entry("two", "9/9/9")
+                                                                               + entry("three", "3/3/3") + entry("four", "4/4/4"))));
+    CHECK(compiledRoadBlock(roadsFile, "THREE") == 2 && compiledRoadBlock(roadsFile, "hree") < 0);
     CHECK(compiledMeshIsRoad("Levels\\X\\Roads\\tarmac8_compiled.mesh", "Tarmac8"));
     CHECK(compiledMeshIsRoad("roads/tarmac8_compiled.mesh", "tarmac8"));
     CHECK(!compiledMeshIsRoad("Levels\\X\\Roads\\xtarmac8_compiled.mesh", "tarmac8"));

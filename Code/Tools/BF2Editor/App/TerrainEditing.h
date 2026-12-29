@@ -125,6 +125,8 @@ public:
     // and its "modified" flag both count.
     void markSaved();
     bool changedSinceSave() const;
+    // The ground's nearest sample at a world position is not what it was then.
+    bool heightMoved(float x, float z) const;
 
     // The surrounding terrain (census §10)
     // The cluster's sectors: which hold a tile, and each tile's "modified" flag - the retail sector

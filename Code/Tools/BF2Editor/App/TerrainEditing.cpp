@@ -496,6 +496,30 @@ bool TerrainEditing::changedSinceSave() const
     return false;
 }
 
+bool TerrainEditing::heightMoved(float x, float z) const
+{
+    IHeightmapCluster* const c = cluster();
+    IHeightmap* const tile = c && c->isInsideHeightmapCluster(x, z) ? c->getHeightmapInWorldCoords(x, z) : 0;
+    IHeightmapEditable* const e = editableTile(tile);
+    if (!e || !e->getHeightData())
+        return false;
+    int sectorX = 0, sectorZ = 0;
+    c->getSectorOfWorldCoords(x, z, &sectorX, &sectorZ);
+    const int column = static_cast<int>(std::floor((x - tile->getLowBoundaryX()) / tile->getScale().x + 0.5f));
+    const int row = static_cast<int>(std::floor((z - tile->getLowBoundaryZ()) / tile->getScale().z + 0.5f));
+    for (size_t i = 0; i < m_saved.size(); ++i)
+    {
+        const TileData& was = m_saved[i];
+        if (was.sectorX != sectorX || was.sectorZ != sectorZ)
+            continue;
+        if (column < 0 || row < 0 || column >= was.sizeX || row >= was.sizeZ)
+            return false;
+        const size_t at = (static_cast<size_t>(row) * was.sizeX + column) * was.sampleBytes;
+        return std::memcmp(static_cast<const unsigned char*>(e->getHeightData()) + at, &was.data[at], was.sampleBytes) != 0;
+    }
+    return false;
+}
+
 std::vector<TerrainEditing::Sector> TerrainEditing::sectors() const
 {
     std::vector<Sector> out;
