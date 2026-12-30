@@ -2672,7 +2672,12 @@ bool QuadPatchEditable::burnColormap(const vc71::string& base, bool compile)
     dx9rend::EngineTexture* const big = engineTexture(dx9rend::textureManagerCreateEmpty(
         static_cast<unsigned int>(size), static_cast<unsigned int>(size), 21, 0, 0, 0));   // levels 0: the full chain
     IDirect3DSurface9* const bigSurface = dx9rend::textureGetLevelSurface(big, 0, 0x7FFFFFFF);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
     const bool drawn = SUCCEEDED(D3DXLoadSurfaceFromSurface(bigSurface, 0, 0, renderTarget, 0, 0, 0xFFFFFFFFu, 0));
+#else
+    D3DXLoadSurfaceFromSurface(bigSurface, 0, 0, renderTarget, 0, 0, 0xFFFFFFFFu, 0);
+    const bool drawn = true;    // the game saves the picture whether or not the copy worked
+#endif
     dx9rend::EngineTexture* const flipped = engineTexture(dx9rend::textureManagerCreateEmpty(
         static_cast<unsigned int>(size), static_cast<unsigned int>(size), 21, 0, 0, 0));
     IDirect3DSurface9* const flippedSurface = dx9rend::textureGetLevelSurface(flipped, 0, 0x7FFFFFFF);
