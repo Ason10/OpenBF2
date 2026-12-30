@@ -1000,28 +1000,16 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
         const bool editorFilePlanned = plan.plans(m_layerModel.editorPath());
         m_layerModel.planGenerated(m_document->objects(gameplay).render(), plan, editorFilePlanned);
     }
-    // What the terrain compile below follows, taken before the parts on the way are marked saved.
-    const bool heightsChanged = m_terrain.changedSinceSave();
-    const bool surfaceChanged = m_editableTerrain.active() && (m_editableTerrain.painted() || m_editableTerrain.groundChanged());
     // The undergrowth density map, and the object templates edited with the level (the object editor, WP7).
     planUndergrowth(plan);
     planObjectTemplates(plan);
     // The material files and animation systems edited with the level (the material and animation editors).
     planMaterialFiles(plan);
     planAnimationFiles(plan);
-    // The terrain's ground properties (Editor/GroundProperties.con) and the painted terrain maps (its detail maps and
-    // colormaps).
-    planGroundProperties(plan);
-    SavePart* const painted = planTerrainMaps(plan);
-    planLowDetailTexture(plan);
     // The mod's and the level's description files (the mod manager's pages).
     if (m_descriptions.modified())
         m_descriptions.planSave(plan.part("descriptions"));
-    // The terrain the game draws, compiled when its heights, paint or ground properties changed; the heights are saved
-    // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
-    SavePart* const ground = heightsChanged || surfaceChanged
-                                 ? planCompiledTerrain(plan, heightsChanged, surfaceChanged, painted)
-                                 : planRoadColormaps(plan);
+    SavePart* const ground = planGround(plan);
     // The painted overgrowth (its maps, regenerated plants and collision script).
     if (m_editableTerrain.active() && overgrowthChanged())
         planOvergrowth(plan, true);
