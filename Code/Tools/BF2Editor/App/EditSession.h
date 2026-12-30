@@ -542,12 +542,14 @@ public:
     // Editor/GroundProperties.con, planned when the ground properties changed.
     void planGroundProperties(SavePlan& plan);
     // The painted terrain maps, planned into the level's Editor folder (EditableTerrain::saveMaps stages them).
-    void planTerrainMaps(SavePlan& plan);
+    // Answers the painted maps' part, or none when nothing was painted.
+    SavePart* planTerrainMaps(SavePlan& plan);
     void planLowDetailTexture(SavePlan& plan);
     // The compiled terrain (EditableTerrain::compileTerrain: terraindata.raw and the painted patches' game textures)
     // planned into the level, with the heightmaps when `heights` changed; nothing when neither the heights nor the
     // surface (`surface`: paint, ground properties) changed. Without the editable terrain changed heights are refused.
-    void planCompiledTerrain(SavePlan& plan, bool heights, bool surface);
+    // `painted` (planTerrainMaps) is saved with it or not at all.
+    void planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted);
     // The game's colormaps under the changed roads (EditableTerrain::compileColormaps), when the terrain is not compiled.
     void planRoadColormaps(SavePlan& plan);
     // The level's overgrowth, regenerated and planned into its overgrowth folder (EditableTerrain::saveOvergrowth);

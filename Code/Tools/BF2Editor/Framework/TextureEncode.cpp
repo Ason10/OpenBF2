@@ -388,21 +388,18 @@ DdsImage paintBesideRoads(const DdsImage& game, const DdsImage& before, const Dd
     return out;
 }
 
-std::string encodePaint(const std::string& file, const DdsImage& before, const DdsImage& after,
-                        const std::function<std::string(const DdsImage&)>& encode)
+std::string encodeChanged(const std::string& file, const DdsImage& picture, const std::vector<char>& changed,
+                          const std::function<std::string(const DdsImage&)>& encode)
 {
     const size_t kHeader = 128;
     DdsImage game;
     std::string error;
-    if (!game.read(file, error) || game.width != after.width || game.height != after.height
-        || before.width != after.width || before.height != after.height)
-        return encode(after);
-    const auto differs = [](const DdsImage& a, const DdsImage& b, size_t texel) {
-        return ((a.pixels[texel] ^ b.pixels[texel]) & 0x00FFFFFFu) != 0;
-    };
+    if (!game.read(file, error) || game.width != picture.width || game.height != picture.height
+        || changed.size() != picture.pixels.size())
+        return encode(picture);
     for (size_t i = 0; i < game.pixels.size(); ++i)
-        if (differs(before, after, i))
-            game.pixels[i] = after.pixels[i];
+        if (changed[i])
+            game.pixels[i] = picture.pixels[i];
     const std::string painted = encode(game);
     // The mip count and the pixel format.
     if (painted.size() != file.size() || file.compare(28, 4, painted, 28, 4) != 0 || file.compare(76, 32, painted, 76, 32) != 0)
@@ -412,23 +409,52 @@ std::string encodePaint(const std::string& file, const DdsImage& before, const D
     const int side = blocks ? 4 : 1;
     const size_t bytes = blocks ? 8 : 2;
     std::string out = file;
-    DdsImage was = before, now = after;
-    for (size_t at = kHeader; at < out.size(); was = halveBox(was), now = halveBox(now))
+    // A block of mip `level` covers the texels whose place shifted by the level lies in it.
+    size_t at = kHeader;
+    for (int level = 0; at < out.size(); ++level)
     {
-        for (int y = 0; y < now.height; y += side)
-        {
-            for (int x = 0; x < now.width; x += side, at += bytes)
-            {
-                bool changed = false;
-                for (int ty = y; ty < std::min(y + side, now.height); ++ty)
-                    for (int tx = x; tx < std::min(x + side, now.width); ++tx)
-                        changed = changed || differs(was, now, static_cast<size_t>(ty) * now.width + tx);
-                if (changed)
-                    out.replace(at, bytes, painted, at, bytes);
-            }
-        }
+        const int width = std::max(1, game.width >> level), height = std::max(1, game.height >> level);
+        const int across = (width + side - 1) / side, down = (height + side - 1) / side;
+        std::vector<char> touched(static_cast<size_t>(across) * down, 0);
+        for (int y = 0; y < game.height; ++y)
+            for (int x = 0; x < game.width; ++x)
+                if (changed[static_cast<size_t>(y) * game.width + x])
+                    touched[static_cast<size_t>(std::min(y >> level, height - 1) / side) * across
+                            + std::min(x >> level, width - 1) / side] = 1;
+        for (size_t block = 0; block < touched.size(); ++block, at += bytes)
+            if (touched[block])
+                out.replace(at, bytes, painted, at, bytes);
     }
     return out;
+}
+
+std::string encodePaint(const std::string& file, const DdsImage& before, const DdsImage& after,
+                        const std::function<std::string(const DdsImage&)>& encode)
+{
+    if (before.pixels.size() != after.pixels.size())
+        return encode(after);
+    std::vector<char> changed(after.pixels.size());
+    for (size_t i = 0; i < changed.size(); ++i)
+        changed[i] = ((before.pixels[i] ^ after.pixels[i]) & 0x00FFFFFFu) != 0;
+    return encodeChanged(file, after, changed, encode);
+}
+
+void markCircle(std::vector<char>& texels, int size, float x, float z, float radius)
+{
+    const float reach = radius + 1.0f;
+    const int x0 = std::max(0, static_cast<int>(std::floor(x - reach)));
+    const int x1 = std::min(size - 1, static_cast<int>(std::ceil(x + reach)));
+    const int z0 = std::max(0, static_cast<int>(std::floor(z - reach)));
+    const int z1 = std::min(size - 1, static_cast<int>(std::ceil(z + reach)));
+    for (int row = z0; row <= z1; ++row)
+    {
+        for (int column = x0; column <= x1; ++column)
+        {
+            const float dx = static_cast<float>(column) + 0.5f - x, dz = static_cast<float>(row) + 0.5f - z;
+            if (dx * dx + dz * dz <= reach * reach)
+                texels[static_cast<size_t>(row) * size + column] = 1;
+        }
+    }
 }
 
 } // namespace bf2editor

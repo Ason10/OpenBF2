@@ -67,6 +67,7 @@ public:
         bool                           detail = true;
         std::string                    folder;                 // empty: not kept yet
         std::set<std::pair<int, int> > painted;                // the patches painted since the last compile
+        std::set<std::pair<int, int> > replaced;               // and those whose colormap an import replaced
         int                            compiles = 0;           // the compiles so far
     };
     bool keepMaps(GroundMaps& maps, std::string& error);
@@ -203,6 +204,9 @@ private:
     bool                               m_sectorShown[8] = {};   // by ring slot
     std::set<std::pair<int, int> >     m_detailPainted;         // the patches (grid x, z) a detail stroke reached
     std::set<std::pair<int, int> >     m_colorPainted;          // and a colour stroke
+    struct PaintArea { float x, z, radius; };
+    std::vector<PaintArea>             m_colorAreas;            // the ground those colour strokes reached
+    std::set<std::pair<int, int> >     m_colorReplaced;         // the patches whose whole colormap changed (an import)
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
     int                                m_keptMaps = 0;          // GroundMaps folders made
     int                                m_compiles = 0;          // markCompiled calls

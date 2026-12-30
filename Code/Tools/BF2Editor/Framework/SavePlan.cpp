@@ -267,6 +267,19 @@ void SavePart::refuse(const std::string& reason)
 {
     m_refusal = reason.empty() ? m_name + " NOT saved" : reason;
     m_files.clear();
+    for (size_t i = 0; i < m_together.size(); ++i)
+        if (!m_together[i]->refused())
+            m_together[i]->refuse(m_together[i]->m_name + " NOT saved: it is saved together with " + m_name);
+}
+
+void SavePart::together(SavePart& other)
+{
+    m_together.push_back(&other);
+    other.m_together.push_back(this);
+    if (refused())
+        refuse(m_refusal);
+    else if (other.refused())
+        other.refuse(other.m_refusal);
 }
 
 std::string SavePart::answer() const

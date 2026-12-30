@@ -60,6 +60,8 @@ public:
 
     // The part is not saved: its files are dropped and `reason` is its answer.
     void refuse(const std::string& reason);
+    // The two parts are saved together or not at all: refusing one refuses the other.
+    void together(SavePart& other);
     bool refused() const { return !m_refusal.empty(); }
     const std::string& refusal() const { return m_refusal; }
     // Something to know before the part is written: the preview shows it, and the log.
@@ -88,6 +90,7 @@ private:
     std::vector<std::function<void()> >           m_replaced;
     std::function<std::string(const SavePart&)>   m_report;
     std::string                                   m_refusal;
+    std::vector<SavePart*>                        m_together;
     std::string                                   m_warning;
 };
 

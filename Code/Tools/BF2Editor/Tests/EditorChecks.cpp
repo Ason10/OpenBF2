@@ -3510,6 +3510,12 @@ void checkTextureEncode()
     DdsImage wide;
     CHECK(wide.read(encodePaint(encodeR5G6B5(game), flat, spotted, encodeR5G6B5), error)
           && (wide.pixels[256 * 9 + 6] & 0xFFFFFFu) == 0x00FF00u);
+    std::vector<char> circle(256 * 256, 0);
+    markCircle(circle, 256, 6.5f, 200.5f, 2.0f);
+    CHECK(circle[256 * 200 + 6] && circle[256 * 203 + 6] && !circle[256 * 204 + 6] && !circle[256 * 6 + 200]
+          && std::count(circle.begin(), circle.end(), 1) == 29);
+    CHECK(encodeChanged(mipped, flat, std::vector<char>(256 * 256, 0), dxtMips) == mipped
+          && encodeChanged(mipped, flat, std::vector<char>(256 * 256, 1), dxtMips) == encodeDxt1(flat, true));
     CHECK(encodePaint(mipped, flat, flat, encodeR5G6B5).size() == r565.size()
           && encodePaint(std::string(), flat, flat, encodeR5G6B5) == r565);
 
@@ -5062,6 +5068,22 @@ void checkSavePlan()
     refused.onWritten([&refusedMarked]() { refusedMarked = true; });
     refused.refuse("refused NOT saved: a reason");
     CHECK(objects.files().size() == 1 && objects.planned() == 1 && objects.files()[0].bytes == "newer a");
+    // Two parts saved together: a refusal of either, before or after they are joined, refuses both.
+    for (int order = 0; order < 4; ++order)
+    {
+        SavePlan joined;
+        SavePart& maps = joined.part("maps");
+        SavePart& compiled = joined.part("compiled");
+        maps.add(level + "/f.con", "f");
+        compiled.add(level + "/g.con", "g");
+        SavePart& failing = order % 2 ? maps : compiled;
+        if (order < 2)
+            failing.refuse("a reason");
+        compiled.together(maps);
+        CHECK(maps.refused() == (order < 2) && compiled.refused() == (order < 2));
+        failing.refuse("a reason");
+        CHECK(maps.refused() && compiled.refused() && joined.fileCount() == 0 && failing.refusal() == "a reason");
+    }
     plan.dropUnchanged();
     CHECK(terrain.planned() == 3 && terrain.changed() == 2 && plan.fileCount() == 3 && plan.anyRefused());
 
