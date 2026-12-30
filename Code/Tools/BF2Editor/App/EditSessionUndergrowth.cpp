@@ -82,7 +82,8 @@ void EditSession::growUndergrowth()
         logLine(LogLevel::Warning, "undergrowth: not shown as edited: the level has no readable Undergrowth.dat");
         return;
     }
-    if (undergrowthConfigChanged() && !m_undergrowthData.apply(m_undergrowthConfig, error))
+    // At every change, also back to the saved values (an undo): the plant data follows the settings as they are now.
+    if (!m_undergrowthData.apply(m_undergrowthConfig, error))
         logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
     const std::string staged = m_undergrowthStaging + "/" + levelPath + "/";
     if (!ObjectLibrary::writeTextFile(staged + "Undergrowth.raw", m_undergrowth.bytes(), error)
