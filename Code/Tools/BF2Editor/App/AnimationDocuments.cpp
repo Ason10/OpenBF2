@@ -1,6 +1,7 @@
 // Code/Tools/BF2Editor/App/AnimationDocuments.cpp - see AnimationDocuments.h. Editor-only code (D3).
 #include "Framework/EditorConfig.h"
 #include "App/AnimationDocuments.h"
+#include "App/LooseContent.h"
 
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SavePlan.h"
@@ -73,7 +74,7 @@ bool AnimationDocuments::open(const std::string& path, size_t& index, std::strin
     AnimationDocument document;
     document.path = path;
     document.archived = resolved != loose;
-    io::fileManager->getWritePath(path, document.writePath);
+    document.writePath = looseWritePath(path);
     document.savedText = text;
     document.file.parse(text);
     m_documents.push_back(document);
@@ -100,8 +101,8 @@ bool AnimationDocuments::planSave(SavePart& part)
             continue;
         if (d.archived)
         {
-            part.refuse(d.path + " is read from a mounted archive, so a save would be shadowed: not saved "
-                        "(EditorObjects.extract, then start with +looseObjects 1)");
+            part.refuse(d.path + " is read from a mounted archive, so not saved "
+                        "(EditorObjects.extract, then start the editor again)");
             return false;
         }
         const std::string text = d.file.render();

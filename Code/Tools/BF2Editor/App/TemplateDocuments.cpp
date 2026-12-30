@@ -1,6 +1,7 @@
 // Code/Tools/BF2Editor/App/TemplateDocuments.cpp - see TemplateDocuments.h. Editor-only code (D3).
 #include "Framework/EditorConfig.h"
 #include "App/TemplateDocuments.h"
+#include "App/LooseContent.h"
 
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SavePlan.h"
@@ -71,13 +72,12 @@ size_t TemplateDocuments::open(const std::string& path)
     using namespace dice::hfe;
     TemplateDocument document;
     document.path = path;
-    // Archives first, as the engine resolves every read (FileManager::fileExistsEx); the loose copy
-    // alone when the archives are skipped. An archive that holds the file shadows any loose copy.
+    // The loose copy first, as the editor's file manager resolves every read; an archive only without one.
     const std::string resolved = io::fileManager->fileExistsEx(path, false);
     const std::string loose = io::fileManager->fileExistsEx(path, true);
     document.exists = !resolved.empty();
     document.archived = document.exists && resolved != loose;
-    io::fileManager->getWritePath(path, document.writePath);
+    document.writePath = looseWritePath(path);
     if (document.exists && readThroughEngine(path, document.savedText))
         document.file.parse(document.savedText);
     else
@@ -147,9 +147,8 @@ int TemplateDocuments::editTarget(const std::string& templateName, const std::st
     }
     if (document.archived)
     {
-        error = document.path + " is read from a mounted archive, so an edit could not be saved (the archive shadows "
-                "any loose copy): extract the object archives (EditorObjects.extract) and start the editor with "
-                "+looseObjects 1 to edit templates";
+        error = document.path + " is read from a mounted archive, so an edit could not be saved: extract the "
+                "object archives (EditorObjects.extract) and start the editor again to edit templates";
         return -1;
     }
     return static_cast<int>(target);

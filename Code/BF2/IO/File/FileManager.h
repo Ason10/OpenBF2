@@ -229,6 +229,12 @@ static_assert(sizeof(FileManager) == 0x5C,
 
 extern FileManager* fileManager;     // _ZN4dice3hfe2io11fileManagerE
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only. The search paths inside editorLooseRoot (the mod folder, with a slash at
+// the end) are read before the archives; the others after them, as in the game. Empty reads the archives first.
+extern std::string editorLooseRoot;
+#endif
+
 } // namespace io
 } // namespace hfe
 } // namespace dice

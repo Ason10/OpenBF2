@@ -2,8 +2,8 @@
 
 // The animation systems the editor has opened: each `.inc` read through the engine's file manager -
 // what the engine loads, from a mounted archive or a loose file - and kept as a Framework/AnimationSystemFile,
-// edited in place. A system read from a mounted archive is read-only (a loose copy would stay shadowed), as the
-// object editor's archived files are; `+looseObjects 1` after EditorObjects.extract edits them. The level save
+// edited in place. A system read from a mounted archive is read-only (it has no loose copy), as the
+// object editor's archived files are; they are edited after EditorObjects.extract. The level save
 // plans the modified ones (Framework/SavePlan). Editor-only code (D3).
 #ifndef BF2EDITOR_APP_ANIMATIONDOCUMENTS_H
 #define BF2EDITOR_APP_ANIMATIONDOCUMENTS_H

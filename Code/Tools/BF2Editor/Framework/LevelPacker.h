@@ -57,16 +57,6 @@ struct LevelPackReport
 // destination is the source, or when a file cannot be read or written; nothing is moved into place then.
 bool packLevel(const std::string& source, const std::string& destination, LevelPackReport& report, std::string& error);
 
-struct LevelArchiveComparison
-{
-    std::vector<std::string> missing;           // only in an archive, as the archive names them
-    std::vector<std::string> older;             // the loose file differs from the archive's and is older
-};
-
-// Compares client.zip and server.zip in the level folder `level` with the loose files beside them. An archive
-// that is not there has nothing to compare. False with `error` when an archive or a loose file cannot be read.
-bool compareLevelArchives(const std::string& level, LevelArchiveComparison& comparison, std::string& error);
-
 } // namespace bf2editor
 
 #endif // BF2EDITOR_FRAMEWORK_LEVELPACKER_H

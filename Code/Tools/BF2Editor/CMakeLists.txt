@@ -235,6 +235,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/LibraryPanel.h"
     "${BF2_EDITOR_ROOT}/App/LevelDocument.cpp"
     "${BF2_EDITOR_ROOT}/App/LevelDocument.h"
+    "${BF2_EDITOR_ROOT}/App/LooseContent.cpp"
+    "${BF2_EDITOR_ROOT}/App/LooseContent.h"
     "${BF2_EDITOR_ROOT}/App/LevelSettings.cpp"
     "${BF2_EDITOR_ROOT}/App/LevelSettings.h"
     "${BF2_EDITOR_ROOT}/App/SessionPanels.cpp"
@@ -279,7 +281,7 @@ set(bf2_editor_app_sources
 #   Physics/CollisionManager.cpp  - keeps the collision meshes no object of the level uses, for objects placed later.
 #   Physics/HeightmapCluster.cpp  - addHeightmap makes HeightmapEditable tiles (WP8).
 #   Physics/HeightmapConsole.cpp  - heightmapCluster.create resolves the editable class (WP8).
-#   Game/GameLogic/GameLogic.cpp  - a level whose folder is complete loads without its archives.
+#   IO/File/FileManager.cpp       - loose files are read before archives (App/LooseContent).
 #   Menu/Bf2HudBuilder.cpp        - leaves the texts PR's launcher fills in empty.
 #   Menu/Bf2TransformNode.cpp     - tells the HUD editor where each script-made HUD node stands (App/HudEditor).
 set(bf2_editor_shared_sources
@@ -290,13 +292,13 @@ set(bf2_editor_shared_sources
     "${BF2_ROOT}/Physics/CollisionManager.cpp"
     "${BF2_ROOT}/Physics/HeightmapCluster.cpp"
     "${BF2_ROOT}/Physics/HeightmapConsole.cpp"
-    "${BF2_ROOT}/Game/GameLogic/GameLogic.cpp"
+    "${BF2_ROOT}/IO/File/FileManager.cpp"
     "${BF2_ROOT}/Menu/Bf2HudBuilder.cpp"
     "${BF2_ROOT}/Menu/Bf2TransformNode.cpp"
 )
 # Matches the object path of each shared TU inside $<TARGET_OBJECTS:bf2_client_objects>.
 set(bf2_editor_shared_object_regex
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Game[/\\\\]GameLogic[/\\\\]GameLogic|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]CollisionManager|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
+    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]CollisionManager|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|IO[/\\\\]File[/\\\\]FileManager|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
 
 # Dear ImGui (docking) and ImGuizmo are vendored under Code/BF2/External.
 # Only the Win32 and D3D9 backends are built.

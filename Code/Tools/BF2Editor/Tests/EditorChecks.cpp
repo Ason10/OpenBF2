@@ -1701,52 +1701,6 @@ void checkLevelPacking()
     removeCheckTree(root);
 }
 
-// A level folder compared with its archives (Framework/LevelPacker): an entry without a loose file is missing, a
-// loose file that differs counts as older only when its date is, and a folder without archives has nothing to compare.
-void checkLevelArchiveComparison()
-{
-    char temp[MAX_PATH], folder[MAX_PATH];
-    GetTempPathA(MAX_PATH, temp);
-    GetTempFileNameA(temp, "bfl", 0, folder);
-    DeleteFileA(folder);
-    CreateDirectoryA(folder, 0);
-    const std::string level = folder;
-    LevelArchiveComparison none;
-    std::string error;
-    CHECK(compareLevelArchives(level, none, error) && none.missing.empty() && none.older.empty());
-
-    const unsigned char packed[] = "packed";
-    const unsigned past = 0x5021, future = 0xFE21;      // 2020-01-01 and 2107-01-01
-    ZipWriter zip;
-    CHECK(zip.open(level + "/server.zip", error));
-    CHECK(zip.add("same.con", packed, 6, 0, future, error) && zip.add("edited.con", packed, 6, 0, past, error)
-          && zip.add("stale.con", packed, 6, 0, future, error) && zip.add("caf\x82.con", packed, 6, 0, past, error)
-          && zip.add("gone.con", packed, 6, 0, past, error));
-    CHECK(zip.close(error));
-    char accented[16];
-    OemToCharA("caf\x82.con", accented);
-    const std::string names[] = { "same.con", "edited.con", "stale.con", accented };
-    const char* const texts[] = { "packed", "edited", "stale!", "packed" };
-    for (int i = 0; i < 4; ++i)
-    {
-        std::FILE* file = std::fopen((level + "/" + names[i]).c_str(), "wb");
-        CHECK(file != 0);
-        if (file)
-        {
-            std::fwrite(texts[i], 1, 6, file);
-            std::fclose(file);
-        }
-    }
-    LevelArchiveComparison comparison;
-    CHECK(compareLevelArchives(level, comparison, error));
-    CHECK(comparison.missing.size() == 1 && comparison.missing[0] == "gone.con");
-    CHECK(comparison.older.size() == 1 && comparison.older[0] == "stale.con");
-    for (int i = 0; i < 4; ++i)
-        DeleteFileA((level + "/" + names[i]).c_str());
-    DeleteFileA((level + "/server.zip").c_str());
-    RemoveDirectoryA(folder);
-}
-
 // Undergrowth.cfg (Framework/UndergrowthConfig): a sample in the stock shape is written back byte for byte;
 // an edit and a new material land where the 2006 writer puts them; with BF2EDITOR_UNDERGROWTH_SAMPLES set
 // to a folder of .cfg files (extract_undergrowth_cfgs.py copies the 22 stock ones), each is written back
@@ -5570,7 +5524,6 @@ int main()
     checkSettings();
     checkShortcuts();
     checkLevelPacking();
-    checkLevelArchiveComparison();
     checkUndergrowthConfig();
     checkUndergrowthData();
     checkUndergrowthAtlas();
