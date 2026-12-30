@@ -11,6 +11,7 @@
                                              // the 3-arg overload addConstantToAllConsoles uses
 #include "../../Core/EventManager.h"         // eventManager - executeLine's "rcon " post
 
+#include <algorithm>                         // min - the trim
 #include <cstring>
 #include <cstdio>                            // sprintf - autoCompletion pastes the argument match
 #include <cctype>                            // tolower - autoCompletion's common-prefix loop
@@ -90,6 +91,18 @@ struct BranchState { bool executing; bool branchTaken; int skipNesting; };
 std::vector<BranchState> s_branch[kMaxBlockDepth + 1];
 int s_remDepth[kMaxBlockDepth + 1];
 int s_noExecDepth[kMaxBlockDepth + 1];
+
+// Not retail: the first whitespace-delimited word, as `std::istringstream(line) >> word` reads it, without building a
+// stream for each line of a script.
+std::string firstWordOf(const std::string& line)
+{
+    const auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    std::string::size_type start = 0;
+    while (start < line.size() && space(line[start])) ++start;
+    std::string::size_type end = start;
+    while (end < line.size() && !space(line[end])) ++end;
+    return line.substr(start, end - start);
+}
 
 int blockStateIndex(int depth)
 {
@@ -302,10 +315,6 @@ void OldConsole::executeLine(const std::string& command, std::string& out,
         if (m_consoleCompiler)
             m_consoleCompiler->addLine(line);           // compiled-.con capture
 
-        std::istringstream ls(line);
-        std::string firstToken;
-        ls >> firstToken;
-
         AccessType access;
         if (fullAccess)                 access = static_cast<AccessType>(7);
         else if (m_access & 2)          access = static_cast<AccessType>(7);
@@ -333,7 +342,7 @@ void OldConsole::executeLine(const std::string& command, std::string& out,
             break;
 
         case 2:                                          // error, unless the command was `run`
-            if (firstToken != "run" && outputError)
+            if (outputError && firstWordOf(line) != "run")
                 output("Error: " + result);
             break;
 
@@ -464,8 +473,8 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
         line = line.substr(0, redirect);
     }
 
-    // trim
-    while (!line.empty() && (line[0] == ' ' || line[0] == '\t')) line.erase(0, 1);
+    // trim (not retail: the leading blanks are cut in one step, not one at a time from the front)
+    line.erase(0, std::min(line.find_first_not_of(" \t"), line.size()));
     while (!line.empty() && (line[line.size()-1] == ' ' || line[line.size()-1] == '\t' ||
                              line[line.size()-1] == '\r' || line[line.size()-1] == '\n'))
         line.erase(line.size()-1);
@@ -475,13 +484,13 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
 
     // A line whose first whitespace-delimited word is "rem", in any case, is a comment. "rem----"
     // is one word, so it is not a comment and falls through to command lookup.
-    {
-        std::istringstream firstWord(line);
-        std::string word;
-        firstWord >> word;
-        if (compareIgnoreCase(word, "rem") == 0)
-            return 1;
-    }
+    // Not retail: one stream for this test and the block keywords below, which read their arguments from it; retail
+    // built a second one for them.
+    std::istringstream kin(line);
+    std::string kw;
+    kin >> kw;
+    if (compareIgnoreCase(kw, "rem") == 0)
+        return 1;
 
     // After "return" every remaining line of the script is accepted unexecuted, block keywords included.
     if (m_currentLevel && m_currentLevel->m_returned)
@@ -496,10 +505,6 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
         const int levelIdx = blockStateIndex(m_depth);
         int& remDepth    = s_remDepth[levelIdx];
         int& noExecDepth = s_noExecDepth[levelIdx];
-
-        std::istringstream kin(line);
-        std::string kw;
-        kin >> kw;
 
         // An active block comment swallows everything except its own nesting tokens
         if (remDepth > 0)
