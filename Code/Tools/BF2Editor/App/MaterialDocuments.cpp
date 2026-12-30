@@ -1,6 +1,7 @@
 // Code/Tools/BF2Editor/App/MaterialDocuments.cpp - see MaterialDocuments.h. Editor-only code (D3).
 #include "Framework/EditorConfig.h"
 #include "App/MaterialDocuments.h"
+#include "App/LooseContent.h"
 
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SavePlan.h"
@@ -58,12 +59,12 @@ bool MaterialDocuments::read(File& file, const std::string& path, std::string& t
 {
     using namespace dice::hfe;
     file.path = path;
-    // Archives first, as the engine resolves every read; the loose copy when the archives are skipped.
+    // The loose copy first, as the editor's file manager resolves every read; an archive only without one.
     const std::string resolved = io::fileManager->fileExistsEx(path, false);
     const std::string loose = io::fileManager->fileExistsEx(path, true);
     file.exists = !resolved.empty();
     file.archived = file.exists && resolved != loose;
-    io::fileManager->getWritePath(path, file.writePath);
+    file.writePath = looseWritePath(path);
     text.clear();
     if (file.exists && readThroughEngine(path, text))
         file.savedText = text;
@@ -104,8 +105,8 @@ bool MaterialDocuments::planSave(SavePart& part)
         return true;
     if (archived())
     {
-        part.refuse("the material files are read from the mounted Common archives, so a save would be shadowed: not "
-                    "saved (EditorMaterial.extract, then start with +looseCommon 1)");
+        part.refuse("the material files are read from the mounted Common archives, so not saved "
+                    "(EditorMaterial.extract, then start the editor again)");
         return false;
     }
     std::string written;

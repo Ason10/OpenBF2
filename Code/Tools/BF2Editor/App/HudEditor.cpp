@@ -1267,6 +1267,13 @@ void HudEditor::planSave(SavePlan& plan)
         const std::string& path = m_setup.scriptPath(changed[i]);
         const std::string text = m_setup.script(changed[i]).render();
         names += (i ? ", " : "") + path;
+        const std::string loose = m_session.modFolder() + "/" + path;
+        if (fileOnDisk(loose))
+        {
+            part.add(loose, text);
+            written += (written.empty() ? "" : ", ") + loose;
+            continue;
+        }
         // Every archive mounted on its folder that holds it - the game reads the first, other images other ones.
         const size_t slash = path.find_last_of('/');
         std::vector<io::IArchive*>* archives =
@@ -1303,15 +1310,8 @@ void HudEditor::planSave(SavePlan& plan)
         }
         if (!held)
         {
-            // No archive holds it: the mod's loose file.
-            const std::string loose = m_session.modFolder() + "/" + path;
-            if (!fileOnDisk(loose))
-            {
-                part.refuse("the HUD scripts NOT saved: no archive of " + path + " and no " + loose);
-                return;
-            }
-            part.add(loose, text);
-            written += (written.empty() ? "" : ", ") + loose;
+            part.refuse("the HUD scripts NOT saved: no archive of " + path + " and no " + loose);
+            return;
         }
     }
     // Each archive written again into the editor's staging folder: the changed entries replaced, the rest as stored.

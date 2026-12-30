@@ -195,7 +195,7 @@ void AnimationPanel::drawPicker(EditSession& session)
     ImGui::TextDisabled("%s; %s", document.archived ? "read from a mounted archive" : ("loose, saved to " + document.writePath).c_str(),
                         document.modified() ? "modified" : "unchanged");
     if (document.archived)
-        ImGui::TextColored(kWarning, "Read-only: extract the Objects archives (EditorObjects.extract), then start with +looseObjects 1.");
+        ImGui::TextColored(kWarning, "Read-only: extract the Objects archives (EditorObjects.extract), then start the editor again.");
     else
     {
         ImGui::BeginDisabled(!session.animationsModified());

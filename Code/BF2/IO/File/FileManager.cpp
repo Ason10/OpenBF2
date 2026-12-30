@@ -29,6 +29,16 @@ namespace io {
 
 typedef std::vector<IArchive*>::const_iterator ArcIter;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+std::string editorLooseRoot;
+
+static bool readBeforeArchives(const std::string& searchPath)
+{
+    return !editorLooseRoot.empty() && compareIgnoreCase(searchPath.c_str(), editorLooseRoot.c_str(),
+                                                         static_cast<int>(editorLooseRoot.size())) == 0;
+}
+#endif
+
 // [UNRESOLVED] value. addPathOverload substitutes this file-scope string when the source path fixes
 // down to a bare "/". IDA reports the global only as `filename`; the empty string is the plausible
 // reading but is not proven, so it is named rather than guessed inline.
@@ -438,6 +448,23 @@ IStream* FileManager::open(const std::string& name, IFileSystem::FileMode mode,
     // Read: layered
     m_isLastFileOpenedFromArchive = false;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (std::list<std::string>::const_iterator it = m_pathList.begin(); it != m_pathList.end(); ++it)
+    {
+        if (!readBeforeArchives(*it) || m_fileResolveMode == 1)
+            continue;
+        std::string full;
+        std::string p = stripModPath(name);
+        expandPath(p, *it, &full, m_fileSystem);
+        if (IStream* const loose = m_fileSystem->open(full, IFileSystem::FILEMODE_READ, access, a6))
+        {
+            loadStat->setCurrentFile(name);
+            loadStat->incLoadCounter(1);
+            return loose;
+        }
+    }
+#endif
+
     std::string path;
     // expandPath takes its path by non-const reference; the temporaries the previous spelling bound
     // to it are an MSVC extension. Named here, with the same lifetime and the same discarded result.
@@ -513,6 +540,20 @@ std::string FileManager::fileExistsEx(const std::string& name, bool skipArchives
     goUpInPath(stripped);
     const std::string dir = getFixPath(extractFilePath(stripped, '/'), '/');
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (std::list<std::string>::const_iterator it = m_pathList.begin(); it != m_pathList.end(); ++it)
+    {
+        if (!readBeforeArchives(*it))
+            continue;
+        std::string full;
+        std::string p = stripped;
+        expandPath(p, *it, &full, m_fileSystem);
+        goUpInPath(full);
+        if (m_fileSystem->fileExists(full))
+            return full;
+    }
+#endif
+
     // 1. archives, unless explicitly skipped.
     //    corrected: IFileSystem::fileExists (+0x1C), the same slot the disk filesystem answers.
     if (!skipArchives)
@@ -566,6 +607,17 @@ bool FileManager::readFile(const std::string& name, void* buffer, unsigned int s
     goUpInPath(path);
 
     const std::string dir = getFixPath(extractFilePath(path, '/'), '/');
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (std::list<std::string>::const_iterator it = m_pathList.begin(); it != m_pathList.end(); ++it)
+    {
+        if (readBeforeArchives(*it) && m_fileSystem->readFile(*it + path, buffer, size, bytesRead))
+        {
+            loadStat->incLoadCounter(1);
+            return true;
+        }
+    }
+#endif
 
     // 1. archives - IFileSystem::readFile (+0x2C)
     std::vector<IArchive*>* arcs = findArchives(dir);
@@ -832,6 +884,17 @@ bool FileManager::getFileInfo(const std::string& name, FileInfo& out)
 
     loadStat->setCurrentFile(name);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (std::list<std::string>::const_iterator it = m_pathList.begin(); it != m_pathList.end(); ++it)
+    {
+        std::string full;
+        std::string p = stripped;
+        expandPath(p, *it, &full, m_fileSystem);
+        if (readBeforeArchives(*it) && m_fileSystem->getFileInfo(full, out))
+            return true;
+    }
+#endif
+
     // 1. archives - IFileSystem::getFileInfo (+0x38)
     std::vector<IArchive*>* arcs = findArchives(dir);
     if (arcs)
@@ -917,6 +980,30 @@ int FileManager::findFiles(const std::string& pattern, bool recursive,
 
     const std::string stripped = stripModPath(path);
     std::list<FileInfo> scratch;
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // Where archives are mounted the loose files are listed first; an archive adds the ones that are only in it.
+    for (std::list<std::string>::const_iterator it = m_pathList.begin(); it != m_pathList.end(); ++it)
+    {
+        if (matching.empty() || !readBeforeArchives(*it))
+            continue;
+        std::string full;
+        std::string p = stripped;
+        expandPath(p, *it, &full, m_fileSystem);
+        goUpInPath(full);
+
+        m_fileSystem->findFiles(full, recursive, scratch);
+        for (std::list<FileInfo>::const_iterator f = scratch.begin(); f != scratch.end(); ++f)
+        {
+            if (!seen.exists(f->name))
+            {
+                seen.insert(f->name, true);
+                out.push_back(*f);
+            }
+        }
+        scratch.clear();
+    }
+#endif
 
     // 1. every matching archive, IFileSystem::findFiles (+0x34)
     for (std::vector<std::vector<IArchive*>*>::const_iterator m = matching.begin();

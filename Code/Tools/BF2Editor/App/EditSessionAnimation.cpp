@@ -98,8 +98,8 @@ const SystemSpec kSystemProperties[] = {
     { "cameraSpring.fire", ValueType::Vec3 }, { "cameraSpring.look", ValueType::Vec2 },
 };
 
-const char kReadOnly[] = " is read from a mounted archive, which shadows any loose copy, so an edit could never be saved: "
-                         "extract the Objects archives (EditorObjects.extract) and start with +looseObjects 1";
+const char kReadOnly[] = " is read from a mounted archive, so an edit could not be saved: "
+                         "extract the Objects archives (EditorObjects.extract) and start the editor again";
 
 // Small helpers
 

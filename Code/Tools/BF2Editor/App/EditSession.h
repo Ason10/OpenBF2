@@ -986,7 +986,7 @@ public:
     bool objectTemplateComponentClasses(std::string& result);
     bool addTemplateComponent(const std::string& name, const std::string& component, std::string& result);
     bool removeTemplateComponent(const std::string& name, const std::string& component, std::string& result);
-    // The mod's object archives (Framework/ObjectArchives): whether they are mounted (not in the loose mode,
+    // The mod's object archives (Framework/ObjectArchives): whether they are mounted (not with
     // +looseObjects 1), extracting them into the mod's Objects folder (nothing there overwritten; refused
     // without the disk space), and packing the folder into Objects_client.zip / Objects_server.zip in a
     // mod folder - never over the running mod's own archives while they are mounted.

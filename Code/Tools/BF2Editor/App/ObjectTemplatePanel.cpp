@@ -531,8 +531,8 @@ void ObjectTemplatePanel::draw(EditSession& session, bool* open)
                 continue;
             }
             if (document.archived)
-                ImGui::TextColored(kNote, "read from a mounted archive: read-only (extract the object archives and use "
-                                          "+looseObjects 1 to edit it)");
+                ImGui::TextColored(kNote, "read from a mounted archive: read-only (extract the object archives and "
+                                          "start the editor again to edit it)");
             else
                 ImGui::TextDisabled("loose; saved with the level to %s%s", document.writePath.c_str(),
                                     document.modified() ? " (modified)" : "");
@@ -1032,8 +1032,8 @@ void ObjectTemplatePanel::draw(EditSession& session, bool* open)
     if (m_confirmExtract)
     {
         ImGui::TextColored(kNote, "Every file of the mod's object archives goes into its loose Objects folder (about "
-                                  "1.5 GB for bf2), keeping any file already there. Then start the editor with "
-                                  "+looseObjects 1 to edit the templates.");
+                                  "1.5 GB for bf2), keeping any file already there. Then start the editor "
+                                  "again to edit the templates.");
         if (ImGui::SmallButton("Extract now"))
         {
             run("EditorObjects.extract", "objects");

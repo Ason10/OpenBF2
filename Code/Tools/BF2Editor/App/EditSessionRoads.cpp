@@ -5,6 +5,7 @@
 #include "App/EditSession.h"
 
 #include "App/LevelDocument.h"
+#include "App/LooseContent.h"
 #include "Framework/EditorLog.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SourceControl.h"
@@ -1042,8 +1043,7 @@ void EditSession::planRoads(SavePlan& plan, bool force)
     std::set<std::string> templateTargets;
     for (size_t i = 0; i < templateFiles.size(); ++i)
     {
-        std::string target;
-        dice::hfe::io::fileManager->getWritePath(templateFiles[i].second, target);
+        const std::string target = looseWritePath(templateFiles[i].second);
         part.addStaged(target, templateFiles[i].first);
         templateTargets.insert(key(target));
     }

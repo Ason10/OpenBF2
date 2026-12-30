@@ -4,6 +4,7 @@
 // call it (Game/Main/BF2Engine.cpp); the comments identify the mirrored and omitted steps.
 #include "Framework/EditorConfig.h"
 #include "App/EngineHost.h"
+#include "App/LooseContent.h"
 
 #include "Framework/EditorLog.h"
 
@@ -329,6 +330,7 @@ bool EngineHost::boot(const EngineConfig& config)
     if (compareIgnoreCase(modDirectory.c_str(), "mods/bf2"))      // a mod layers over bf2, as in the game
         io::fileManager->addPath("mods/bf2");
     io::fileManager->addPath(modDirectory);
+    installLooseContent(modDirectory);
     log->initLogFiles("");
 
     if (config.useArchives && (config.looseObjects || config.looseCommon))
@@ -349,8 +351,7 @@ bool EngineHost::boot(const EngineConfig& config)
         runFullAccess("ClientArchives.con");
         // The lightmap samples, as the retail editor's setup mounted them: bf2editor/LightmapSamples*.zip at Objects -
         // the meshes' sample grids an object lightmap is traced from (Meshes/<mesh>.samples), which no game archive
-        // holds. Not with loose objects: an archive at Objects/ hides the loose folder from the file manager's listings,
-        // and the samples are then read from the mod's loose Objects folder like the rest.
+        // holds. Not with +looseObjects 1: the samples are then read from the mod's loose Objects folder like the rest.
         WIN32_FIND_DATAA found;
         const HANDLE search = FindFirstFileA("bf2editor/LightmapSamples*.zip", &found);
         int samples = 0;

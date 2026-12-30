@@ -1,5 +1,5 @@
 // Loads a template's defining .con and matching .tweak through the engine filesystem for in-place editing.
-// Mounted archive files are read-only because archives shadow loose files; loose mode leaves archives unmounted.
+// A file read from a mounted archive is read-only: it has no loose copy.
 // A save plans each modified file at getWritePath (Framework/SavePlan writes it through source control, atomically,
 // and verifies it).
 #ifndef BF2EDITOR_APP_TEMPLATEDOCUMENTS_H

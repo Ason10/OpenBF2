@@ -804,7 +804,7 @@ bool EditSession::objectArchivesStatus(std::string& result)
 {
     const std::string mod = modDirectory();
     const std::vector<std::string> zips = objectArchivesOf(mod);
-    result = m_objectArchivesMounted ? "the object archives are mounted (templates they hold are read-only): "
+    result = m_objectArchivesMounted ? "the object archives are mounted (templates only they hold are read-only): "
                                      : "loose objects (+looseObjects 1): the object archives are not mounted: ";
     for (size_t i = 0; i < zips.size(); ++i)
         result += (i ? ", " : "") + zips[i];
@@ -852,7 +852,7 @@ bool EditSession::extractObjectArchives(std::string& result)
     }
     char text[200];
     std::snprintf(text, sizeof(text), "extracted %d files (%.1f MB) into %s/Objects; %d were there already and kept. "
-                  "Start the editor with +looseObjects 1 to edit templates", report.files,
+                  "Start the editor again to edit templates", report.files,
                   static_cast<double>(report.bytes) / 1048576.0, mod.c_str(), report.kept);
     result = text;
     logLine(LogLevel::Info, "objects: %s", result.c_str());

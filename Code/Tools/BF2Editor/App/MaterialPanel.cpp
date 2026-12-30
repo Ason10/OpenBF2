@@ -115,11 +115,11 @@ void MaterialPanel::draw(EditSession& session, bool* open)
                         readOnly ? "read from the mounted Common archives" : "loose files", documents.modified() ? "; modified" : "");
     if (readOnly)
     {
-        ImGui::TextColored(kWarning, "Read-only: the Common archives shadow any loose copy.");
+        ImGui::TextColored(kWarning, "Read-only: the mod has no unpacked copy.");
         if (ImGui::Button("Extract the Common archives"))
             run("EditorMaterial.extract");
         ImGui::SameLine();
-        ImGui::TextDisabled("then start the editor with +looseCommon 1");
+        ImGui::TextDisabled("then start the editor again");
     }
     else
     {

@@ -331,8 +331,8 @@ bool EditSession::materialCommand(const std::string& action, const std::vector<s
     // The edits
     if (m_materials.archived())
     {
-        result = "the material files are read from the mounted Common archives, which shadow any loose copy, so an "
-                 "edit could never be saved: extract them (EditorMaterial.extract) and start with +looseCommon 1";
+        result = "the material files are read from the mounted Common archives, so an "
+                 "edit could not be saved: extract them (EditorMaterial.extract) and start the editor again";
         return false;
     }
     MaterialEdit edit;
@@ -581,7 +581,7 @@ bool EditSession::extractCommonArchives(std::string& result)
     }
     char text[240];
     std::snprintf(text, sizeof(text), "extracted %d files (%.1f MB) into %s/Common; %d were there already and kept. "
-                  "Start the editor with +looseCommon 1 to edit the material files", report.files,
+                  "Start the editor again to edit the material files", report.files,
                   static_cast<double>(report.bytes) / 1048576.0, mod.c_str(), report.kept);
     result = text;
     logLine(LogLevel::Info, "materials: %s", result.c_str());
