@@ -100,8 +100,11 @@ public:
     // colormaps from the editor colormaps, and their low-detail maps from the editor detail maps and the layers'
     // low-detail types (Framework/TerrainLowDetail) - every patch's when a type changed since the level's maps were
     // built, none while the types are unknown. `files` gets each as {staged path, path relative to the level folder}.
+    // Only what was edited since `saved` was marked saved changes in terraindata.raw, and only the painted places change in
+    // a painted patch's textures.
     // The level's own files are not changed. False with `result` saying why.
-    bool compileTerrain(std::vector<std::pair<std::string, std::string> >& files, std::string& result);
+    bool compileTerrain(const TerrainEditing& saved, std::vector<std::pair<std::string, std::string> >& files,
+                        std::string& result);
     // After the compiled files were copied into the level: the painted patches start over, and the level's low-detail
     // maps hold the current types.
     void markCompiled();

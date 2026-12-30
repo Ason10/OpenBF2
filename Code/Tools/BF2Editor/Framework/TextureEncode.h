@@ -9,6 +9,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/DdsImage.h"
 
+#include <functional>
 #include <string>
 
 namespace bf2editor
@@ -23,6 +24,12 @@ std::string encodeDxt1(const DdsImage& image, bool mipmaps);
 
 // A 16-bit R5G6B5 DDS of `image` without mips, each channel rounded to its bits.
 std::string encodeR5G6B5(const DdsImage& image);
+
+// The game's texture `file` with the new paint: `encode` writes the picture, and what the paint did not change from
+// `before` to `after` stays as `file` has it - its blocks byte for byte when the format, size and mips stay the same, its
+// texels otherwise. `after` encoded when `file` cannot be read or has another size.
+std::string encodePaint(const std::string& file, const DdsImage& before, const DdsImage& after,
+                        const std::function<std::string(const DdsImage&)>& encode);
 
 } // namespace bf2editor
 

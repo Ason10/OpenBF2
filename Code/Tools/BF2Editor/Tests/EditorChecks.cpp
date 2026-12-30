@@ -2975,6 +2975,53 @@ void checkTerrainRawCompile()
     CHECK(out.ring.size() == 1 && out.ring[0].slot == 1 && out.ring[0].maxY == 100.0f && out.ring[0].minY == 100.0f
           && out.ring[0].heights.size() == 4 * out.ringVertexCount(1) && out.ring[0].normals.size() == 12 * out.ringVertexCount(1));
 
+    // With the heights before the edits: a level whose compiled ground its weight maps no longer hold, with a finer
+    // quadtree and a hand-set word, comes back byte for byte; a raised place changes its own vertices and keeps the
+    // ground; painted cells follow the maps and every other cell of the patch keeps its ground.
+    {
+        TerrainRawFile level = out;
+        TerrainRawPatchLayer& ground = level.patches[0].layers[0];
+        ground.int30 = 7;
+        orderLayerTriangles(ground.indices, 128, 340, ground.lodWords, 8);
+        CHECK(ground.lodWords.size() == 340 * 6);
+        TerrainCompileSource edit = source;
+        edit.weights = [](int, int) -> const unsigned char* { return nullptr; };
+        edit.heightBefore = source.height;
+        TerrainRawFile kept;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.render() == level.render());
+
+        edit.height = [](float x, float z) { return x == 100.0f && z == 150.0f ? 130.0f : 100.0f; };
+        CHECK(compileTerrainRaw(level, edit, kept, error));
+        int changed = 0;
+        for (size_t at = 0; at < level.patches[0].vertices.size(); at += 24)
+            changed += level.patches[0].vertices.compare(at, 24, kept.patches[0].vertices, at, 24) != 0;
+        CHECK(changed > 0 && changed <= 25 && kept.patches[0].maxHeight == 130.0f && kept.maxHeight == 130.0f);
+        CHECK(kept.patches[0].layers.size() == 1 && kept.patches[0].layers[0].indices == ground.indices
+              && kept.patches[0].layers[0].int30 == 7 && kept.culler.size() == level.culler.size());
+
+        edit.height = source.height;
+        edit.painted = [](int) { return true; };
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.empty());
+        edit.weightsBefore = edit.weights;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.render() == level.render());
+        std::vector<unsigned char> spot(512 * 512, 0);
+        spot[400 + 512 * 400] = 255;
+        edit.weights = [&spot](int, int layer) -> const unsigned char* { return layer == 1 ? &spot[0] : nullptr; };
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.size() == 2
+              && kept.patches[0].layers[0].indices == ground.indices && kept.patches[0].layers[1].detailIndex == 1
+              && kept.patches[0].layers[1].indices.size() == 8 * 3);
+        edit.weights = [](int, int) -> const unsigned char* { return nullptr; };
+        edit.weightsBefore = source.weights;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.empty());
+
+        // The sea risen over everything and gone again: the ground goes under with it, and the water record comes.
+        edit.painted = nullptr;
+        edit.seaWaterLevel = 200.0f;
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.size() == 1
+              && kept.patches[0].layers[0].detailIndex == 6 && kept.patches[0].layers[0].indices.size() == 128 * 128 * 6
+              && kept.patches[0].layers[0].lodWords.size() == 340 * 6);
+    }
+
     const char* const level = std::getenv("BF2_EDITOR_KARKAND_DIR");
     std::string bytes;
     TerrainRawFile raw;
@@ -3075,6 +3122,25 @@ void checkTextureEncode()
     DdsImage back;
     std::string error;
     CHECK(back.read(colormap, error) && meanChannelError(gradient, back) < 3.0);
+    // New paint in a game texture that differs from the editor's maps: only the painted texel's block changes in each
+    // mip; another format keeps the unpainted texels; a file that cannot be read takes the whole picture.
+    DdsImage spotted = flat;
+    spotted.pixels[256 * 9 + 6] = 0xFF00FF00u;
+    const DdsImage game = halveBox(gradient);
+    const std::string mipped = encodeDxt1(game, true);
+    const auto dxtMips = [](const DdsImage& image) { return encodeDxt1(image, true); };
+    CHECK(encodePaint(mipped, flat, flat, dxtMips) == mipped);
+    const std::string repainted = encodePaint(mipped, flat, spotted, dxtMips);
+    int blocks = 0;
+    for (size_t at = 128; at < mipped.size(); at += 8)
+        blocks += repainted.compare(at, 8, mipped, at, 8) != 0;
+    CHECK(repainted.size() == mipped.size() && blocks > 0 && blocks <= 9
+          && repainted.compare(128 + 8 * (64 * 2 + 1), 8, mipped, 128 + 8 * (64 * 2 + 1), 8) != 0);
+    DdsImage wide;
+    CHECK(wide.read(encodePaint(encodeR5G6B5(game), flat, spotted, encodeR5G6B5), error)
+          && (wide.pixels[256 * 9 + 6] & 0xFFFFFFu) == 0x00FF00u);
+    CHECK(encodePaint(mipped, flat, flat, encodeR5G6B5).size() == r565.size()
+          && encodePaint(std::string(), flat, flat, encodeR5G6B5) == r565);
 
     const char* const level = std::getenv("BF2_EDITOR_KARKAND_DIR");
     std::string bytes;

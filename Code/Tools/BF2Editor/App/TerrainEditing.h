@@ -125,6 +125,9 @@ public:
     // and its "modified" flag both count.
     void markSaved();
     bool changedSinceSave() const;
+    // The cluster's height at world (x, z) as it was then, for a place on the tiles' sample grids; and the sea level.
+    double savedHeight(float x, float z) const;
+    float savedSeaLevel() const { return m_savedSeaLevel; }
 
     // The surrounding terrain (census §10)
     // The cluster's sectors: which hold a tile, and each tile's "modified" flag - the retail sector

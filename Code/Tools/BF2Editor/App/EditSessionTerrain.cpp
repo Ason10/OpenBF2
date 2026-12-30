@@ -703,7 +703,7 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string note;
-    if (!m_editableTerrain.compileTerrain(files, note))
+    if (!m_editableTerrain.compileTerrain(m_terrain, files, note))
     {
         part.refuse("terrain NOT saved: " + note);
         return;

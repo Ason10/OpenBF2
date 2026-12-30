@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/TerrainRawCompile.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -189,39 +190,137 @@ void sectorPlacement(int slot, int span, float step, int& originX, int& originZ,
     }
 }
 
+// Whether a layer is present in cell (x, z): a weight of its map within two texels of the cell.
+bool presentInCell(const unsigned char* weights, int size, int perCell, int x, int z)
+{
+    for (int i = -kPresenceBorder; i < kPresenceBorder + perCell; ++i)
+    {
+        for (int j = -kPresenceBorder; j < kPresenceBorder + perCell; ++j)
+        {
+            int tx = i + perCell * x;
+            int tz = j + perCell * z;
+            tx = tx > size - 1 ? size - 1 : tx;
+            tx = tx < 0 ? 0 : tx;
+            tz = tz > size - 1 ? size - 1 : tz;
+            tz = tz < 0 ? 0 : tz;
+            if (weights[tx + size * tz])
+                return true;
+        }
+    }
+    return false;
+}
+
+// Whether two weight maps differ within two texels of cell (x, z); a missing map weighs nothing.
+bool weightsDiffer(const unsigned char* before, const unsigned char* after, int size, int perCell, int x, int z)
+{
+    if (before == after)
+        return false;
+    for (int tz = std::max(0, perCell * z - kPresenceBorder); tz < std::min(size, perCell * (z + 1) + kPresenceBorder); ++tz)
+        for (int tx = std::max(0, perCell * x - kPresenceBorder); tx < std::min(size, perCell * (x + 1) + kPresenceBorder); ++tx)
+            if ((before ? before[tx + size * tz] : 0) != (after ? after[tx + size * tz] : 0))
+                return true;
+    return false;
+}
+
+// A patch triangle's place: twice its cell (column + patchSize * row), plus 1 for the cell's (c, b, d) triangle.
+size_t trianglePlace(const unsigned short* corners, int patchSize)
+{
+    const int side = patchSize + 1;
+    int row = patchSize, column = patchSize;
+    for (int v = 0; v < 3; ++v)
+    {
+        row = corners[v] / side < row ? corners[v] / side : row;
+        column = corners[v] % side < column ? corners[v] % side : column;
+    }
+    const int first = row * side + column;
+    const bool second = corners[0] != first && corners[1] != first && corners[2] != first;
+    return static_cast<size_t>(2) * (column + patchSize * row) + (second ? 1 : 0);
+}
+
+// A record's triangles, one flag per place.
+std::vector<char> trianglePlaces(const std::vector<unsigned short>& indices, int patchSize)
+{
+    std::vector<char> out(static_cast<size_t>(2) * patchSize * patchSize, 0);
+    for (size_t t = 0; t + 2 < indices.size(); t += 3)
+    {
+        const size_t place = trianglePlace(&indices[t], patchSize);
+        if (place < out.size())
+            out[place] = 1;
+    }
+    return out;
+}
+
+// The smallest square of a full quadtree of `nodes` nodes over `size` cells; 0 when that is no full tree.
+int quadtreeLeaf(size_t nodes, int size)
+{
+    size_t total = 1;
+    for (size_t level = 4; total < nodes && size > 1; level *= 4, size /= 2)
+        total += level;
+    return total == nodes ? size : 0;
+}
+
 class Compiler
 {
 public:
-    Compiler(const TerrainRawFile& templ, const TerrainCompileSource& source)
-        : m_t(templ), m_s(source), m_n(static_cast<int>(templ.patchSize)), m_count(static_cast<int>(templ.patchCount)),
+    // `before` compiles the unedited terrain; null: everything is written anew.
+    Compiler(const TerrainRawFile& templ, const TerrainCompileSource& source, const Compiler* before)
+        : m_t(templ), m_s(source), m_before(before), m_n(static_cast<int>(templ.patchSize)), m_count(static_cast<int>(templ.patchCount)),
           m_scale(templ.primaryScale[0]), m_scaleY(templ.primaryScale[1])
     {
     }
 
-    void patch(TerrainRawPatch& out, int index, int gx, int gz);
-    void sector(TerrainRawRingPatch& out, int slot);
-    void culler(std::vector<TerrainRawCullerNode>& out);
+    void patch(TerrainRawPatch& out, int index, int gx, int gz) const;
+    void sector(TerrainRawRingPatch& out, int slot) const;
+    void culler(std::vector<TerrainRawCullerNode>& out) const;
 
 private:
     float height(float x, float z) const { return static_cast<float>(m_s.height(x, z)); }
     double exactHeight(float x, float z) const { return m_s.height(x, z); }
-    void vertices(TerrainRawPatch& out, int gx, int gz, const std::vector<float>& heights);
-    void layers(TerrainRawPatch& out, int patch, int gx, int gz);
-    void addLayer(TerrainRawPatch& out, unsigned index, std::vector<unsigned short>& indices);
+    void shape(TerrainRawPatch& out, int gx, int gz) const;
+    void vertices(TerrainRawPatch& out, int gx, int gz, const std::vector<float>& heights) const;
+    void depths(int gx, int gz, std::vector<unsigned char>& deep, std::vector<unsigned char>& wet) const;
+    void layers(TerrainRawPatch& out, int patch, int gx, int gz) const;
+    void addLayer(TerrainRawPatch& out, unsigned index, std::vector<unsigned short>& indices,
+                  const TerrainRawPatch* was) const;
     void heightSubGrid(int x0, int z0, int x1, int z1, int step, const float m[16], int flags, std::vector<float>& out) const;
     void normalSubGrid(int x0, int z0, int x1, int z1, int step, const float m[16], std::vector<Vec>& out) const;
 
     const TerrainRawFile&       m_t;
     const TerrainCompileSource& m_s;
+    const Compiler*             m_before;
     int                         m_n;
     int                         m_count;
     float                       m_scale;
     float                       m_scaleY;
 };
 
-// Patch `index` (file order) at (gx, gz): the header from its (n + 1)^2 heights (QuadPatchEditable::computeBounds),
-// the vertices, the layers.
-void Compiler::patch(TerrainRawPatch& out, int index, int gx, int gz)
+// Patch `index` (file order) at (gx, gz): the header, the vertices, the layers. What the edits left the same keeps the
+// template's bytes.
+void Compiler::patch(TerrainRawPatch& out, int index, int gx, int gz) const
+{
+    shape(out, gx, gz);
+    if (m_before)
+    {
+        const TerrainRawPatch& was = m_t.patches[index];
+        TerrainRawPatch then;
+        m_before->shape(then, gx, gz);
+        if (out.maxHeight == then.maxHeight && out.minHeight == then.minHeight && out.sphereRadius == then.sphereRadius
+            && std::memcmp(out.sphereCentre, then.sphereCentre, sizeof(out.sphereCentre)) == 0)
+        {
+            out.maxHeight = was.maxHeight;
+            out.minHeight = was.minHeight;
+            out.sphereRadius = was.sphereRadius;
+            std::memcpy(out.sphereCentre, was.sphereCentre, sizeof(out.sphereCentre));
+        }
+        for (size_t at = 0; at < out.vertices.size(); at += 24)
+            if (out.vertices.compare(at, 24, then.vertices, at, 24) == 0)
+                out.vertices.replace(at, 24, was.vertices, at, 24);
+    }
+    layers(out, index, gx, gz);
+}
+
+// The header from the patch's (n + 1)^2 heights (QuadPatchEditable::computeBounds), and the vertices.
+void Compiler::shape(TerrainRawPatch& out, int gx, int gz) const
 {
     const int side = m_n + 1;
     std::vector<float> heights(static_cast<size_t>(side) * side);
@@ -249,12 +348,11 @@ void Compiler::patch(TerrainRawPatch& out, int index, int gx, int gz)
     }
     boundingSphere(points, out.sphereCentre, out.sphereRadius);
     vertices(out, gx, gz, heights);
-    layers(out, index, gx, gz);
 }
 
 // The 24-byte vertices (writeCompactVertexData): border code, row, column, 0; the height in heightmap units; the
 // geomorph deltas of levels 0 and 1 and a zero; the packed normal.
-void Compiler::vertices(TerrainRawPatch& out, int gx, int gz, const std::vector<float>& heights)
+void Compiler::vertices(TerrainRawPatch& out, int gx, int gz, const std::vector<float>& heights) const
 {
     const int n = m_n;
     const int side = n + 1;
@@ -368,15 +466,14 @@ void Compiler::vertices(TerrainRawPatch& out, int gx, int gz, const std::vector<
     }
 }
 
-// The detail layers (writeDetailCharts): six from the weight maps, then the water record.
-void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz)
+// Which of the patch's vertices lie deep under the sea level, and which under it.
+void Compiler::depths(int gx, int gz, std::vector<unsigned char>& deep, std::vector<unsigned char>& wet) const
 {
     const int n = m_n;
     const int side = n + 1;
     const double sea = static_cast<double>(m_s.seaWaterLevel);
-    const int size = m_s.weightSize;
-    const int perCell = size / n;
-    std::vector<unsigned char> deep(static_cast<size_t>(side) * side), wet(static_cast<size_t>(side) * side);
+    deep.assign(static_cast<size_t>(side) * side, 0);
+    wet.assign(deep.size(), 0);
     for (int row = 0; row < side; ++row)
     {
         for (int col = 0; col < side; ++col)
@@ -387,43 +484,87 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz)
             wet[row * side + col] = h < sea;
         }
     }
+}
+
+// The detail layers (writeDetailCharts): six from the weight maps, then the water record. After edits a triangle whose
+// depth stayed the same stays in or out of the water record, and an unpainted cell's ground stays in its layers; ground
+// that comes up from the deep takes the layers of its cell's other triangle, or the weight maps'. A painted cell follows
+// the weight maps, and keeps a layer it drew whose own weights the paint left alone.
+void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz) const
+{
+    const int n = m_n;
+    const int side = n + 1;
+    const int size = m_s.weightSize;
+    const int perCell = size / n;
+    std::vector<unsigned char> deep, wet, deepBefore, wetBefore;
+    depths(gx, gz, deep, wet);
+    const TerrainRawPatch* const was = m_before ? &m_t.patches[patch] : 0;
+    const bool painted = was && m_s.painted && m_s.painted(patch);
+    std::vector<char> repainted[6], cellPainted(static_cast<size_t>(n) * n, 0);
+    for (int layer = 0; painted && layer < 6; ++layer)
+    {
+        const unsigned char* const before = m_s.weightsBefore ? m_s.weightsBefore(patch, layer) : 0;
+        const unsigned char* const after = m_s.weights ? m_s.weights(patch, layer) : 0;
+        repainted[layer].resize(cellPainted.size());
+        for (size_t cell = 0; cell < cellPainted.size(); ++cell)
+        {
+            const int x = static_cast<int>(cell) % n, z = static_cast<int>(cell) / n;
+            repainted[layer][cell] = !m_s.weightsBefore || weightsDiffer(before, after, size, perCell, x, z);
+            cellPainted[cell] = cellPainted[cell] || repainted[layer][cell];
+        }
+    }
+    const std::vector<char> none(static_cast<size_t>(2) * n * n, 0);
+    std::vector<char> drawn[7], ground(static_cast<size_t>(n) * n, 0);
+    for (int layer = 0; layer < 7; ++layer)
+        drawn[layer] = none;
+    if (was)
+    {
+        m_before->depths(gx, gz, deepBefore, wetBefore);
+        for (size_t l = 0; l < was->layers.size(); ++l)
+        {
+            const unsigned index = was->layers[l].detailIndex;
+            if (index > 6)
+                continue;
+            drawn[index] = trianglePlaces(was->layers[l].indices, n);
+            for (size_t cell = 0; index < 6 && cell < ground.size(); ++cell)
+                ground[cell] = ground[cell] || drawn[index][2 * cell] || drawn[index][2 * cell + 1];
+        }
+    }
     for (int layer = 0; layer < 6; ++layer)
     {
         const unsigned char* const weights = m_s.weights ? m_s.weights(patch, layer) : 0;
-        if (!weights)
+        if (!weights && !was)
             continue;
         std::vector<unsigned short> indices;
         for (int z = 0; z < n; ++z)
         {
             for (int x = 0; x < n; ++x)
             {
-                bool present = false;
-                for (int i = -kPresenceBorder; i < kPresenceBorder + perCell && !present; ++i)
-                {
-                    for (int j = -kPresenceBorder; j < kPresenceBorder + perCell && !present; ++j)
-                    {
-                        int tx = i + perCell * x;
-                        int tz = j + perCell * z;
-                        tx = tx > size - 1 ? size - 1 : tx;
-                        tx = tx < 0 ? 0 : tx;
-                        tz = tz > size - 1 ? size - 1 : tz;
-                        tz = tz < 0 ? 0 : tz;
-                        present = weights[tx + size * tz] != 0;
-                    }
-                }
+                const size_t place = static_cast<size_t>(2) * (x + n * z);
+                const size_t cell = place / 2;
+                const bool keepGround = was && !cellPainted[cell];
+                const bool drew = drawn[layer][place] || drawn[layer][place + 1];
+                const bool present = keepGround && ground[cell]
+                                   ? drew : (weights && presentInCell(weights, size, perCell, x, z))
+                                            || (drew && !keepGround && !repainted[layer][cell]);
                 if (!present)
                     continue;
                 const unsigned short a = static_cast<unsigned short>(x + z * side);
                 const unsigned short b = static_cast<unsigned short>(z * side + x + 1);
                 const unsigned short c = static_cast<unsigned short>(x + side * (z + 1));
                 const unsigned short d = static_cast<unsigned short>(side * (z + 1) + x + 1);
-                if (!deep[a] || !deep[b] || !deep[c])
+                const auto drawnNow = [&](unsigned short i, unsigned short j, unsigned short k, size_t at) {
+                    const bool visible = !deep[i] || !deep[j] || !deep[k];
+                    return keepGround && visible == (!deepBefore[i] || !deepBefore[j] || !deepBefore[k])
+                               ? drawn[layer][at] != 0 : visible;
+                };
+                if (drawnNow(a, b, c, place))
                 {
                     indices.push_back(a);
                     indices.push_back(b);
                     indices.push_back(c);
                 }
-                if (!deep[c] || !deep[b] || !deep[d])
+                if (drawnNow(c, b, d, place + 1))
                 {
                     indices.push_back(c);
                     indices.push_back(b);
@@ -432,7 +573,7 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz)
             }
         }
         if (!indices.empty())
-            addLayer(out, static_cast<unsigned>(layer), indices);
+            addLayer(out, static_cast<unsigned>(layer), indices, was);
     }
     std::vector<unsigned short> water;
     for (int z = 0; z < n; ++z)
@@ -443,13 +584,18 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz)
             const unsigned short b = static_cast<unsigned short>(z * side + x + 1);
             const unsigned short c = static_cast<unsigned short>(x + side * (z + 1));
             const unsigned short d = static_cast<unsigned short>(side * (z + 1) + x + 1);
-            if (wet[a] || wet[b] || wet[c])
+            const size_t place = static_cast<size_t>(2) * (x + n * z);
+            const auto wetNow = [&](unsigned short i, unsigned short j, unsigned short k, size_t at) {
+                const bool under = wet[i] || wet[j] || wet[k];
+                return was && under == (wetBefore[i] || wetBefore[j] || wetBefore[k]) ? drawn[6][at] != 0 : under;
+            };
+            if (wetNow(a, b, c, place))
             {
                 water.push_back(a);
                 water.push_back(b);
                 water.push_back(c);
             }
-            if (wet[c] || wet[b] || wet[d])
+            if (wetNow(c, b, d, place + 1))
             {
                 water.push_back(c);
                 water.push_back(b);
@@ -458,17 +604,36 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz)
         }
     }
     if (!water.empty())
-        addLayer(out, 6, water);
+        addLayer(out, 6, water, was);
 }
 
-void Compiler::addLayer(TerrainRawPatch& out, unsigned index, std::vector<unsigned short>& indices)
+// A record with the triangles of the template's is the template's; a new one takes its quadtree depth.
+void Compiler::addLayer(TerrainRawPatch& out, unsigned index, std::vector<unsigned short>& indices,
+                        const TerrainRawPatch* was) const
 {
+    int records = kLayerRecords, leaf = 0;
+    for (size_t l = 0; was && l < was->layers.size(); ++l)
+    {
+        const TerrainRawPatchLayer& kept = was->layers[l];
+        const size_t words = kept.lodWords.size() / 6;
+        if (quadtreeLeaf(words + 1, m_n))               // the writer leaves the tree's last node out
+        {
+            records = static_cast<int>(words);
+            leaf = quadtreeLeaf(words + 1, m_n);
+        }
+        if (kept.detailIndex == index && kept.indices.size() == indices.size()
+            && trianglePlaces(kept.indices, m_n) == trianglePlaces(indices, m_n))
+        {
+            out.layers.push_back(kept);
+            return;
+        }
+    }
     TerrainRawPatchLayer layer;
     layer.marker = static_cast<int>(kLayerMarker);
     layer.detailIndex = index;
     layer.word0C = static_cast<unsigned>(indices.size() / 3);
     layer.bytes10[0] = 4;
-    orderLayerTriangles(indices, m_n, kLayerRecords, layer.lodWords);
+    orderLayerTriangles(indices, m_n, records, layer.lodWords, leaf);
     layer.indices.swap(indices);
     out.layers.push_back(layer);
 }
@@ -579,7 +744,7 @@ void Compiler::normalSubGrid(int x0, int z0, int x1, int z1, int step, const flo
 // Sector `slot`: the header from the full grid (SurroundingPatchEditable::computeBounds: the height range, and the
 // bounding sphere of the points with x and z scaled once more by the secondary scale, as shipped), then the height
 // and normal streams over the game's stepped grid.
-void Compiler::sector(TerrainRawRingPatch& out, int slot)
+void Compiler::sector(TerrainRawRingPatch& out, int slot) const
 {
     const int heightmapSize = m_s.heightmapSize ? m_s.heightmapSize : m_count * m_n + 1;
     const int span = static_cast<int>(m_scale) * (heightmapSize - 1);
@@ -637,17 +802,28 @@ void Compiler::sector(TerrainRawRingPatch& out, int slot)
     }
     out.heights.assign(reinterpret_cast<const char*>(heights.data()), heights.size() * sizeof(float));
     out.normals.assign(reinterpret_cast<const char*>(normals.data()), normals.size() * sizeof(Vec));
+    for (size_t r = 0; m_before && r < m_t.ring.size(); ++r)
+    {
+        if (m_t.ring[r].slot != slot)
+            continue;
+        TerrainRawRingPatch then;
+        m_before->sector(then, slot);
+        if (then.heights == out.heights && then.normals == out.normals)
+            out = m_t.ring[r];
+        break;
+    }
 }
 
 // The culler: a quadtree over the map from the whole map down to squares of patchSize / 8 cells. A node holds its
 // eight same-level neighbours, its box (the height range of the vertices in its square, the far row and column left
 // out) and flags: the patch level marks its nodes, the levels under it the first byte, two levels under it the third;
 // nodes at and under the patch level name their patch.
-void Compiler::culler(std::vector<TerrainRawCullerNode>& out)
+void Compiler::culler(std::vector<TerrainRawCullerNode>& out) const
 {
     const int cells = m_count * m_n;
     const int half = cells / 2;
-    const int leaf = m_n / 8;
+    const int ownLeaf = m_s.heightBefore ? quadtreeLeaf(m_t.culler.size(), cells) : 0;
+    const int leaf = ownLeaf ? ownLeaf : m_n / 8;
     const int gridSide = cells + 1;
     std::vector<float> grid(static_cast<size_t>(gridSide) * gridSide);
     for (int z = -half; z <= half; ++z)
@@ -734,6 +910,13 @@ void Compiler::culler(std::vector<TerrainRawCullerNode>& out)
         node.patchIndex = s.level >= patchLevel
                               ? static_cast<unsigned char>((s.z / m_n) * m_count + s.x / m_n) : static_cast<unsigned char>(0xFF);
     }
+    if (!m_before || !ownLeaf)
+        return;
+    std::vector<TerrainRawCullerNode> then;
+    m_before->culler(then);
+    for (size_t k = 0; k < out.size(); ++k)
+        if (out[k].minimum[1] == then[k].minimum[1] && out[k].maximum[1] == then[k].maximum[1])
+            out[k] = m_t.culler[k];
 }
 
 } // namespace
@@ -749,12 +932,12 @@ unsigned packTerrainNormal(float x, float y, float z)
 }
 
 void orderLayerTriangles(std::vector<unsigned short>& indices, int patchSize, int recordCount,
-                         std::vector<unsigned>& lodWords)
+                         std::vector<unsigned>& lodWords, int leaf)
 {
     std::deque<LayerNode> pool;                 // keeps the children's addresses as it grows
     LayerNode root;
     root.count = static_cast<unsigned>(indices.size());
-    partition(indices, root, patchSize, 0, 0, patchSize + 1, patchSize / 8, pool);
+    partition(indices, root, patchSize, 0, 0, patchSize + 1, leaf ? leaf : patchSize / 8, pool);
     std::vector<const LayerNode*> order(1, &root);
     for (size_t i = 0; i < order.size(); ++i)
         for (int c = 0; c < 4; ++c)
@@ -800,7 +983,23 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
         out.farTopTilingLow = source.farTopTilingLow;
         out.farYOffset = source.farYOffset;
     }
-    Compiler compiler(templ, source);
+    TerrainCompileSource unedited = source;
+    if (source.heightBefore)
+    {
+        unedited.height = source.heightBefore;
+        unedited.seaWaterLevel = source.seaWaterLevelBefore;
+        for (size_t p = 0; p < templ.patches.size(); ++p)
+        {
+            if (templ.patches[p].vertices.size() != static_cast<size_t>(24) * (kPatchSize + 1) * (kPatchSize + 1))
+            {
+                error = "the level's terraindata.raw has a patch without its vertices";
+                return false;
+            }
+        }
+    }
+    const Compiler before(templ, unedited, 0);
+    const Compiler compiler(templ, source, source.heightBefore ? &before : 0);
+    bool sameBounds = static_cast<bool>(source.heightBefore);
     float top = FLT_MIN, bottom = FLT_MAX;
     for (size_t p = 0; p < out.patches.size(); ++p)
     {
@@ -810,10 +1009,15 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
             top = fresh.maxHeight;
         if (fresh.minHeight < bottom)
             bottom = fresh.minHeight;
+        sameBounds = sameBounds && fresh.maxHeight == templ.patches[p].maxHeight
+                     && fresh.minHeight == templ.patches[p].minHeight;
         out.patches[p] = fresh;
     }
-    out.maxHeight = top;
-    out.minHeight = bottom;
+    if (!sameBounds)
+    {
+        out.maxHeight = top;
+        out.minHeight = bottom;
+    }
     out.ring.clear();
     for (size_t s = 0; s < source.ringSlots.size(); ++s)
     {
