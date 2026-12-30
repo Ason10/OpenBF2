@@ -24,10 +24,13 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace bf2editor
@@ -227,14 +230,20 @@ int removeOvergrowthCollisionObjects(const std::string& levelPath, int& records)
     records = static_cast<int>(script.size());
 
     const std::map<unsigned int, world::IObject*>& roots = world::objectManager->getAllObjectsFromGrid();
+    // The candidates by template and by the 1 m cell they stand in: a record looks only at the cells its 0.01 m reach
+    // touches, not at every object of its template.
     std::vector<world::IObject*> candidates;
-    std::map<std::string, std::vector<size_t> > byTemplate;
+    typedef std::tuple<std::string, int, int, int> Cell;
+    const auto cellOf = [](float value) { return static_cast<int>(std::floor(value)); };
+    std::map<Cell, std::vector<size_t> > byCell;
     for (std::map<unsigned int, world::IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
     {
         world::IObject* const object = it->second;
         if (!object || !object->getTemplate() || !object->getIsOvergrowth())
             continue;
-        byTemplate[trimmedLower(object->getTemplate()->getName())].push_back(candidates.size());
+        const Mat4& m = object->getAbsoluteTransformation();
+        byCell[Cell(trimmedLower(object->getTemplate()->getName()), cellOf(m.m[12]), cellOf(m.m[13]), cellOf(m.m[14]))]
+            .push_back(candidates.size());
         candidates.push_back(object);
     }
 
@@ -243,14 +252,26 @@ int removeOvergrowthCollisionObjects(const std::string& levelPath, int& records)
     std::vector<world::IObject*> doomed;
     for (size_t r = 0; r < script.size(); ++r)
     {
-        std::map<std::string, std::vector<size_t> >::const_iterator group = byTemplate.find(script[r].templateName);
-        if (!script[r].placed || group == byTemplate.end())
+        if (!script[r].placed)
             continue;
+        const float* const p = script[r].position;
+        std::vector<size_t> group;
+        for (int x = cellOf(p[0] - 0.01f); x <= cellOf(p[0] + 0.01f); ++x)
+            for (int y = cellOf(p[1] - 0.01f); y <= cellOf(p[1] + 0.01f); ++y)
+                for (int z = cellOf(p[2] - 0.01f); z <= cellOf(p[2] + 0.01f); ++z)
+                {
+                    const std::map<Cell, std::vector<size_t> >::const_iterator cell =
+                        byCell.find(Cell(script[r].templateName, x, y, z));
+                    if (cell != byCell.end())
+                        group.insert(group.end(), cell->second.begin(), cell->second.end());
+                }
+        // In the order the objects were found, so a tie goes to the same object as before.
+        std::sort(group.begin(), group.end());
         size_t best = candidates.size();
         float bestDistance = 0.01f * 0.01f;
-        for (size_t c = 0; c < group->second.size(); ++c)
+        for (size_t c = 0; c < group.size(); ++c)
         {
-            const size_t index = group->second[c];
+            const size_t index = group[c];
             if (taken[index])
                 continue;
             const Mat4& m = candidates[index]->getAbsoluteTransformation();
