@@ -1456,11 +1456,14 @@ private:
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);
+    // The script applied to the renderer; on a failure the one it had is applied again.
+    bool applyOvergrowthOrRestore(const OvergrowthScript& script, std::string& result);
     bool editOvergrowth(const OvergrowthScript& changed, const std::string& label, std::string& result);
     void markOvergrowthSaved();
     OvergrowthScript              m_overgrowth;
     std::string                   m_overgrowthLevel;        // whose m_overgrowth is
     std::string                   m_overgrowthSaved;        // as read or last saved
+    std::string                   m_overgrowthUnread;       // why Overgrowth.con could not be read; empty when it was
     std::vector<std::pair<std::string, std::string> > m_overgrowthEdits;       // the script before, after
     TemplateDocuments             m_templateDocuments;
     std::map<int, TemplateEdit>   m_templateEdits;

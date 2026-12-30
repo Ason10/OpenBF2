@@ -71,8 +71,12 @@ const OvergrowthScript& EditSession::overgrowth()
     {
         m_overgrowthLevel = level;
         std::string text, error;
+        m_overgrowthUnread.clear();
         if (!ObjectLibrary::readTextFile(level + "Overgrowth/Overgrowth.con", text, error))
+        {
             logLine(LogLevel::Info, "overgrowth: %s", error.c_str());
+            m_overgrowthUnread = error;
+        }
         m_overgrowth = OvergrowthScript::parse(text);
         m_overgrowthSaved = m_overgrowth.render();
     }
@@ -90,6 +94,18 @@ void EditSession::markOvergrowthSaved()
     m_overgrowthSaved = m_overgrowth.render();
 }
 
+// The renderer takes away every material before it adds the script's: a failed line leaves it half empty, which the
+// next save would write. The script it had is then applied again.
+bool EditSession::applyOvergrowthOrRestore(const OvergrowthScript& script, std::string& result)
+{
+    if (m_editableTerrain.applyOvergrowth(script, result))
+        return true;
+    std::string restored;
+    if (!m_editableTerrain.applyOvergrowth(m_overgrowth, restored))
+        result += "; putting the overgrowth as it was back failed too: " + restored;
+    return false;
+}
+
 bool EditSession::editOvergrowth(const OvergrowthScript& changed, const std::string& label, std::string& result)
 {
     const std::string before = m_overgrowth.render(), after = changed.render();
@@ -98,7 +114,7 @@ bool EditSession::editOvergrowth(const OvergrowthScript& changed, const std::str
         result = "the overgrowth has that already";
         return true;
     }
-    if (!m_editableTerrain.applyOvergrowth(changed, result))
+    if (!applyOvergrowthOrRestore(changed, result))
         return false;
     m_overgrowth = changed;
     const std::string id = std::to_string(m_overgrowthEdits.size());
@@ -125,7 +141,7 @@ bool EditSession::overgrowthCommand(const std::string& action, const std::vector
         }
         const OvergrowthScript script =
             OvergrowthScript::parse(args[1] == "after" ? m_overgrowthEdits[id].second : m_overgrowthEdits[id].first);
-        if (!m_editableTerrain.applyOvergrowth(script, result))
+        if (!applyOvergrowthOrRestore(script, result))
             return false;
         m_overgrowth = script;
         result.clear();
@@ -138,6 +154,12 @@ bool EditSession::overgrowthCommand(const std::string& action, const std::vector
     {
         result = script.render();
         return true;
+    }
+    // The edit would start from an empty script and so replace every material the level has.
+    if (!m_overgrowthUnread.empty())
+    {
+        result = "Overgrowth.con cannot be read (" + m_overgrowthUnread + "): the overgrowth is not edited";
+        return false;
     }
     if (action == "set")
     {
