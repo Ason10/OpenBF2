@@ -441,8 +441,10 @@ EditorRoad.tool <0|1> | activeSpline <id|-1> [<point>] | showSplines <0|1>
               undoable edit. The splines are drawn as their curves and points; the Roads panel lists the
               splines, roads and templates with their settings)
 
-EditorRoad.save   (the roads alone, every editable road compiled even unchanged; EditorLevel.save
-              writes them when they changed, as does +saveRoadAndClose and +saveAndClose)
+EditorRoad.save   (the roads, every editable road compiled even unchanged, together with the ground under
+              them: unsaved ground properties, painted maps, heights and the compiled terrain, or else the
+              colormaps under the changed roads; EditorLevel.save writes them when they changed, as does
+              +saveRoadAndClose and +saveAndClose)
 
 SplineManager.CreateInstance | SetId | SetControlPointSnapModes | setLineWidth | setStepSize |
               AddControlPoint <x/y/z> | SetSpeed | SetDelay | SetDirection | SetSound | End
