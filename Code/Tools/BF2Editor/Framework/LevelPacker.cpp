@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <set>
+#include <sstream>
 
 namespace bf2editor
 {
@@ -165,6 +167,50 @@ bool packInto(const std::string& source, const std::vector<const FoundFile*>& fi
     return true;
 }
 
+// The files at the level's root the game reads loose, in lower case: the archives the two scripts mount from the level's
+// folder, and the scripts.
+std::set<std::string> ownArchives(const std::string& source)
+{
+    static const char* const kScripts[] = { "clientarchives.con", "serverarchives.con" };
+    std::set<std::string> names;
+    for (size_t s = 0; s < sizeof(kScripts) / sizeof(kScripts[0]); ++s)
+    {
+        std::vector<unsigned char> data;
+        if (!readWhole(source + "/" + kScripts[s], data))
+            continue;
+        names.insert(kScripts[s]);
+        std::istringstream lines(lowered(forwardSlashes(std::string(data.begin(), data.end()))));
+        std::string line, command, archive;
+        while (std::getline(lines, line))
+        {
+            std::istringstream words(line);
+            if (words >> command >> archive && command == "filemanager.mountarchive")
+            {
+                archive.erase(std::remove(archive.begin(), archive.end(), '"'), archive.end());
+                names.insert(archive.substr(archive.rfind('/') + 1));
+            }
+        }
+    }
+    return names;
+}
+
+bool copyLoose(const std::string& source, const std::string& destination, const std::vector<const FoundFile*>& files,
+               int& copied, std::string& error)
+{
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        const std::string to = destination + "/" + files[i]->relative;
+        makeFolders(to.substr(0, to.rfind('/')));
+        if (!CopyFileA((source + "/" + files[i]->relative).c_str(), to.c_str(), FALSE))
+        {
+            error = "cannot copy " + files[i]->relative;
+            return false;
+        }
+        ++copied;
+    }
+    return true;
+}
+
 } // namespace
 
 LevelArchive levelArchiveFor(const std::string& relativePath)
@@ -176,19 +222,23 @@ LevelArchive levelArchiveFor(const std::string& relativePath)
     const std::string name = last == std::string::npos ? low : low.substr(last + 1);
     const size_t dot = name.rfind('.');
     const std::string ext = dot == std::string::npos ? std::string() : name.substr(dot);
-    if (folder == "info" || folder == "editor" || name == "archive.md5" || name == "client.zip" || name == "server.zip"
-        || ext == ".bak" || ext == ".old" || name.empty())
+    if (folder == "info" || folder == "editor" || name == "archive.md5" || name.empty())
         return LevelArchive::None;
+    static const char* const unpackedExtensions[] = { ".bak", ".old", ".tmp", ".zip", ".rar", ".7z", ".ini", ".db", ".png",
+                                                      ".psd", ".exe", ".url" };
+    for (size_t i = 0; i < sizeof(unpackedExtensions) / sizeof(unpackedExtensions[0]); ++i)
+        if (ext == unpackedExtensions[i])
+            return LevelArchive::None;
     static const char* const serverExtensions[] = { ".con", ".tweak", ".ai", ".ahm", ".clb", ".qtr", ".cls", ".qti",
                                                     ".vbf", ".gts", ".bin", ".mtl", ".obj", ".txt", ".mat", ".desc",
-                                                    ".emi", ".collisionmesh" };
+                                                    ".emi", ".collisionmesh", ".json" };
     for (size_t i = 0; i < sizeof(serverExtensions) / sizeof(serverExtensions[0]); ++i)
         if (ext == serverExtensions[i])
             return LevelArchive::Server;
     if (ext == ".raw")
-        return (name == "terraindata.raw" || name == "undergrowth.raw") ? LevelArchive::Client : LevelArchive::Server;
-    if (ext == ".tai")
-        return folder == "lightmaps" ? LevelArchive::Client : LevelArchive::Server;
+        // A level can have terrain data for each kind of layer (terraindata_night.raw).
+        return name.compare(0, 11, "terraindata") == 0 || name == "undergrowth.raw" ? LevelArchive::Client
+                                                                                    : LevelArchive::Server;
     return LevelArchive::Client;
 }
 
@@ -214,9 +264,13 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
     std::vector<FoundFile> found;
     listFiles(source, std::string(), found);
     std::sort(found.begin(), found.end(), byPath);
-    std::vector<const FoundFile*> client, server, info;
+    std::vector<const FoundFile*> client, server, info, own;
+    const std::set<std::string> ownNames = ownArchives(source);
     for (size_t i = 0; i < found.size(); ++i)
     {
+        const bool mounted = ownNames.count(lowered(found[i].relative)) != 0;
+        if (mounted)
+            own.push_back(&found[i]);
         const LevelArchive archive = levelArchiveFor(found[i].relative);
         if (archive == LevelArchive::Client)
             client.push_back(&found[i]);
@@ -224,7 +278,7 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
             server.push_back(&found[i]);
         else if (lowered(found[i].relative).compare(0, 5, "info/") == 0)
             info.push_back(&found[i]);
-        else
+        else if (!mounted)
             report.skipped.push_back(found[i].relative);
     }
     if (client.empty() && server.empty())
@@ -257,20 +311,8 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
     }
     report.clientFiles = static_cast<int>(client.size());
     report.serverFiles = static_cast<int>(server.size());
-    for (size_t i = 0; i < info.size(); ++i)
-    {
-        const std::string from = source + "/" + info[i]->relative;
-        const std::string to = destination + "/" + info[i]->relative;
-        const size_t slash = to.rfind('/');
-        makeFolders(to.substr(0, slash));
-        if (!CopyFileA(from.c_str(), to.c_str(), FALSE))
-        {
-            error = "cannot copy " + info[i]->relative;
-            return false;
-        }
-        ++report.infoFiles;
-    }
-    return true;
+    return copyLoose(source, destination, info, report.infoFiles, error)
+        && copyLoose(source, destination, own, report.ownArchives, error);
 }
 
 bool compareLevelArchives(const std::string& level, LevelArchiveComparison& comparison, std::string& error)
