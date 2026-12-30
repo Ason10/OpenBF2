@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/TextureEncode.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -383,6 +384,49 @@ DdsImage paintBesideRoads(const DdsImage& game, const DdsImage& before, const Dd
                                     - static_cast<int>((before.pixels[i] >> shift) & 255)) > kCompressionNoise;
         if (!road)
             out.pixels[i] = after.pixels[i];
+    }
+    return out;
+}
+
+std::string encodePaint(const std::string& file, const DdsImage& before, const DdsImage& after,
+                        const std::function<std::string(const DdsImage&)>& encode)
+{
+    const size_t kHeader = 128;
+    DdsImage game;
+    std::string error;
+    if (!game.read(file, error) || game.width != after.width || game.height != after.height
+        || before.width != after.width || before.height != after.height)
+        return encode(after);
+    const auto differs = [](const DdsImage& a, const DdsImage& b, size_t texel) {
+        return ((a.pixels[texel] ^ b.pixels[texel]) & 0x00FFFFFFu) != 0;
+    };
+    for (size_t i = 0; i < game.pixels.size(); ++i)
+        if (differs(before, after, i))
+            game.pixels[i] = after.pixels[i];
+    const std::string painted = encode(game);
+    // The mip count and the pixel format.
+    if (painted.size() != file.size() || file.compare(28, 4, painted, 28, 4) != 0 || file.compare(76, 32, painted, 76, 32) != 0)
+        return painted;
+
+    const bool blocks = file.compare(84, 4, "DXT1") == 0;
+    const int side = blocks ? 4 : 1;
+    const size_t bytes = blocks ? 8 : 2;
+    std::string out = file;
+    DdsImage was = before, now = after;
+    for (size_t at = kHeader; at < out.size(); was = halveBox(was), now = halveBox(now))
+    {
+        for (int y = 0; y < now.height; y += side)
+        {
+            for (int x = 0; x < now.width; x += side, at += bytes)
+            {
+                bool changed = false;
+                for (int ty = y; ty < std::min(y + side, now.height); ++ty)
+                    for (int tx = x; tx < std::min(x + side, now.width); ++tx)
+                        changed = changed || differs(was, now, static_cast<size_t>(ty) * now.width + tx);
+                if (changed)
+                    out.replace(at, bytes, painted, at, bytes);
+            }
+        }
     }
     return out;
 }

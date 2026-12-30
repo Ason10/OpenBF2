@@ -134,8 +134,8 @@ public:
     // colormaps drawn from above by the renderer with their roads, and their low-detail maps from the editor detail maps
     // and the layers' low-detail types (Framework/TerrainLowDetail) - every patch's when a type changed since the level's maps were
     // built, none while the types are unknown. `files` gets each as {staged path, path relative to the level folder}.
-    // Only what was edited since `saved` was marked saved changes in terraindata.raw. `warning` says when the level's paint
-    // maps hold less ground than its compiled terrain in a painted patch: that patch is compiled from the maps.
+    // Only what was edited since `saved` was marked saved changes in terraindata.raw, and only the painted places change in
+    // a painted patch's textures. `warning` names the colormaps that were kept without the change.
     // The level's own files are not changed. False with `result` saying why.
     bool compileTerrain(const TerrainEditing& saved, RoadNetwork& roads,
                         std::vector<std::pair<std::string, std::string> >& files,

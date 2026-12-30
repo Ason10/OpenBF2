@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/TerrainRawCompile.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -206,6 +207,18 @@ bool presentInCell(const unsigned char* weights, int size, int perCell, int x, i
                 return true;
         }
     }
+    return false;
+}
+
+// Whether two weight maps differ within two texels of cell (x, z); a missing map weighs nothing.
+bool weightsDiffer(const unsigned char* before, const unsigned char* after, int size, int perCell, int x, int z)
+{
+    if (before == after)
+        return false;
+    for (int tz = std::max(0, perCell * z - kPresenceBorder); tz < std::min(size, perCell * (z + 1) + kPresenceBorder); ++tz)
+        for (int tx = std::max(0, perCell * x - kPresenceBorder); tx < std::min(size, perCell * (x + 1) + kPresenceBorder); ++tx)
+            if ((before ? before[tx + size * tz] : 0) != (after ? after[tx + size * tz] : 0))
+                return true;
     return false;
 }
 
@@ -474,8 +487,9 @@ void Compiler::depths(int gx, int gz, std::vector<unsigned char>& deep, std::vec
 }
 
 // The detail layers (writeDetailCharts): six from the weight maps, then the water record. After edits a triangle whose
-// depth stayed the same stays in or out of the water record, and an unpainted patch's ground stays in its layers; ground
-// that comes up from the deep takes the layers of its cell's other triangle, or the weight maps'.
+// depth stayed the same stays in or out of the water record, and an unpainted cell's ground stays in its layers; ground
+// that comes up from the deep takes the layers of its cell's other triangle, or the weight maps'. A painted cell follows
+// the weight maps, and keeps a layer it drew whose own weights the paint left alone.
 void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz) const
 {
     const int n = m_n;
@@ -485,7 +499,20 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz) const
     std::vector<unsigned char> deep, wet, deepBefore, wetBefore;
     depths(gx, gz, deep, wet);
     const TerrainRawPatch* const was = m_before ? &m_t.patches[patch] : 0;
-    const bool keepGround = was && !(m_s.painted && m_s.painted(patch));
+    const bool painted = was && m_s.painted && m_s.painted(patch);
+    std::vector<char> repainted[6], cellPainted(static_cast<size_t>(n) * n, 0);
+    for (int layer = 0; painted && layer < 6; ++layer)
+    {
+        const unsigned char* const before = m_s.weightsBefore ? m_s.weightsBefore(patch, layer) : 0;
+        const unsigned char* const after = m_s.weights ? m_s.weights(patch, layer) : 0;
+        repainted[layer].resize(cellPainted.size());
+        for (size_t cell = 0; cell < cellPainted.size(); ++cell)
+        {
+            const int x = static_cast<int>(cell) % n, z = static_cast<int>(cell) / n;
+            repainted[layer][cell] = !m_s.weightsBefore || weightsDiffer(before, after, size, perCell, x, z);
+            cellPainted[cell] = cellPainted[cell] || repainted[layer][cell];
+        }
+    }
     const std::vector<char> none(static_cast<size_t>(2) * n * n, 0);
     std::vector<char> drawn[7], ground(static_cast<size_t>(n) * n, 0);
     for (int layer = 0; layer < 7; ++layer)
@@ -506,7 +533,7 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz) const
     for (int layer = 0; layer < 6; ++layer)
     {
         const unsigned char* const weights = m_s.weights ? m_s.weights(patch, layer) : 0;
-        if (!weights && !keepGround)
+        if (!weights && !was)
             continue;
         std::vector<unsigned short> indices;
         for (int z = 0; z < n; ++z)
@@ -514,8 +541,12 @@ void Compiler::layers(TerrainRawPatch& out, int patch, int gx, int gz) const
             for (int x = 0; x < n; ++x)
             {
                 const size_t place = static_cast<size_t>(2) * (x + n * z);
-                const bool present = keepGround && ground[place / 2] ? drawn[layer][place] || drawn[layer][place + 1]
-                                                                     : weights && presentInCell(weights, size, perCell, x, z);
+                const size_t cell = place / 2;
+                const bool keepGround = was && !cellPainted[cell];
+                const bool drew = drawn[layer][place] || drawn[layer][place + 1];
+                const bool present = keepGround && ground[cell]
+                                   ? drew : (weights && presentInCell(weights, size, perCell, x, z))
+                                            || (drew && !keepGround && !repainted[layer][cell]);
                 if (!present)
                     continue;
                 const unsigned short a = static_cast<unsigned short>(x + z * side);
@@ -898,26 +929,6 @@ unsigned packTerrainNormal(float x, float y, float z)
     return (static_cast<unsigned>(static_cast<unsigned char>(px)) << 16) |
            (static_cast<unsigned>(static_cast<unsigned char>(py)) << 8) |
            static_cast<unsigned>(static_cast<unsigned char>(pz)) | 0xFF000000u;
-}
-
-unsigned groundMissingFromWeights(const TerrainRawPatch& patch, int patchSize,
-                                  const std::function<const unsigned char*(int layer)>& weights, int weightSize)
-{
-    unsigned missing = 0;
-    for (size_t l = 0; l < patch.layers.size(); ++l)
-    {
-        const TerrainRawPatchLayer& layer = patch.layers[l];
-        if (layer.detailIndex > 5)
-            continue;
-        const unsigned char* const map = weights(static_cast<int>(layer.detailIndex));
-        for (size_t t = 0; t + 2 < layer.indices.size(); t += 3)
-        {
-            const int cell = static_cast<int>(trianglePlace(&layer.indices[t], patchSize) / 2);
-            if (!map || !presentInCell(map, weightSize, weightSize / patchSize, cell % patchSize, cell / patchSize))
-                ++missing;
-        }
-    }
-    return missing;
 }
 
 void orderLayerTriangles(std::vector<unsigned short>& indices, int patchSize, int recordCount,
