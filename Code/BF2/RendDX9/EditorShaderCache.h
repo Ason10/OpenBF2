@@ -226,11 +226,10 @@ inline bool compile(const void* source, unsigned int size, const char* const* de
 }
 
 // D3DXCreateEffect through the cache. Null when the shader could not be compiled or made this way: the caller then
-// makes it from source as the game does, which also gives the compiler's messages. `cached` tells a hit from a compile.
+// makes it from source as the game does, which also gives the compiler's messages. `outcome` says for the log how it was made.
 inline void* createEffect(CreateEffectFn create, void* device, const char* path, const void* source, unsigned int size,
-                          const char* const* defines, void* include, unsigned long flags, bool& cached)
+                          const char* const* defines, void* include, unsigned long flags, const char*& outcome)
 {
-    cached = false;
     if (!device || !include)
         return 0;
     Include* const files = static_cast<Include*>(include);
@@ -249,7 +248,7 @@ inline void* createEffect(CreateEffectFn create, void* device, const char* path,
         && create(device, entry.compiled.data(), static_cast<unsigned int>(entry.compiled.size()), 0, 0, flags, 0, &effect,
                   0) >= 0 && effect)
     {
-        cached = true;
+        outcome = "FROM THE SHADER CACHE";
         return effect;
     }
 
@@ -263,7 +262,7 @@ inline void* createEffect(CreateEffectFn create, void* device, const char* path,
         || !effect)
         return 0;
     made.includes = recording.opened;
-    writeEntry(name, made);
+    outcome = writeEntry(name, made) ? "COMPILED into the shader cache" : "COMPILED, NOT SAVED in the shader cache";
     return effect;
 }
 
