@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <regex>
 #include <set>
 #include <sstream>
 
@@ -213,33 +214,71 @@ bool copyLoose(const std::string& source, const std::string& destination, const 
 
 } // namespace
 
-LevelArchive levelArchiveFor(const std::string& relativePath)
+LevelPackRules::LevelPackRules()
 {
-    const std::string low = lowered(forwardSlashes(relativePath));
-    const size_t slash = low.find('/');
-    const std::string folder = slash == std::string::npos ? std::string() : low.substr(0, slash);
-    const size_t last = low.rfind('/');
-    const std::string name = last == std::string::npos ? low : low.substr(last + 1);
-    const size_t dot = name.rfind('.');
-    const std::string ext = dot == std::string::npos ? std::string() : name.substr(dot);
-    if (folder == "info" || folder == "editor" || name == "archive.md5" || name.empty())
+    // Project Reality's own (readme/assets/builds/archive_filters.ini), for a mod without the file.
+    clientInclude = "^(.+\\.(cfg|dat|dds|mesh|tai)|((terraindata|undergrowth).*\\.raw))$";
+    serverInclude = "^(.+\\.(ahm|ai|clb|con|inc|emi|mat|qtr|json)|(heightmap(primary|secondary)(_D1|_L1|_L1D1|_L1U1|_R1|_R1D1|"
+                    "_R1U1|_U1)?\\.raw|overgrowth\\\\overgrowth(shadowmap)?\\.raw|simpleshadowmap(io)?\\.raw))$";
+    clientExclude = "^(((((.*(\\.svn|\\\\assets\\\\|\\\\editor\\\\))|(assets\\\\|editor\\\\|bf2_tpaint\\\\)|(.* +.*))|common|menu|"
+                    "objects).+)|(lightmaps\\\\objects\\\\(?!((lightmapatlas[0-9]+.*\\.dds)|(lightmapatlas\\.tai))).*))$";
+    serverExclude = "^(((.*(\\.svn|\\\\assets\\\\|\\\\editor\\\\))|(assets\\\\|editor\\\\)|(.* +.*))|common|menu|objects).+$";
+}
+
+bool LevelPackRules::read(const std::string& text, std::string& error)
+{
+    std::istringstream lines(text);
+    std::string line, section;
+    while (std::getline(lines, line))
+    {
+        if (!line.empty() && line[line.size() - 1] == '\r')
+            line.erase(line.size() - 1);
+        if (line.empty() || line[0] == ';')
+            continue;
+        if (line[0] == '[')
+        {
+            section = lowered(line.substr(1, line.find(']') - 1));
+            continue;
+        }
+        const size_t equals = line.find('=');
+        const std::string key = lowered(line.substr(0, equals));
+        std::string* rule = 0;
+        if (key == "levelsclient")
+            rule = section == "include" ? &clientInclude : section == "exclude" ? &clientExclude : 0;
+        else if (key == "levelsserver")
+            rule = section == "include" ? &serverInclude : section == "exclude" ? &serverExclude : 0;
+        if (rule && equals != std::string::npos)
+            *rule = line.substr(equals + 1);
+    }
+    try
+    {
+        compiled.clear();
+        const std::string* const rules[] = { &clientInclude, &clientExclude, &serverInclude, &serverExclude };
+        for (size_t i = 0; i < 4; ++i)
+            compiled.push_back(std::regex(*rules[i], std::regex::icase | std::regex::ECMAScript));
+    }
+    catch (const std::regex_error& e)
+    {
+        error = std::string("a rule in archive_filters.ini is no regular expression: ") + e.what();
+        compiled.clear();
+        return false;
+    }
+    return true;
+}
+
+LevelArchive levelArchiveFor(const std::string& relativePath, const LevelPackRules& rules)
+{
+    std::string path = forwardSlashes(relativePath);
+    std::replace(path.begin(), path.end(), '/', '\\');
+    const std::string low = lowered(path);
+    // Info/ is copied loose, beside the archives.
+    if (path.empty() || low.compare(0, 5, "info\\") == 0 || rules.compiled.size() != 4)
         return LevelArchive::None;
-    static const char* const unpackedExtensions[] = { ".bak", ".old", ".tmp", ".zip", ".rar", ".7z", ".ini", ".db", ".png",
-                                                      ".psd", ".exe", ".url" };
-    for (size_t i = 0; i < sizeof(unpackedExtensions) / sizeof(unpackedExtensions[0]); ++i)
-        if (ext == unpackedExtensions[i])
-            return LevelArchive::None;
-    static const char* const serverExtensions[] = { ".con", ".tweak", ".ai", ".ahm", ".clb", ".qtr", ".cls", ".qti",
-                                                    ".vbf", ".gts", ".bin", ".mtl", ".obj", ".txt", ".mat", ".desc",
-                                                    ".emi", ".collisionmesh", ".json" };
-    for (size_t i = 0; i < sizeof(serverExtensions) / sizeof(serverExtensions[0]); ++i)
-        if (ext == serverExtensions[i])
-            return LevelArchive::Server;
-    if (ext == ".raw")
-        // A level can have terrain data for each kind of layer (terraindata_night.raw).
-        return name.compare(0, 11, "terraindata") == 0 || name == "undergrowth.raw" ? LevelArchive::Client
-                                                                                    : LevelArchive::Server;
-    return LevelArchive::Client;
+    if (std::regex_match(path, rules.compiled[0]) && !std::regex_match(path, rules.compiled[1]))
+        return LevelArchive::Client;
+    if (std::regex_match(path, rules.compiled[2]) && !std::regex_match(path, rules.compiled[3]))
+        return LevelArchive::Server;
+    return LevelArchive::None;
 }
 
 const char* levelArchiveName(LevelArchive archive)
@@ -264,6 +303,14 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
     std::vector<FoundFile> found;
     listFiles(source, std::string(), found);
     std::sort(found.begin(), found.end(), byPath);
+    // The mod's own rules when it has them: <mod>/readme/assets/builds/archive_filters.ini, the mod being two folders up.
+    LevelPackRules rules;
+    std::vector<unsigned char> filters;
+    const std::string mod = source.substr(0, source.find_last_of("/\\", source.find_last_of("/\\") - 1));
+    const bool modRules = readWhole(mod + "/readme/assets/builds/archive_filters.ini", filters);
+    if (!rules.read(modRules ? std::string(filters.begin(), filters.end()) : std::string(), error))
+        return false;
+    report.modRules = modRules;
     std::vector<const FoundFile*> client, server, info, own;
     const std::set<std::string> ownNames = ownArchives(source);
     for (size_t i = 0; i < found.size(); ++i)
@@ -271,7 +318,7 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
         const bool mounted = ownNames.count(lowered(found[i].relative)) != 0;
         if (mounted)
             own.push_back(&found[i]);
-        const LevelArchive archive = levelArchiveFor(found[i].relative);
+        const LevelArchive archive = levelArchiveFor(found[i].relative, rules);
         if (archive == LevelArchive::Client)
             client.push_back(&found[i]);
         else if (archive == LevelArchive::Server)
