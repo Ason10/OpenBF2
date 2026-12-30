@@ -1068,7 +1068,7 @@ void EditSession::planRoads(SavePlan& plan, bool force, SavePart* ground)
 bool EditSession::saveRoads(bool force, std::string& result)
 {
     SavePlan plan;
-    planRoads(plan, force);
+    planRoads(plan, force, planGround(plan));
     plan.dropUnchanged();
     return writeSave(plan, "roads", result) && !plan.anyRefused();
 }
