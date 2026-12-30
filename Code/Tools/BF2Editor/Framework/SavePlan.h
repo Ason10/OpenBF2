@@ -61,6 +61,8 @@ public:
     // The part is not saved: its files are dropped and `reason` is its answer.
     void refuse(const std::string& reason);
     bool refused() const { return !m_refusal.empty(); }
+    // Added to the answer when the part is refused, whenever that happens.
+    void onRefusal(const std::string& note) { m_refusalNote = note; }
     const std::string& refusal() const { return m_refusal; }
 
     const std::vector<PlannedFile>& files() const { return m_files; }
@@ -85,6 +87,7 @@ private:
     std::vector<std::function<void()> >           m_replaced;
     std::function<std::string(const SavePart&)>   m_report;
     std::string                                   m_refusal;
+    std::string                                   m_refusalNote;
 };
 
 class SavePlan
