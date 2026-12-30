@@ -969,13 +969,13 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     // The terrain's ground properties (Editor/GroundProperties.con) and the painted terrain maps (its detail maps and
     // colormaps).
     planGroundProperties(plan);
-    planTerrainMaps(plan);
+    SavePart* const painted = planTerrainMaps(plan);
     // The mod's and the level's description files (the mod manager's pages).
     if (m_descriptions.modified())
         m_descriptions.planSave(plan.part("descriptions"));
     // The terrain the game draws, compiled when its heights, paint or ground properties changed; the heights are saved
     // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
-    planCompiledTerrain(plan, heightsChanged, surfaceChanged);
+    planCompiledTerrain(plan, heightsChanged, surfaceChanged, painted);
     // The painted overgrowth (its maps, regenerated plants and collision script).
     if (m_editableTerrain.active() && m_editableTerrain.overgrowthPainted())
         planOvergrowth(plan, true);

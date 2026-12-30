@@ -658,22 +658,22 @@ void EditSession::planGroundProperties(SavePlan& plan)
     part.onReport([](const SavePart&) { return std::string("ground properties saved (Editor/GroundProperties.con)"); });
 }
 
-void EditSession::planTerrainMaps(SavePlan& plan)
+SavePart* EditSession::planTerrainMaps(SavePlan& plan)
 {
     if (!m_editableTerrain.active() || !m_editableTerrain.painted())
-        return;
+        return 0;
     SavePart& part = plan.part("painted terrain");
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("no level document: the painted maps live in the level's Editor folder");
-        return;
+        return &part;
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string error;
     if (!m_editableTerrain.saveMaps(files, error))
     {
         part.refuse("painted terrain NOT saved: " + error);
-        return;
+        return &part;
     }
     addStagedFiles(part, files);
     part.onWritten([this]() { m_editableTerrain.markMapsSaved(); });
@@ -683,13 +683,17 @@ void EditSession::planTerrainMaps(SavePlan& plan)
                       static_cast<int>(written.changed()), written.changed() == 1 ? "" : "s");
         return std::string(text);
     });
+    return &part;
 }
 
-void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface)
+void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted)
 {
     if (!heights && !surface)
         return;
     SavePart& part = plan.part("terrain");
+    // The next save finds the paint by comparing with the level's painted maps: they must not get ahead of the game's files.
+    if (painted)
+        part.together(*painted);
     if (!m_editableTerrain.active())
     {
         part.refuse("terrain NOT saved: saving it compiles the terrain the game draws, which needs the editable terrain "
@@ -822,8 +826,8 @@ bool EditSession::saveTerrainPart(std::string& result)
 {
     SavePlan plan;
     planGroundProperties(plan);
-    planTerrainMaps(plan);
-    planCompiledTerrain(plan, m_terrain.changedSinceSave(), true);
+    SavePart* const painted = planTerrainMaps(plan);
+    planCompiledTerrain(plan, m_terrain.changedSinceSave(), true, painted);
     plan.dropUnchanged();
     return writeSave(plan, "terrain", result) && !plan.anyRefused();
 }

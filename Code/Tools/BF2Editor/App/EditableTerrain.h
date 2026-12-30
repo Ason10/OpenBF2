@@ -148,6 +148,8 @@ private:
     bool                               m_sectorShown[8] = {};   // by ring slot
     std::set<std::pair<int, int> >     m_detailPainted;         // the patches (grid x, z) a detail stroke reached
     std::set<std::pair<int, int> >     m_colorPainted;          // and a colour stroke
+    struct PaintArea { float x, z, radius; };
+    std::vector<PaintArea>             m_colorAreas;            // the ground those colour strokes reached
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
     int                                m_editorColormaps = 0;   // patches given an editor colormap at open (paintable)
     GroundProperties                   m_ground;

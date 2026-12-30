@@ -321,7 +321,8 @@ EditorTerrain.compile   (writes the painted maps into the staging folder, then c
               low-detail type changed; none while the types are unknown (see EditorGround). The level's
               files are not changed; EditorLevel.save compiles and copies them in whenever the heights,
               the paint or the ground properties changed, with the heightmaps when the heights did.
-              Built differently: only painted patches get new textures (the retail save rewrote them
+              Built differently: only the painted ground changes, in terraindata.raw and in the painted patches'
+              textures; the rest of a patch stays as the level's files have it (the retail save rewrote them
               all, and the surrounding sectors' low-detail maps, from editor maps a stock level does
               not have); the textures come from the editor's own encoders, not nvdxt; and a painted
               patch's colormap is its editor colormap - the retail editor rendered the patch with its

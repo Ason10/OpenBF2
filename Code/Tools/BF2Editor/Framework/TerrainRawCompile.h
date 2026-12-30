@@ -43,7 +43,8 @@ struct TerrainCompileSource
     // nodes that come out the same keep the template's bytes and quadtree depth, and a cell that was not painted keeps its
     // ground - the weight maps are asked only for cells the template draws no ground in. A level's weight maps can hold
     // less ground than its compiled file. The painted cells are those of the patches `painted` names whose weights within
-    // two texels differ from `weightsBefore`, which answers as `weights` did before the paint; without it, all of them.
+    // two texels differ from `weightsBefore`, which answers as `weights` did before the paint; without it, all of them. Its
+    // answers hold until it is asked for another patch.
     std::function<double(float x, float z)> heightBefore;
     float seaWaterLevelBefore = 0.0f;
     std::function<bool(int patch)> painted;

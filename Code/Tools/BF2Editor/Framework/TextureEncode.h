@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace bf2editor
 {
@@ -25,11 +26,17 @@ std::string encodeDxt1(const DdsImage& image, bool mipmaps);
 // A 16-bit R5G6B5 DDS of `image` without mips, each channel rounded to its bits.
 std::string encodeR5G6B5(const DdsImage& image);
 
-// The game's texture `file` with the new paint: `encode` writes the picture, and what the paint did not change from
-// `before` to `after` stays as `file` has it - its blocks byte for byte when the format, size and mips stay the same, its
-// texels otherwise. `after` encoded when `file` cannot be read or has another size.
+// The game's texture `file` with `picture` in its `changed` texels: `encode` writes the picture, and the rest stays as
+// `file` has it - its blocks byte for byte when the format, size and mips stay the same, its texels otherwise. The whole
+// picture encoded when `file` cannot be read or has another size.
+std::string encodeChanged(const std::string& file, const DdsImage& picture, const std::vector<char>& changed,
+                          const std::function<std::string(const DdsImage&)>& encode);
+// The same with the texels the paint changed from `before` to `after`.
 std::string encodePaint(const std::string& file, const DdsImage& before, const DdsImage& after,
                         const std::function<std::string(const DdsImage&)>& encode);
+// Marks the texels of a `size`-square ground texture within a texel of the circle at (x, z), measured in texels from the
+// texture's corner.
+void markCircle(std::vector<char>& texels, int size, float x, float z, float radius);
 
 } // namespace bf2editor
 
