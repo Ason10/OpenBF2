@@ -15,6 +15,9 @@
 #include "RendDX9Base.h"
 #include "ShaderParameter.h"
 #include "../RendMisc/IRenderer.h"
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "EditorShaderCache.h"
+#endif
 
 #include <new>
 #include <map>
@@ -1265,6 +1268,23 @@ static void* compileEffectFromFileWithErrors(const char* rawPath, void** errorsO
         effect = 0;
         ::renddx9abi::logf("compileEffectFromFile(\"%s\"): the editor's lightmap-generation include did not compile "
                            "(hr=0x%08X); the shipped source is compiled", path, static_cast<unsigned>(extendedHr));
+    }
+
+    // The editor's renderer only [CHOSEN, not recovered]: a shader compiled at an earlier start is taken from
+    // bf2editor/ShaderCache. GSMaxValidation asks for the compiler's messages, so it compiles from source.
+    static const bool wantsMessages = readBoolSetting("GSMaxValidation", false);
+    bool cached = false;
+    if (!wantsMessages)
+        effect = ::editor_shader_cache::createEffect(
+            reinterpret_cast< ::editor_shader_cache::CreateEffectFn>(&D3DXCreateEffect), device, path, file.data, file.size,
+            macros, include, flags, cached);
+    if (effect)
+    {
+        ::renddx9abi::freeEngineFile(file);
+        ::renddx9abi::logf("compileEffectFromFile(\"%s\"): %s - effect=0x%08X from %u bytes with %u macro pairs", path,
+                           cached ? "FROM THE SHADER CACHE" : "COMPILED into the shader cache",
+                           ::renddx9abi::addr(effect), sourceBytes, macroCount / 2);
+        return effect;
     }
 #endif
 
