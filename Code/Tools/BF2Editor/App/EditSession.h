@@ -502,6 +502,9 @@ public:
     // The game's colormaps under the changed roads (EditableTerrain::compileColormaps), when the terrain is not compiled.
     // Answers their part, or none when it plans nothing.
     SavePart* planRoadColormaps(SavePlan& plan);
+    // The ground: its properties, painted maps and the compiled terrain, or the colormaps under the changed roads when
+    // the terrain is not compiled. Answers the part the roads are saved with.
+    SavePart* planGround(SavePlan& plan);
     // The level's overgrowth, regenerated and planned into its overgrowth folder (EditableTerrain::saveOvergrowth);
     // with `required` false a level without one plans nothing.
     void planOvergrowth(SavePlan& plan, bool required);

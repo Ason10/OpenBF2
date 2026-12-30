@@ -754,6 +754,20 @@ SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool su
     return &part;
 }
 
+SavePart* EditSession::planGround(SavePlan& plan)
+{
+    // What the terrain compile follows, taken before the parts on the way are marked saved.
+    const bool heights = m_terrain.changedSinceSave();
+    const bool surface = m_editableTerrain.active() && (m_editableTerrain.painted() || m_editableTerrain.groundChanged());
+    // The terrain's ground properties (Editor/GroundProperties.con) and the painted terrain maps (its detail maps and
+    // colormaps).
+    planGroundProperties(plan);
+    planTerrainMaps(plan);
+    // The terrain the game draws, compiled when its heights, paint or ground properties changed; the heights are saved
+    // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
+    return heights || surface ? planCompiledTerrain(plan, heights, surface) : planRoadColormaps(plan);
+}
+
 SavePart* EditSession::planRoadColormaps(SavePlan& plan)
 {
     if (!m_editableTerrain.active() || m_roads.changedRoadAreas().empty())
