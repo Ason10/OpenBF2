@@ -1540,17 +1540,32 @@ void removeCheckTree(const std::string& path);
 // written and read back through minizip's unzip - the reader behind the game's archives.
 void checkLevelPacking()
 {
-    CHECK(levelArchiveFor("Init.con") == LevelArchive::Server && levelArchiveFor("gamemodes/gpm_cq/64/GamePlayObjects.con") == LevelArchive::Server);
-    CHECK(levelArchiveFor("HeightmapPrimary.raw") == LevelArchive::Server && levelArchiveFor("terraindata.raw") == LevelArchive::Client);
-    CHECK(levelArchiveFor("Undergrowth.raw") == LevelArchive::Client && levelArchiveFor("Overgrowth\\OvergrowthShadowmap.raw") == LevelArchive::Server);
-    CHECK(levelArchiveFor("lightmaps/Objects/LightmapAtlas.tai") == LevelArchive::Client && levelArchiveFor("UndergrowthAtlas.tai") == LevelArchive::Client);
-    CHECK(levelArchiveFor("Overgrowth/OvergrowthAtlas.tai") == LevelArchive::Client && levelArchiveFor("terraindata_night.raw") == LevelArchive::Client);
-    CHECK(levelArchiveFor("objects_client.zip") == LevelArchive::None && levelArchiveFor("Colormaps/desktop.ini") == LevelArchive::None
-          && levelArchiveFor("gamemodes/gpm_insurgency/64/caches.json") == LevelArchive::Server);
-    CHECK(levelArchiveFor("Colormaps/tx00x00.dds") == LevelArchive::Client && levelArchiveFor("Roads/temp_compiled.mesh") == LevelArchive::Client);
-    CHECK(levelArchiveFor("Info/Strike_at_Karkand.desc") == LevelArchive::None && levelArchiveFor("Editor/GroundProperties.con") == LevelArchive::None);
-    CHECK(levelArchiveFor("archive.md5") == LevelArchive::None && levelArchiveFor("StaticObjects.con.old") == LevelArchive::None);
-    CHECK(levelArchiveFor("map.desc") == LevelArchive::Server && levelArchiveFor("Envmaps/EnvironmentMapInfo.emi") == LevelArchive::Server);
+    {
+        LevelPackRules pr;
+        std::string why;
+        CHECK(pr.read(std::string(), why));
+        const auto at = [&pr](const char* path) { return levelArchiveFor(path, pr); };
+        CHECK(at("Init.con") == LevelArchive::Server && at("gamemodes/gpm_cq/64/GamePlayObjects.con") == LevelArchive::Server);
+        CHECK(at("HeightmapPrimary.raw") == LevelArchive::Server && at("terraindata.raw") == LevelArchive::Client);
+        CHECK(at("Undergrowth.raw") == LevelArchive::Client && at("Overgrowth\\OvergrowthShadowmap.raw") == LevelArchive::Server);
+        CHECK(at("lightmaps/Objects/LightmapAtlas.tai") == LevelArchive::Client && at("UndergrowthAtlas.tai") == LevelArchive::Client);
+        CHECK(at("Overgrowth/OvergrowthAtlas.tai") == LevelArchive::Client && at("terraindata_night.raw") == LevelArchive::Client);
+        CHECK(at("objects_client.zip") == LevelArchive::None && at("Colormaps/desktop.ini") == LevelArchive::None
+              && at("gamemodes/gpm_insurgency/64/caches.json") == LevelArchive::Server);
+        CHECK(at("Colormaps/tx00x00.dds") == LevelArchive::Client && at("Roads/temp_compiled.mesh") == LevelArchive::Client);
+        CHECK(at("Info/Strike_at_Karkand.desc") == LevelArchive::None && at("Editor/GroundProperties.con") == LevelArchive::None);
+        CHECK(at("archive.md5") == LevelArchive::None && at("StaticObjects.con.old") == LevelArchive::None);
+        CHECK(at("Envmaps/EnvironmentMapInfo.emi") == LevelArchive::Server && at("New statics list.txt") == LevelArchive::None);
+        CHECK(at("Coop GamePlayObjects.con") == LevelArchive::None && at("common/textures/sky/dovre.dds") == LevelArchive::None
+              && at("objects/staticobjects/a.con") == LevelArchive::None);
+        CHECK(at("Lightmaps/Objects/LightmapAtlas0.dds") == LevelArchive::Client && at("Lightmaps/Objects/house=lm.dds") == LevelArchive::None);
+        LevelPackRules own;
+        CHECK(own.read("[Include]\nLevelsClient=^.+\\.dds$\n[Exclude]\nLevelsClient=^x\\\\.*$\n", why)
+              && levelArchiveFor("a.dds", own) == LevelArchive::Client && levelArchiveFor("x\\a.dds", own) == LevelArchive::None
+              && levelArchiveFor("Init.con", own) == LevelArchive::Server);
+        LevelPackRules broken;
+        CHECK(!broken.read("[Include]\nLevelsServer=^(.+$\n", why) && !why.empty());
+    }
 
     char folder[MAX_PATH], path[MAX_PATH];
     GetTempPathA(MAX_PATH, folder);
