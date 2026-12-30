@@ -80,8 +80,9 @@ bool EditSession::packLevel(const std::string& modFolder, std::string& result)
     }
     char text[256];
     std::snprintf(text, sizeof(text), "packed %s: client.zip %d files (%llu bytes), server.zip %d files (%llu bytes), "
-                  "%d Info files, %u not packed, into ", name.c_str(), report.clientFiles, report.clientBytes,
-                  report.serverFiles, report.serverBytes, report.infoFiles, static_cast<unsigned>(report.skipped.size()));
+                  "%d Info files, %d own archive files, %u not packed, into ", name.c_str(), report.clientFiles,
+                  report.clientBytes, report.serverFiles, report.serverBytes, report.infoFiles, report.ownArchives,
+                  static_cast<unsigned>(report.skipped.size()));
     result = text + std::string(destination);
     logLine(LogLevel::Info, "pack: %s", result.c_str());
     for (size_t i = 0; i < report.skipped.size(); ++i)

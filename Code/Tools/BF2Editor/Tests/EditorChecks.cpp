@@ -1534,6 +1534,8 @@ void checkShortcuts()
     CHECK(reread.isDefault("edit.undo") && reread.isDefault("selection.frame"));
 }
 
+void removeCheckTree(const std::string& path);
+
 // Packing a level (Framework/LevelPacker, ZipWriter): the stock split rule on sample paths, and an archive
 // written and read back through minizip's unzip - the reader behind the game's archives.
 void checkLevelPacking()
@@ -1541,7 +1543,10 @@ void checkLevelPacking()
     CHECK(levelArchiveFor("Init.con") == LevelArchive::Server && levelArchiveFor("gamemodes/gpm_cq/64/GamePlayObjects.con") == LevelArchive::Server);
     CHECK(levelArchiveFor("HeightmapPrimary.raw") == LevelArchive::Server && levelArchiveFor("terraindata.raw") == LevelArchive::Client);
     CHECK(levelArchiveFor("Undergrowth.raw") == LevelArchive::Client && levelArchiveFor("Overgrowth\\OvergrowthShadowmap.raw") == LevelArchive::Server);
-    CHECK(levelArchiveFor("lightmaps/Objects/LightmapAtlas.tai") == LevelArchive::Client && levelArchiveFor("UndergrowthAtlas.tai") == LevelArchive::Server);
+    CHECK(levelArchiveFor("lightmaps/Objects/LightmapAtlas.tai") == LevelArchive::Client && levelArchiveFor("UndergrowthAtlas.tai") == LevelArchive::Client);
+    CHECK(levelArchiveFor("Overgrowth/OvergrowthAtlas.tai") == LevelArchive::Client && levelArchiveFor("terraindata_night.raw") == LevelArchive::Client);
+    CHECK(levelArchiveFor("objects_client.zip") == LevelArchive::None && levelArchiveFor("Colormaps/desktop.ini") == LevelArchive::None
+          && levelArchiveFor("gamemodes/gpm_insurgency/64/caches.json") == LevelArchive::Server);
     CHECK(levelArchiveFor("Colormaps/tx00x00.dds") == LevelArchive::Client && levelArchiveFor("Roads/temp_compiled.mesh") == LevelArchive::Client);
     CHECK(levelArchiveFor("Info/Strike_at_Karkand.desc") == LevelArchive::None && levelArchiveFor("Editor/GroundProperties.con") == LevelArchive::None);
     CHECK(levelArchiveFor("archive.md5") == LevelArchive::None && levelArchiveFor("StaticObjects.con.old") == LevelArchive::None);
@@ -1601,6 +1606,23 @@ void checkLevelPacking()
         unzClose(unz);
     CHECK(entries == 3 && same && methods);
     DeleteFileA(path);
+
+    // Archives of the level's own: those its scripts mount go beside the pack with the scripts, any other is left out.
+    const std::string root = std::string(path) + "_level";
+    const std::string level = root + "/from", packed = root + "/to";
+    CHECK(ObjectLibrary::writeTextFile(level + "/Init.con", "rem", error)
+          && ObjectLibrary::writeTextFile(level + "/terraindata.raw", "t", error)
+          && ObjectLibrary::writeTextFile(level + "/ClientArchives.con",
+                 "rem fileManager.mountArchive Levels/x/other.zip Common\r\nfileManager.mountArchive Levels/x/Objects_client.zip Objects", error)
+          && ObjectLibrary::writeTextFile(level + "/objects_client.zip", "o", error)
+          && ObjectLibrary::writeTextFile(level + "/other.zip", "z", error));
+    LevelPackReport report;
+    CHECK(packLevel(level, packed, report, error) && report.clientFiles == 1 && report.serverFiles == 2
+          && report.ownArchives == 2 && report.skipped.size() == 1 && report.skipped[0] == "other.zip");
+    CHECK(ObjectLibrary::readTextFile(packed + "/objects_client.zip", text, error) && text == "o"
+          && ObjectLibrary::readTextFile(packed + "/ClientArchives.con", text, error)
+          && !ObjectLibrary::readTextFile(packed + "/other.zip", text, error));
+    removeCheckTree(root);
 }
 
 // Undergrowth.cfg (Framework/UndergrowthConfig): a sample in the stock shape is written back byte for byte;
