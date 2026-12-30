@@ -975,15 +975,13 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
         m_descriptions.planSave(plan.part("descriptions"));
     // The terrain the game draws, compiled when its heights, paint or ground properties changed; the heights are saved
     // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
-    if (heightsChanged || surfaceChanged)
-        planCompiledTerrain(plan, heightsChanged, surfaceChanged);
-    else
-        planRoadColormaps(plan);
+    SavePart* const ground = heightsChanged || surfaceChanged ? planCompiledTerrain(plan, heightsChanged, surfaceChanged)
+                                                              : planRoadColormaps(plan);
     // The painted overgrowth (its maps, regenerated plants and collision script).
     if (m_editableTerrain.active() && m_editableTerrain.overgrowthPainted())
         planOvergrowth(plan, true);
     // The editable roads (their files, the compiled roads and the changed road templates).
-    planRoads(plan, false);
+    planRoads(plan, false, ground);
     // The HUD scripts edited with the level (the HUD editor).
     if (m_hudDocument)
         m_hudDocument->planSave(plan);

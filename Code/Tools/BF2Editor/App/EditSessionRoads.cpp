@@ -1014,7 +1014,7 @@ bool EditSession::setRoadTool(bool active, std::string& result)
 
 // ---- saving ----------------------------------------------------------------------------------------------------------
 
-void EditSession::planRoads(SavePlan& plan, bool force)
+void EditSession::planRoads(SavePlan& plan, bool force, SavePart* ground)
 {
     if (!m_roads.isOpen())
         return;
@@ -1024,6 +1024,9 @@ void EditSession::planRoads(SavePlan& plan, bool force)
     if (!m_roads.changed() && groundMoved.empty() && !(force && m_roads.hasEditableRoads()))
         return;
     SavePart& part = plan.part("roads");
+    // Once the roads are saved nothing tells the next save which ground they changed.
+    if (ground)
+        part.together(*ground);
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("roads: the level's files are not open, so nothing can be saved");
