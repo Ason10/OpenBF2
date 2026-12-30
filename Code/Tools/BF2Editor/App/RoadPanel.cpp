@@ -116,6 +116,7 @@ void RoadPanel::draw(EditSession& session, bool* open)
     ImGui::Separator();
     if (ImGui::Button("Save roads"))
         run(session, "EditorRoad.save");
+    ImGui::SetItemTooltip("Saves the roads with the ground under them: unsaved paint and heights are saved too.");
     ImGui::SameLine();
     ImGui::TextDisabled("The level's save writes them too, when they changed.");
     ImGui::End();
