@@ -2195,6 +2195,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
             addLine(lines, "triggerId", ownerId);
         addLine(lines, "linkedEffectContainer", effect);
     }
+    lines.insert(lines.end(), added.begin(), added.end());
 
     // The engine first, with the lines the file will hold; the file only once the engine took them all.
     std::string failed;
