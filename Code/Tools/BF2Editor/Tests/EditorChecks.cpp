@@ -2964,6 +2964,9 @@ void checkGameplayMerge()
     // A file is made for an object its game mode gained, not for one that was edited or that every game mode gained.
     CHECK(bucketGains(without, made) && !bucketGains(made, moved) && !bucketGains(made, without)
           && !bucketGains(gameplayFile("sp_a", "", 4), gameplayFile("sp_a", "area_d", 4)));
+    // The objects an edit changed, added or took away.
+    CHECK(editedObjects(made, moved) == std::vector<std::string>(1, "sp_a") && editedObjects(made, made).empty()
+          && editedObjects(without, made) == std::vector<std::string>(1, "sp_a"));
 }
 
 } // namespace
@@ -5084,6 +5087,13 @@ void checkSavePlan()
         failing.refuse("a reason");
         CHECK(maps.refused() && compiled.refused() && joined.fileCount() == 0 && failing.refusal() == "a reason");
     }
+    // A refusal note is added to the answer only once the part is refused.
+    SavePlan notes;
+    SavePart& noted = notes.part("noted");
+    noted.onRefusal(" (a note)");
+    CHECK(noted.answer().empty());
+    noted.refuse("noted NOT saved");
+    CHECK(noted.answer() == "noted NOT saved (a note)");
     plan.dropUnchanged();
     CHECK(terrain.planned() == 3 && terrain.changed() == 2 && plan.fileCount() == 3 && plan.anyRefused());
 

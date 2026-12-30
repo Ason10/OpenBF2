@@ -285,7 +285,7 @@ void SavePart::together(SavePart& other)
 std::string SavePart::answer() const
 {
     if (refused())
-        return m_refusal;
+        return m_refusal + m_refusalNote;
     return m_report ? m_report(*this) : std::string();
 }
 

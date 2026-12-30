@@ -63,6 +63,8 @@ public:
     // The two parts are saved together or not at all: refusing one refuses the other.
     void together(SavePart& other);
     bool refused() const { return !m_refusal.empty(); }
+    // Added to the answer when the part is refused, whenever that happens.
+    void onRefusal(const std::string& note) { m_refusalNote = note; }
     const std::string& refusal() const { return m_refusal; }
     // Something to know before the part is written: the preview shows it, and the log.
     void warn(const std::string& text) { m_warning = text; }
@@ -92,6 +94,7 @@ private:
     std::string                                   m_refusal;
     std::vector<SavePart*>                        m_together;
     std::string                                   m_warning;
+    std::string                                   m_refusalNote;
 };
 
 class SavePlan

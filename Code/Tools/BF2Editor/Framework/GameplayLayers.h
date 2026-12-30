@@ -122,6 +122,8 @@ struct BucketMerge
 bool mergeBucket(const std::string& before, const std::string& after, const std::string& disk, BucketMerge& result);
 // Whether `after` holds an object `before` lacks, but for the Default layer's, which reach every game mode.
 bool bucketGains(const std::string& before, const std::string& after);
+// The names of the objects added, removed or changed from `before` to `after`.
+std::vector<std::string> editedObjects(const std::string& before, const std::string& after);
 
 } // namespace bf2editor
 

@@ -931,6 +931,29 @@ bool bucketGains(const std::string& before, const std::string& after)
     return false;
 }
 
+std::vector<std::string> editedObjects(const std::string& before, const std::string& after)
+{
+    GameplaySet was, now;
+    std::string error;
+    std::vector<std::string> names;
+    if (!was.parse(before, error) || !now.parse(after, error))
+        return names;
+    const auto changedIn = [&names](const GameplaySet& from, const GameplaySet& to) {
+        for (size_t i = 0; i < from.objects().size(); ++i)
+        {
+            const GameplayObject& object = from.objects()[i];
+            const int at = to.find(object.section, object.name);
+            const bool same = at >= 0 && to.objects()[static_cast<size_t>(at)].instanceLines == object.instanceLines
+                              && to.objects()[static_cast<size_t>(at)].templateLines == object.templateLines;
+            if (!same && std::find(names.begin(), names.end(), object.name) == names.end())
+                names.push_back(object.name);
+        }
+    };
+    changedIn(was, now);
+    changedIn(now, was);
+    return names;
+}
+
 namespace
 {
 

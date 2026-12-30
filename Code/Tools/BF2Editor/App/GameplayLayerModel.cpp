@@ -293,7 +293,16 @@ bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePlan& 
     // takes only what was edited since the open: it may hold objects and values the editor file has not got. A file
     // that is not there is made only for an object its game mode gained. [CHOSEN, not recovered]
     ModeTexts made;
-    std::string absent;
+    std::string absent, edited;
+    // A refused game-mode file loses its edits once the level is closed: the next open takes the editor file as what
+    // every game-mode file holds.
+    const auto byHand = [](const std::vector<std::string>& names) {
+        std::string list;
+        for (size_t n = 0; n < names.size(); ++n)
+            list += (list.empty() ? "" : ", ") + names[n];
+        return "edited there: " + list + " - correct the file by hand, the editor will not save these edits to it "
+               "again once the level is closed";
+    };
     std::vector<std::pair<std::string, std::string> > buckets;
     for (size_t m = 0; m < m_filters.modes.size(); ++m)
         for (size_t p = 0; p < m_filters.players.size(); ++p)
@@ -332,18 +341,24 @@ bool GameplayLayerModel::planGenerated(const std::string& editorText, SavePlan& 
             merge.error = "it cannot be read";
         else if (exists)
             mergeBucket(before, text, current, merge);
+        const std::vector<std::string> names = editedObjects(before, text);
         if (!merge.error.empty())
         {
             plan.part("gameplay " + key.first + " " + key.second)
-                .refuse(path + " NOT saved, its edits would not be safe: " + merge.error);
+                .refuse(path + " NOT saved, its edits would not be safe: " + merge.error + "; " + byHand(names));
             continue;
         }
         for (size_t a = 0; a < merge.absent.size(); ++a)
             absent += (absent.empty() ? "" : ", ") + merge.absent[a] + " (" + key.first + " " + key.second + ")";
         made[key] = text;
         if (!exists || merge.text != current)
+        {
             part.add(path, merge.text);
+            edited += (edited.empty() ? "" : "; ") + path.substr(m_levelDirectory.size()) + ", " + byHand(names);
+        }
     }
+    if (!edited.empty())
+        part.onRefusal(" (" + edited + ")");
     part.onWritten([this, made]() {
         for (ModeTexts::const_iterator it = made.begin(); it != made.end(); ++it)
             m_madeTexts[it->first] = it->second;
