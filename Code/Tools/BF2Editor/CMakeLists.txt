@@ -408,6 +408,18 @@ source_group(TREE "${BF2_EDITOR_ROOT}" PREFIX "BF2Editor" FILES
     ${bf2_editor_app_sources}
 )
 
+# The editor's own compile of zlib, always optimised: the default Reconstruction build has no optimisation, and unpacking a
+# level's archives is a large part of opening it. Upstream code, so nothing of ours gets harder to debug.
+add_library(bf2_editor_zlib_objects OBJECT EXCLUDE_FROM_ALL ${bf2_zlib_sources})
+bf2_configure_c_target(bf2_editor_zlib_objects)
+bf2_set_image(bf2_editor_zlib_objects 0)
+target_compile_options(bf2_editor_zlib_objects PRIVATE $<IF:$<BOOL:${MSVC}>,/O2,-O2>)
+target_include_directories(bf2_editor_zlib_objects PRIVATE
+    "${BF2_EXTERNAL_ROOT}/zlib-1.2.3"
+    "${BF2_EXTERNAL_ROOT}/zlib-1.2.3/contrib/minizip"
+)
+set_target_properties(bf2_editor_zlib_objects PROPERTIES FOLDER "BF2Editor")
+
 # The objects both editor links take: the editor's own, the client object set, and the vendored
 # third-party C objects bf2_client links.
 set(bf2_editor_link_objects
@@ -415,7 +427,7 @@ set(bf2_editor_link_objects
     $<TARGET_OBJECTS:bf2_editor_imgui_objects>
     $<TARGET_OBJECTS:bf2_editor_shared_objects>
     "$<FILTER:$<TARGET_OBJECTS:bf2_client_objects>,EXCLUDE,${bf2_editor_shared_object_regex}>"
-    $<TARGET_OBJECTS:bf2_zlib_objects>
+    $<TARGET_OBJECTS:bf2_editor_zlib_objects>
     $<TARGET_OBJECTS:bf2_tinyxml_objects>
     $<TARGET_OBJECTS:bf2_gamespy_objects>
     $<TARGET_OBJECTS:bf2_gamespy_sb_objects>
@@ -523,7 +535,7 @@ target_link_options(bf2_editor_linkcheck PRIVATE
 add_executable(bf2_editor_checks EXCLUDE_FROM_ALL
     ${bf2_editor_framework_sources}
     "${BF2_EDITOR_ROOT}/Tests/EditorChecks.cpp"
-    $<TARGET_OBJECTS:bf2_zlib_objects>
+    $<TARGET_OBJECTS:bf2_editor_zlib_objects>
 )
 bf2_editor_configure(bf2_editor_checks)
 bf2_editor_output(bf2_editor_checks)
