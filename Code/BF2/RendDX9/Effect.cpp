@@ -1273,17 +1273,16 @@ static void* compileEffectFromFileWithErrors(const char* rawPath, void** errorsO
     // The editor's renderer only [CHOSEN, not recovered]: a shader compiled at an earlier start is taken from
     // bf2editor/ShaderCache. GSMaxValidation asks for the compiler's messages, so it compiles from source.
     static const bool wantsMessages = readBoolSetting("GSMaxValidation", false);
-    bool cached = false;
+    const char* outcome = "";
     if (!wantsMessages)
         effect = ::editor_shader_cache::createEffect(
             reinterpret_cast< ::editor_shader_cache::CreateEffectFn>(&D3DXCreateEffect), device, path, file.data, file.size,
-            macros, include, flags, cached);
+            macros, include, flags, outcome);
     if (effect)
     {
         ::renddx9abi::freeEngineFile(file);
         ::renddx9abi::logf("compileEffectFromFile(\"%s\"): %s - effect=0x%08X from %u bytes with %u macro pairs", path,
-                           cached ? "FROM THE SHADER CACHE" : "COMPILED into the shader cache",
-                           ::renddx9abi::addr(effect), sourceBytes, macroCount / 2);
+                           outcome, ::renddx9abi::addr(effect), sourceBytes, macroCount / 2);
         return effect;
     }
 #endif
