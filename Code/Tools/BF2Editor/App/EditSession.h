@@ -548,10 +548,11 @@ public:
     // The compiled terrain (EditableTerrain::compileTerrain: terraindata.raw and the painted patches' game textures)
     // planned into the level, with the heightmaps when `heights` changed; nothing when neither the heights nor the
     // surface (`surface`: paint, ground properties) changed. Without the editable terrain changed heights are refused.
-    // `painted` (planTerrainMaps) is saved with it or not at all.
-    void planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted);
+    // `painted` (planTerrainMaps) is saved with it or not at all. Answers its part, or none when it plans nothing.
+    SavePart* planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted);
     // The game's colormaps under the changed roads (EditableTerrain::compileColormaps), when the terrain is not compiled.
-    void planRoadColormaps(SavePlan& plan);
+    // Answers their part, or none when it plans nothing.
+    SavePart* planRoadColormaps(SavePlan& plan);
     // The level's overgrowth, regenerated and planned into its overgrowth folder (EditableTerrain::saveOvergrowth);
     // with `required` false a level without one plans nothing.
     void planOvergrowth(SavePlan& plan, bool required);
@@ -1033,7 +1034,8 @@ public:
     RoadNetwork& roads() { return m_roads; }
     bool roadCommand(const std::string& object, const std::string& method, const std::vector<std::string>& args,
                      std::string& result);
-    void planRoads(SavePlan& plan, bool force);
+    // The roads, saved together with `ground` (the part that holds the ground under them) or not at all.
+    void planRoads(SavePlan& plan, bool force, SavePart* ground = 0);
     bool saveRoads(bool force, std::string& result);
     // The view's road tool (EditorRoad.tool): while it is on, the mouse and the original editor's road keys select and
     // edit the splines' points (ViewportTools::handleSplines). Every change is an undoable EditorRoad edit. Turning it

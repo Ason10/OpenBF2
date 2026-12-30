@@ -701,10 +701,10 @@ void EditSession::planLowDetailTexture(SavePlan& plan)
     part.onReport([](const SavePart&) { return std::string("low detail texture saved (lowdetailtexture.dds)"); });
 }
 
-void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted)
+SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted)
 {
     if (!heights && !surface)
-        return;
+        return 0;
     SavePart& part = plan.part("terrain");
     // The next save finds the paint by comparing with the level's painted maps: they must not get ahead of the game's files.
     if (painted)
@@ -713,19 +713,19 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
     {
         part.refuse("terrain NOT saved: saving it compiles the terrain the game draws, which needs the editable terrain "
                     "(start the editor with +editableTerrain 1)");
-        return;
+        return &part;
     }
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("no level document: the terrain lives in the level's folder");
-        return;
+        return &part;
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string note, warning;
     if (!m_editableTerrain.compileTerrain(m_terrain, m_roads, files, note, warning))
     {
         part.refuse("terrain NOT saved: " + note);
-        return;
+        return &part;
     }
     if (!warning.empty())
     {
@@ -749,7 +749,7 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
         if (levelPath.empty() || !m_terrain.saveHeightmaps(root, levelPath, written, error))
         {
             part.refuse("terrain NOT saved: " + (error.empty() ? "no Levels/ in " + levelDir : error));
-            return;
+            return &part;
         }
         const std::string prefix = lowerCase(levelPath + "/");
         for (size_t i = 0; i < written.size(); ++i)
@@ -773,24 +773,25 @@ void EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface
                       static_cast<unsigned>(compiledFiles - 1), compiledFiles == 2 ? "" : "s", heights ? ", the heightmaps" : "");
         return std::string(text);
     });
+    return &part;
 }
 
-void EditSession::planRoadColormaps(SavePlan& plan)
+SavePart* EditSession::planRoadColormaps(SavePlan& plan)
 {
     if (!m_editableTerrain.active() || m_roads.changedRoadAreas().empty())
-        return;
+        return 0;
     SavePart& part = plan.part("road colormaps");
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("no level document: the colormaps live in the level's folder");
-        return;
+        return &part;
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string note, warning;
     if (!m_editableTerrain.compileColormaps(m_roads, files, note, warning))
     {
         part.refuse("colormaps under the changed roads NOT saved: " + note);
-        return;
+        return &part;
     }
     if (!warning.empty())
     {
@@ -801,6 +802,7 @@ void EditSession::planRoadColormaps(SavePlan& plan)
     part.onReport([](const SavePart& written) {
         return "colormaps under the changed roads saved (" + std::to_string(written.changed()) + " changed)";
     });
+    return &part;
 }
 
 void EditSession::addStagedFiles(SavePart& part, const std::vector<std::pair<std::string, std::string> >& files) const
