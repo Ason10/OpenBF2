@@ -94,6 +94,10 @@ bool getDrawPrimaryLightmaps() { return terrain()->m_drawMain != 0; }
 void setDrawPrimaryLightmaps(bool on) { terrain()->m_drawMain = on ? 1 : 0; }
 bool getDrawSurroundingLightmaps() { return terrain()->m_flag359 != 0; }
 void setDrawSurroundingLightmaps(bool on) { terrain()->m_flag359 = on ? 1 : 0; }
+
+// drawWater - the retail editor's bool property for the terrain's water gate, on by default. 1.50 binds none.
+bool getDrawWater() { return terrain()->m_flag35A != 0; }
+void setDrawWater(bool on) { terrain()->m_flag35A = on ? 1 : 0; }
 #endif
 
 BF2_CONSOLE_OBJECT("terrain", 2, 0)
@@ -112,6 +116,7 @@ BF2_CONSOLE_PROPERTY_FN(drawPrimaryLightmaps, bool, terrain() != 0,
                         getDrawPrimaryLightmaps(), setDrawPrimaryLightmaps, kTerrainConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawSurroundingLightmaps, bool, terrain() != 0,
                         getDrawSurroundingLightmaps(), setDrawSurroundingLightmaps, kTerrainConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(drawWater, bool, terrain() != 0, getDrawWater(), setDrawWater, kTerrainConsoleTag)
 #endif
 
 } // anonymous namespace

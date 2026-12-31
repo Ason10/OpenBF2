@@ -1,5 +1,5 @@
 // Terrain editing, rendering, saving and heightmap-modified event handling.
-// [CHOSEN, not recovered] BF2_IMAGE_EDITOR initializes the legacy grid and skips water drawing
+// [CHOSEN, not recovered] BF2_IMAGE_EDITOR initializes the legacy grid and draws water
 // without a culler; game images retain their existing behavior.
 #ifdef BF2_IMAGE_RENDDX9
 
@@ -1028,6 +1028,32 @@ void TerrainEditable::drawEditorSurrounding()
     dx9rend::effectEnd(m_effect);
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void TerrainEditable::drawWaterOverVisiblePatches()
+{
+    const int kWaterObjects = 256;                                            // drawWaterCell's ring
+    dx9rend::IRenderView* const view = dx9rend::rendererGetRenderViewDup();
+    Frustum* const frustum = view->getFrustumPtr();
+    const float* const camera = view->getViewMatrixPtr()->m + 12;
+    const float seaLevel = heightmapClusterByName()->getSeaWaterLevel();
+    m_waterObjectRingCursor = 0;
+    for (int i = 0; i < m_patchCount * m_patchCount && m_waterObjectRingCursor < kWaterObjects; ++i)
+    {
+        QuadPatchEditable* const patch = m_editablePatches[i];
+        if (seaLevel < patch->minHeight || !patch->isVisible(frustum))
+            continue;
+        const float x0 = static_cast<float>(patch->worldX) * m_primaryWorldScale.x;
+        const float z0 = static_cast<float>(patch->worldZ) * m_primaryWorldScale.z;
+        const float x1 = x0 + static_cast<float>(m_patchSize) * m_primaryWorldScale.x;
+        const float z1 = z0 + static_cast<float>(m_patchSize) * m_primaryWorldScale.z;
+        const float box[6] = { x0, seaLevel - 0.1f, z0, x1, seaLevel + 0.1f, z1 };
+        *reinterpret_cast<dx9rend::Ra::RaShader**>(static_cast<unsigned char*>(m_materialParameters) + 332) =
+            pickWaterTechnique(box, camera);
+        drawWaterCell(x0, z0, x1, z1, patch->lightmap);
+    }
+}
+#endif
+
 // the water: the culler's visible leaves within the far distance of the camera, then
 // QuadPatch::drawWater over them (Terrain's patch draw, which consumes each patch's entries). It reads
 // the global terrain (dword_1024B930), not `this`.
@@ -1038,8 +1064,13 @@ void TerrainEditable::drawEditorWater()
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
     // [CHOSEN, not recovered] editor-only region 2 (TerrainEditable.cpp header): this class never
     // builds a culler; shipped 1.50 hands the null +0x3BC to gatherVisibleSphere on the first frame.
+    // Water covers the visible patches and nothing outside the map, as in the retail editor, with the
+    // game's grid cells and shaders.
     if (!terrain()->m_culler)
+    {
+        drawWaterOverVisiblePatches();
         return;
+    }
 #endif
     dx9rend::IRenderView* const view = dx9rend::rendererGetRenderView();      // Renderer +0x48
     const Mat4* const viewMatrix = view->getViewMatrixPtr();                  // +0x64

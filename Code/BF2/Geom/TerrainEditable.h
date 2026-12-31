@@ -227,6 +227,9 @@ public:
     void drawPatches();
     void drawEditorSurrounding();                                          // 0x101098B0  [INFERRED] name
     void drawEditorWater();                                                // 0x10109D80  [INFERRED] name
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    void drawWaterOverVisiblePatches();
+#endif
     void rebuildPatchesInRect(const float* rect);                          // 0x10109B40  world rect -> bounds + VBs
     void rebuildSurroundingInRect(const float* rect);
     void boundsAfterPrimaryScale();                                        // 0x101084B0  every patch's bounds
