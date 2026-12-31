@@ -615,28 +615,31 @@ bool EditableTerrain::open(const std::string& level, std::string& report)
         return false;
     }
     editable->setShaderTechnique(0);
-    // Sky.con's terrain lines (terrain.sunColor, terrain.GIColor) lit the compiled terrain at load; the editable one that
-    // replaced it takes them again (in retail's editor load it existed before Sky.con ran).
+    // Sky.con's terrain lines (terrain.sunColor, terrain.GIColor) and Water.con's water lines went to the compiled terrain
+    // at load; the editable one that replaced it takes them again (in retail's editor load it existed before they ran).
     int skyLines = 0;
+    const char* const files[] = { "Sky.con", "Water.con" };
+    for (const char* const file : files)
     {
-        std::string sky;
-        if (readEngineFile(levelPath + "Sky.con", sky))
+        std::string text;
+        if (readEngineFile(levelPath + file, text))
         {
-            std::istringstream in(sky);
+            std::istringstream in(text);
             std::string line;
             while (std::getline(in, line))
             {
                 const std::string t = trimmed(line);
-                if (lowered(t).compare(0, 8, "terrain.") != 0)
+                const std::string command = lowered(t);
+                if (command.compare(0, 8, "terrain.") != 0 && command.compare(0, 14, "renderer.water") != 0)
                     continue;
                 const ConsoleLineResult r = runConsoleLine(t);
                 if (!r.output.empty() || r.failed)
-                    logLine(LogLevel::Warning, "terrain: Sky.con's '%s' answered '%s'", t.c_str(), r.output.c_str());
+                    logLine(LogLevel::Warning, "terrain: %s's '%s' answered '%s'", file, t.c_str(), r.output.c_str());
                 ++skyLines;
             }
         }
     }
-    logLine(LogLevel::Info, "terrain: %d Sky.con terrain line%s applied to the editable terrain", skyLines,
+    logLine(LogLevel::Info, "terrain: %d terrain line%s of Sky.con and Water.con applied to the editable terrain", skyLines,
             skyLines == 1 ? "" : "s");
     // The surrounding sectors the game draws: those marked modified, which the terrain save compiles into the ring
     // (retail showed a sector with its activation).
