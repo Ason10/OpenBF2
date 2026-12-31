@@ -3,6 +3,7 @@
 #include "App/EditorLevel.h"
 
 #include "App/EditorGame.h"
+#include "App/ModObjects.h"
 #include "Framework/EditorLog.h"
 
 #include "Core/ClassManager.h"
@@ -327,6 +328,7 @@ bool EditorLevel::replaceGameLogic()
         logLine(LogLevel::Error, "level: no ClientGameLogic could be created");
         return false;
     }
+    loadModObjects();
     gameLogic->init();
     return true;
 }
@@ -419,8 +421,9 @@ bool EditorLevel::open(const std::string& name, const std::string& gameMode, int
     m_gameMode = gameMode;
     m_maxPlayers = maxPlayers;
     m_layerSize = m_game->getCurrentMapSize();
-    logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d", name.c_str(),
-            static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize);
+    logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d, %u MB of memory left", name.c_str(),
+            static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize,
+            memoryLeft());
     return true;
 }
 
@@ -531,13 +534,23 @@ int EditorLevel::runObjectLines(const std::vector<std::string>& lines, std::stri
     return run.made;
 }
 
+void EditorLevel::holdUntilClosed(IBase* object)
+{
+    object->addRef();
+    m_held.push_back(object);
+}
+
 void EditorLevel::close()
 {
     if (!m_open)
         return;
     logLine(LogLevel::Info, "level: closing %s", m_name.c_str());
+    undoLevelChanges();
     if (gameLogic)
         gameLogic->unload();                    // posts CEUnloadLevel, unmounts the level archives
+    for (size_t i = 0; i < m_held.size(); ++i)
+        m_held[i]->release();
+    m_held.clear();
     m_open = false;
     m_name.clear();
     m_layerSize = 0;

@@ -67,6 +67,12 @@ class MeshTemplate : public GeometryTemplate, public ::dice::hfe::io::IConsoleSa
 public:
     MeshTemplate();
     void destroyMembers();                                          // sub_101925C0 (the dtor body)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // Moves the settings the scripts gave (lod distances, material values) out before destroyMembers, and back after a
+    // new construction.
+    void detachSettings();
+    void restoreSettings(const vc71::vector_layout& lodDistances, const vc71::map_layout& materialValues);
+#endif
 
     // IBase quartet - the base counts at +0x10. StaticMeshTemplate overrides all four.
     virtual void  addRef();

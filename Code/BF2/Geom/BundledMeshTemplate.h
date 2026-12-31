@@ -65,6 +65,10 @@ public:
     virtual Vec3* decompressPosition(Vec3* out, const Vec3* in);
     virtual void releaseDeviceResources();
     virtual void* destroy(unsigned char flags);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // Frees the loaded mesh and keeps what the scripts set, so the template loads again on use.
+    void unloadKeepingSettings();
+#endif
     virtual void readVertices(renddx9abi::HostNonlinearStream* stream);
     virtual void mergeMaterials();
     virtual void buildVertexBuffers();

@@ -61,7 +61,7 @@ struct Choice
     std::string value;
 };
 
-// The open popup's list, and the files found under Objects by extension filter (read once a session).
+// The open popup's list, and the files found under Objects by extension filter (read once a level).
 std::vector<Choice> g_choices;
 char g_filter[96] = "";
 std::map<std::string, std::vector<std::string> > g_files;
@@ -238,6 +238,11 @@ bool button(const char* id, const std::string& property, const std::string& valu
     }
     ImGui::PopID();
     return picked;
+}
+
+void forgetFiles()
+{
+    g_files.clear();
 }
 
 } // namespace PropertyPickers

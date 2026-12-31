@@ -90,6 +90,15 @@ void AnimationManager::postLoad()
     if (!m_deferLoading)
         return;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The mod's templates stay loaded between levels and ask for their animations once (the editor's App/ModObjects).
+    for (AnimationMap::iterator it = m_animations.begin(); it != m_animations.end(); ++it)
+    {
+        if (it->second.wanted)
+            it->second.animation->load(it->first);
+        it->second.wanted = false;
+    }
+#else
     // [TEMP] [CHOSEN, not recovered] Logs animation sweep state for the staging-index investigation.
     // [RETIRE-WHEN: bone-staging-index] Remove after validating animation lifetime across repeated level loads.
     const int callNumber = ++g_debugPostLoadCalls;
@@ -122,6 +131,7 @@ void AnimationManager::postLoad()
         it->second.animation->load(it->first);     // unguarded, and the result is discarded
         it->second.wanted = false;
     }
+#endif
 }
 
 

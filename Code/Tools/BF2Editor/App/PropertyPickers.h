@@ -19,6 +19,8 @@ namespace PropertyPickers
 bool serves(const std::string& property);
 // The button beside the property's text and its popup; true when something was picked (`out` is the value).
 bool button(const char* id, const std::string& property, const std::string& value, EditSession& session, std::string& out);
+// Forgets the files found under Objects: another level brings its own.
+void forgetFiles();
 
 } // namespace PropertyPickers
 

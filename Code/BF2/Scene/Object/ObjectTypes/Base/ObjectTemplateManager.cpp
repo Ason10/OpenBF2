@@ -435,6 +435,12 @@ void ObjectTemplateManager::deleteAll(bool onlyRuntimeCreated)
 
     m_activeTemplate = 0;
     m_objectTemplateIdCounter = 0;                     // the sound counter is left alone
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The editor keeps the mod's templates between levels, so new ids start after theirs.
+    for (Iter it = m_globalTemplateList.begin(); it != m_globalTemplateList.end(); ++it)
+        if (((*it)->getFlags() & 0x2000) == 0 && (*it)->getId() >= m_objectTemplateIdCounter)
+            m_objectTemplateIdCounter = (*it)->getId() + 1;
+#endif
 }
 
 

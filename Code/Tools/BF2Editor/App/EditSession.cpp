@@ -6,11 +6,15 @@
 #include "App/FreeCamera.h"
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
+#include "App/ModObjects.h"
 #include "Framework/EditorLog.h"
 
 #include "Framework/Matrix4.h"
 
+#include "Core/ClassManager.h"
 #include "Core/Ids.h"
+#include "Core/SmartItf.h"
+#include "Game/IModInfo.h"
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectSpawner.h"
 #include "Game/Objects/IObjectTemplate.h"
@@ -2884,6 +2888,43 @@ bool EditSession::listLayers(std::string& result)
     return true;
 }
 
+std::string EditSession::restartReason(const std::string& level) const
+{
+    using namespace dice::hfe;
+    if (!m_relaunchMod.empty())
+        return "another mod";
+    if (m_restored)
+        return "files were put back from a backup";
+    if (m_templateDocuments.changedSinceLoad())
+        return "object files were changed";
+    if (!m_animationEdits.empty())
+        return "animation systems were changed";
+    if (m_hudDocument && m_hudDocument->changedSinceLoad())
+        return "the HUD scripts were changed";
+    if (!lastingLevelChange().empty())
+        return "the level's scripts changed the mod's " + lastingLevelChange();
+    const unsigned int kEnoughMemory = 1000;        // MB [CHOSEN]: a large level takes about 900 more than a small one
+    if (memoryLeft() < kEnoughMemory)
+        return "little memory is left";
+    const IModInfo* const mod = static_cast<const IModInfo*>(classManager->getSingleton("ModInfo"));
+    if (!level.empty() && !mod->getMap(level))
+        return "the level is newer than this run";
+    return std::string();
+}
+
+bool EditSession::mayRelaunch(const std::string& level, std::string& result) const
+{
+    if (!m_canRelaunch)
+    {
+        result = "a batch run opens no other level: refused";
+        return false;
+    }
+    const std::string reason = m_canStartPrograms ? std::string() : restartReason(level);
+    if (!reason.empty())
+        result = "this needs the editor started again (" + reason + "), which a hidden run does not do: refused";
+    return reason.empty();
+}
+
 bool EditSession::switchLayer(const std::string& gameMode, int size, std::string& result)
 {
     if (!m_document || !m_document->isOpen())
@@ -2907,17 +2948,12 @@ bool EditSession::switchLayer(const std::string& gameMode, int size, std::string
         result = "that layer is the one open";
         return true;
     }
-    if (!m_canRelaunch)
-    {
-        result = "switching layers starts the editor again, which a hidden or batch run does not do; open the "
-                 "layer with +gameMode " + gameMode + " +layerSize " + std::to_string(size);
+    if (!mayRelaunch(std::string(), result))
         return false;
-    }
     m_relaunchMode = gameMode;
     m_relaunchSize = size;
     m_relaunchLevel.clear();
-    result = "the editor starts again on " + gameMode + " " + std::to_string(size) + " once the changes are saved "
-             "or discarded";
+    result = gameMode + " " + std::to_string(size) + " opens once the changes are saved or discarded";
     logLine(LogLevel::Info, "layer: %s", result.c_str());
     return true;
 }

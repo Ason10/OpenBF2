@@ -1,8 +1,7 @@
 // Loads TerrainEditable from the editor branch of Terrain.con so height edits rebuild visible patches.
 // [CHOSEN] Retains the compiled terrain because undergrowth holds a raw pointer to it.
 // Stages terrain textures before init, which may write missing detail maps; opening leaves the level untouched.
-// Unsupported far-tiling settings are reported. The editable terrain is retained because its base destructor
-// would release uninitialized shader handles. Requires the editor RendDX9 image.
+// Unsupported far-tiling settings are reported. Requires the editor RendDX9 image.
 #ifndef BF2EDITOR_APP_EDITABLETERRAIN_H
 #define BF2EDITOR_APP_EDITABLETERRAIN_H
 
@@ -21,12 +20,14 @@ namespace dice { namespace hfe { namespace geom { class ITerrainEditable; } } }
 namespace bf2editor
 {
 
+class EditorLevel;
+
 class EditableTerrain
 {
 public:
     // After the level loaded: Terrain.con's editor branch run against the renderer's TerrainEditable. False with
     // `report` saying why (the compiled terrain then stays).
-    bool open(const std::string& level, std::string& report);
+    bool open(EditorLevel& level, std::string& report);
     bool active() const { return m_editable != 0; }
     dice::hfe::geom::ITerrainEditable* editable() const { return m_editable; }
     // The look: 0 colormap and lightmap, 1 grid, 2 topographic grid, 3 detail layers, 4 undergrowth overlay, 7 base

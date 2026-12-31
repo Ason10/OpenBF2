@@ -1271,6 +1271,16 @@ void psmReleaseNsaParticleRenderer(unsigned char* renderer)
 
 } // anonymous namespace
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The templates with a lower id belong to the mod, and stay registered when a level is unloaded.
+static unsigned short g_keptTemplates = 0;
+
+void particleSystemManagerKeepTemplates(IParticleSystemManager* manager)
+{
+    g_keptTemplates = reinterpret_cast<ParticleSystemManager*>(manager)->m_nextTemplateId;
+}
+#endif
+
 // Releases level particle instances, descriptors, registries, pools and atlas contents.
 // Does nothing before pool initialization. Descriptors are destroyed before remaining instances;
 // instance destructors must not read them. Teardown suppresses removeInstance callbacks.
@@ -1287,12 +1297,27 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
     self->m_tearingDown      = 1;                                          // +0x8C90
     psmDrainDestroy(self);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (ParticleSystemNameMap::iterator it = g_templatesByName.begin(); it != g_templatesByName.end(); )
+    {
+        const unsigned short id = *reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(it->second) + 4);
+        if (id < g_keptTemplates)
+        {
+            ++it;
+            continue;
+        }
+        it->second->destroy();
+        g_templatesById.erase(id);
+        g_templatesByName.erase(it++);
+    }
+#else
     for (ParticleSystemNameMap::iterator it = g_templatesByName.begin();
          it != g_templatesByName.end(); ++it)
     {
         if (it->second)
             it->second->destroy();                                         // +0x00 (1)
     }
+#endif
 
     for (IParticleSystemInstance** cursor = self->m_instances.first;
          cursor != self->m_instances.last; ++cursor)
@@ -1310,15 +1335,21 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
         bucket.last = bucket.first;                                        // +0x20 + 0x10 * bucket
     }
 
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
     g_templatesByName.clear();                                             // sub_100D6C20 + relink
     g_templatesById.clear();                                               // sub_100D5F40 walk + relink
+#endif
 
     if (self->m_instances.first)
         ::renddx9abi::engineFree(self->m_instances.first);
     self->m_instances.first      = 0;
     self->m_instances.last       = 0;
     self->m_instances.endStorage = 0;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    self->m_nextTemplateId       = g_keptTemplates;
+#else
     self->m_nextTemplateId       = 0;                                      // +0x8BAA
+#endif
 
     psmReleaseParticleRenderer(self->m_particleSystemRenderer);
     psmReleaseMeshRenderer(self->m_meshParticlesRenderer);

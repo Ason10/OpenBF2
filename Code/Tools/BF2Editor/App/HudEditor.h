@@ -44,6 +44,7 @@ public:
     // mounts them again, in their order, after. Only archives inside the open level's mod are written.
     void planSave(SavePlan& plan) override;
     std::string unsavedText() const override;
+    bool changedSinceLoad() const override { return m_savedScripts || !m_setup.changedScripts().empty(); }
 
     // IHudCommands (EditorHud.*).
     std::string describeHud() const override;
@@ -97,6 +98,7 @@ private:
     bool                      m_inGame = false;
     int                       m_drawn = -1;     // the renderer.drawHud value last set; -1 before the first update
     int                       m_selected = -1;
+    bool                      m_savedScripts = false;   // changed scripts were saved in this run
     std::string               m_lastNote;       // what the last edit did on the live HUD
     // The panel's state.
     char                      m_filter[64] = {};

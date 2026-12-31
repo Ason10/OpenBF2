@@ -211,6 +211,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/LibraryPanel.h"
     "${BF2_EDITOR_ROOT}/App/LevelDocument.cpp"
     "${BF2_EDITOR_ROOT}/App/LevelDocument.h"
+    "${BF2_EDITOR_ROOT}/App/ModObjects.cpp"
+    "${BF2_EDITOR_ROOT}/App/ModObjects.h"
     "${BF2_EDITOR_ROOT}/App/LevelSettings.cpp"
     "${BF2_EDITOR_ROOT}/App/LevelSettings.h"
     "${BF2_EDITOR_ROOT}/App/SessionPanels.cpp"
@@ -246,20 +248,30 @@ set(bf2_editor_app_sources
 #   Core/ModuleRegistry.cpp       - ModuleGame::handleEvent drives no menu or loading screen (WP4).
 #   Game/Main/BF2EngineSetup.cpp  - no profile-console module, the HUD's only with +hud 1 (WP4); the
 #                                   "HeightmapCluster" singleton is the editable class (WP8).
+#   Game/GameLogic/GameLogic.cpp  - a level does not run the mod's object scripts again (App/ModObjects).
+#   Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp and
+#   IO/Network/NetworkableInfo.cpp - closing a level keeps the mod's templates and infos (App/ModObjects).
 #   Physics/HeightmapCluster.cpp  - addHeightmap makes HeightmapEditable tiles (WP8).
 #   Physics/HeightmapConsole.cpp  - heightmapCluster.create resolves the editable class (WP8).
+#   Animation/BoneAnimation/AnimationManager.cpp - the next level keeps the loaded animations (App/ModObjects).
+#   IO/Console/Console.cpp        - tells the editor which method runs next (App/ModObjects).
 #   Menu/Bf2TransformNode.cpp     - tells the HUD editor where each script-made HUD node stands (App/HudEditor).
 set(bf2_editor_shared_sources
     "${BF2_ROOT}/Game/Main/BF2Engine.cpp"
     "${BF2_ROOT}/Core/ModuleRegistry.cpp"
     "${BF2_ROOT}/Game/Main/BF2EngineSetup.cpp"
+    "${BF2_ROOT}/Game/GameLogic/GameLogic.cpp"
+    "${BF2_ROOT}/Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp"
+    "${BF2_ROOT}/IO/Network/NetworkableInfo.cpp"
     "${BF2_ROOT}/Physics/HeightmapCluster.cpp"
     "${BF2_ROOT}/Physics/HeightmapConsole.cpp"
+    "${BF2_ROOT}/Animation/BoneAnimation/AnimationManager.cpp"
+    "${BF2_ROOT}/IO/Console/Console.cpp"
     "${BF2_ROOT}/Menu/Bf2TransformNode.cpp"
 )
 # Matches the object path of each shared TU inside $<TARGET_OBJECTS:bf2_client_objects>.
 set(bf2_editor_shared_object_regex
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
+    "(Game[/\\\\]Main[/\\\\]BF2Engine|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Game[/\\\\]GameLogic[/\\\\]GameLogic|Base[/\\\\]ObjectTemplateManager|Network[/\\\\]NetworkableInfo|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|BoneAnimation[/\\\\]AnimationManager|IO[/\\\\]Console[/\\\\]Console|Menu[/\\\\]Bf2TransformNode)\\.cpp\\.obj")
 
 # Dear ImGui (docking) and ImGuizmo are vendored under Code/BF2/External.
 # Only the Win32 and D3D9 backends are built.

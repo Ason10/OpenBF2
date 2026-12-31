@@ -103,6 +103,8 @@ public:
     virtual void planSave(SavePlan& plan) = 0;
     // What the unsaved-changes summary says about it: a sentence after a blank, or "" when nothing changed.
     virtual std::string unsavedText() const = 0;
+    // Whether it was changed, saved or not, since the engine loaded it.
+    virtual bool changedSinceLoad() const = 0;
 };
 
 class EditSession : public IEditorCommands
@@ -532,16 +534,24 @@ public:
 
     // Gameplay layers (phase C)
     // The level's layers on disk ("gpm_cq 16, gpm_cq 32, *gpm_cq 64" - the open one starred); a switch to
-    // another, which the editor makes by starting again on it once the close prompt has saved or
-    // discarded the changes (GameLogic loads one layer per level load, and the level is not unloaded in
-    // place); and a copy of the open layer as a new one. A hidden or batch run does not relaunch.
+    // another, which the editor makes by opening the level again on it once the close prompt has saved or
+    // discarded the changes (GameLogic loads one layer per level load); and a copy of the open layer as a new one.
     bool listLayers(std::string& result);
     bool switchLayer(const std::string& gameMode, int size, std::string& result);
     bool duplicateLayer(const std::string& gameMode, int size, std::string& result);
-    void setCanRelaunch(bool canRelaunch) { m_canRelaunch = canRelaunch; }
+    // Whether this run opens another level when asked (a batch run does not), and whether it may start other programs,
+    // which includes the editor itself (a hidden run may not).
+    void setCanRelaunch(bool canRelaunch, bool canStartPrograms)
+    {
+        m_canRelaunch = canRelaunch;
+        m_canStartPrograms = canStartPrograms;
+    }
     bool relaunchRequested() const { return !m_relaunchMode.empty(); }
     const std::string& relaunchMode() const { return m_relaunchMode; }
     int relaunchSize() const { return m_relaunchSize; }
+    // Why the next level needs the editor started again instead of opened in this run: what the engine loaded once for
+    // all levels is not what the files now hold. "" when it does not. `level` "" asks for the open one.
+    std::string restartReason(const std::string& level) const;
     const std::string& relaunchLevel() const { return m_relaunchLevel; }     // "" for the same level
     const std::string& relaunchMod() const { return m_relaunchMod; }         // "" for the same mod
     void cancelRelaunch() { m_relaunchMode.clear(); m_relaunchLevel.clear(); m_relaunchMod.clear(); }
@@ -1280,6 +1290,9 @@ private:
     int         m_activeCombatPoint;    // its selected point; -1 for none
     bool        m_combatAreasShown;
     bool        m_canRelaunch;
+    bool        m_canStartPrograms = false;
+    // False with `result` saying why this run cannot open `level` ("" for the open one).
+    bool mayRelaunch(const std::string& level, std::string& result) const;
     std::string m_relaunchMode;         // the layer a relaunch opens; "" for none
     std::string m_relaunchLevel;        // the level it opens; "" for the open one
     std::string m_relaunchMod;          // the mod it opens; "" for the open one

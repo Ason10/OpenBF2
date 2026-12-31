@@ -13,6 +13,9 @@
 namespace bf2editor
 {
 
+class EditorLevel;
+class ScriptRun;
+
 // Process exit codes. The retail editor's own crash exit is not reused.
 enum ExitCode
 {
@@ -43,8 +46,13 @@ private:
 
     // A batch run: open the level, run the script, save the parts asked for, exit.
     int runBatch();
-    // An interactive run: the frame loop with the ImGui shell (WP4).
+    // An interactive run: one level after another until the user leaves (WP4).
     int runInteractive();
+    // The frame loop with the ImGui shell on the options' level. True when the user asked for another level, which the
+    // options then name.
+    bool runLevel(EditorLevel& level, ScriptRun& script, int& result);
+    // Starts the editor again as a new program.
+    void startAgain(const std::string& gameMode, int layerSize, const std::string& mod) const;
 
     EditorOptions m_options;
     EditorWindow  m_window;         // declared before m_engine: destroyed after the engine lets go of it

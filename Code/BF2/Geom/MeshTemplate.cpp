@@ -448,6 +448,23 @@ void MeshTemplate::destroyMembers()
     m_name.~string();
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void MeshTemplate::detachSettings()
+{
+    m_lodDistances.first = 0;
+    m_lodDistances.last  = 0;
+    m_lodDistances.end   = 0;
+    materialMapInit(m_materialValues);
+}
+
+void MeshTemplate::restoreSettings(const vc71::vector_layout& lodDistances, const vc71::map_layout& materialValues)
+{
+    ::renddx9abi::engineFree(m_materialValues.head);
+    m_lodDistances   = lodDistances;
+    m_materialValues = materialValues;
+}
+#endif
+
 // the deleting destructor in vtable slot +0xB0: run the body, then free the object
 // only when bit 0 of the flags is set, and return `this` either way.
 void* MeshTemplate::destroy(unsigned char flags)

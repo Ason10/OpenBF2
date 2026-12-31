@@ -180,7 +180,7 @@ EditorLevel.create <name> <size/scale/height/lowResSize|default> <open 0|1>
              lowercase names, every patch gets a black low-detail map, the editor maps wait for the first
              terrain save, and the terrain LOD block comes from the open level's terraindata.raw. Added: an
              empty gpm_cq 16 gameplay layer, without which neither the game nor this editor loads the level;
-             with open 1 the editor starts again on that layer)
+             with open 1 the new level opens on that layer)
 
 EditorLevel.layers | switchLayer <mode> <size> | duplicateLayer <mode> <size>
 

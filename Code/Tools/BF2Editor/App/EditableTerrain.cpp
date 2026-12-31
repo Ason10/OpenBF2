@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EditableTerrain.h"
 
+#include "App/EditorLevel.h"
 #include "App/TerrainLayerRecords.h"
 #include "Framework/DdsImage.h"
 #include "Framework/EditorConsole.h"
@@ -153,7 +154,7 @@ std::string folderOf(const std::string& baseName)
     return slash == std::string::npos ? std::string() : baseName.substr(0, slash + 1);
 }
 
-// The editor's staging folder under the game root (the working directory), one "terrain_<process id>" a session.
+// The editor's staging folder under the game root (the working directory), a "terrain_<process id>_<n>" for each opened level.
 const char kStagingFolder[] = "bf2editor_temp";
 
 void removeTree(const std::string& folder)
@@ -178,7 +179,8 @@ void removeTree(const std::string& folder)
     RemoveDirectoryA(folder.c_str());
 }
 
-// The staging folders of editor sessions that have ended (their process is gone): only folders this code made.
+// The staging folders of levels no longer open (closed by this editor, or their process is gone): only folders this code
+// made.
 void removeStaleStaging()
 {
     WIN32_FIND_DATAA found;
@@ -195,7 +197,7 @@ void removeStaleStaging()
         const bool alive = process && GetExitCodeProcess(process, &code) && code == STILL_ACTIVE;
         if (process)
             CloseHandle(process);
-        if (!alive && pid != GetCurrentProcessId())
+        if (!alive || pid == GetCurrentProcessId())
             removeTree(std::string(kStagingFolder) + "/" + found.cFileName);
     } while (FindNextFileA(search, &found));
     FindClose(search);
@@ -443,9 +445,10 @@ std::vector<std::string> overgrowthTypeLines(const std::string& text)
 
 } // namespace
 
-bool EditableTerrain::open(const std::string& level, std::string& report)
+bool EditableTerrain::open(EditorLevel& openLevel, std::string& report)
 {
     using namespace dice::hfe;
+    const std::string& level = openLevel.name();
     report.clear();
     if (m_editable)
     {
@@ -475,7 +478,7 @@ bool EditableTerrain::open(const std::string& level, std::string& report)
     }
 
     // The staging copy of the terrain texture folders the base names name (init reads them there and writes a
-    // missing detail map there): <game folder>/bf2editor_temp/terrain_<process id>, absolute - a texture save goes
+    // missing detail map there): <game folder>/bf2editor_temp/terrain_<process id>_<n>, absolute - a texture save goes
     // through the file manager's write path, which puts a relative name under the mod (FileManager::getWritePath).
     // No dot anywhere in it: texture names come without an extension and the texture manager strips one at the
     // last dot (TextureManager::getTexture, pathStripExtension), so a dot in a folder name ("Name.DOMAIN") cuts the
@@ -494,7 +497,10 @@ bool EditableTerrain::open(const std::string& level, std::string& report)
         return false;
     }
     char stamp[64];
-    std::snprintf(stamp, sizeof(stamp), "/%s/terrain_%lu", kStagingFolder, static_cast<unsigned long>(GetCurrentProcessId()));
+    // A name of its own for each opened level, so the renderer never answers with a texture it read for an earlier one.
+    static unsigned opened = 0;
+    std::snprintf(stamp, sizeof(stamp), "/%s/terrain_%lu_%u", kStagingFolder,
+                  static_cast<unsigned long>(GetCurrentProcessId()), ++opened);
     m_staging = root + stamp;
     std::vector<std::string> folders;
     for (size_t i = 0; i < lines.size(); ++i)
@@ -535,7 +541,7 @@ bool EditableTerrain::open(const std::string& level, std::string& report)
     // the singleton it replaces.
     IBase* const compiled = classManager->getSingleton("Terrain");
     if (compiled)
-        compiled->addRef();
+        openLevel.holdUntilClosed(compiled);
     const ConsoleLineResult created = runConsoleLine("terrain.create TerrainEditable");
     IBase* const made = classManager->getSingleton("Terrain");
     ITerrainEditable* const editable = made ? static_cast<ITerrainEditable*>(made->queryInterface(geom::kIID_ITerrainEditable)) : 0;

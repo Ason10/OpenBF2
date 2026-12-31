@@ -62,7 +62,7 @@ public:
     // again on the copy. Refused while there are unsaved changes.
     virtual bool saveLevelAs(const std::string& name, bool open, std::string& result) = 0;
     // A new level beside the open one (Framework/NewLevel): `terrain` is "size/scale/height/lowResSize" or "default"
-    // (the retail dialog's 1024/2/25/256); with `open`, the editor starts again on it.
+    // (the retail dialog's 1024/2/25/256); with `open`, it is opened.
     virtual bool createLevel(const std::string& name, const std::string& terrain, bool open, std::string& result) = 0;
     // Objects made and unmade (WP6): the user's edits, and the replays the history's scripts run.
     virtual bool createObject(const std::string& templateName, const dice::hfe::Vec3& position,

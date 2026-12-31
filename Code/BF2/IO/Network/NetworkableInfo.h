@@ -138,6 +138,11 @@ public:
     virtual ~INetworkableInfoManager() {}                                          // +0x40 / +0x44
 };
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only. deleteAllInfos keeps the infos with an id below this: the mod's own.
+extern int editorKeptInfos;
+#endif
+
 // Owns replication policies and exposes the NetworkableInfoManager singleton.
 class NetworkableInfoManager : public INetworkableInfoManager
 {
@@ -162,6 +167,10 @@ public:
     virtual const std::string& getWorkingFolderAndFile(const std::string& name) const;
                                                                         // +0x38
     virtual std::vector<INetworkableInfo*>& getAllUsedTemplates() const; // +0x3C
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    void keepInfos() { editorKeptInfos = m_networkInfoIdCounter; }
+#endif
 
     virtual ~NetworkableInfoManager();                        // +0x40
                                                               // Creates the requested manager interface with one reference.

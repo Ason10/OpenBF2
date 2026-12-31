@@ -1121,6 +1121,46 @@ void StaticMeshTemplate::destroyMembers()
     MeshTemplate::destroyMembers();
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void StaticMeshTemplate::unloadKeepingSettings()
+{
+    const vc71::string        name(m_name);
+    const vc71::string        path(m_path);
+    const vc71::vector_layout lodDistances         = m_lodDistances;
+    const vc71::map_layout    materialValues       = m_materialValues;
+    const int                 references           = m_refCount;
+    const int                 baseReferences       = MeshTemplate::m_refCount;
+    const int                 maxSkip3pLods        = m_maxSkip3pLods;
+    const int                 maxSkipWreckLods     = m_maxSkipWreckLods;
+    const int                 maxTextureRepeat     = m_maxTextureRepeat;
+    const unsigned char       lightmapOverride     = m_lightmapOverride;
+    const unsigned char       doNotLightmap        = m_doNotGenerateLightmaps;
+    const unsigned char       compressVertexData   = m_compressVertexData;
+    const unsigned char       vegetationNormals    = m_keepVegetationNormals;
+    int lightmapSizes[sizeof(m_lightmapSizes) / sizeof(int)];
+    std::memcpy(lightmapSizes, m_lightmapSizes, sizeof(m_lightmapSizes));
+
+    detachSettings();
+    destroyMembers();
+    new (this) StaticMeshTemplate();
+    restoreSettings(lodDistances, materialValues);
+
+    m_name                   = name;
+    m_path                   = path;
+    m_refCount               = references;
+    MeshTemplate::m_refCount = baseReferences;
+    m_maxSkip3pLods          = maxSkip3pLods;
+    m_maxSkipWreckLods       = maxSkipWreckLods;
+    m_maxTextureRepeat       = maxTextureRepeat;
+    m_lightmapOverride       = lightmapOverride;
+    m_doNotGenerateLightmaps = doNotLightmap;
+    m_compressVertexData     = compressVertexData;
+    m_keepVegetationNormals  = vegetationNormals;
+    std::memcpy(m_lightmapSizes, lightmapSizes, sizeof(m_lightmapSizes));
+    m_keepData               = 0;
+}
+#endif
+
 // the deleting destructor at slot +0xB0.
 void* StaticMeshTemplate::destroy(unsigned char flags)
 {

@@ -556,7 +556,7 @@ void EditorShell::drawMenu()
                 m_packResult.clear();
             }
             drawLayerMenu();
-            // Another level of the mod: the editor starts again on it (the retail File > Load).
+            // Another level of the mod (the retail File > Load).
             if (ImGui::BeginMenu("Open another level"))
             {
                 std::string levels;
@@ -1172,7 +1172,7 @@ void EditorShell::drawSaveAsPopup()
         ImGui::SetKeyboardFocusHere();
     const bool enter = ImGui::InputTextWithHint("New name", "letters, digits and underscores", m_saveAsName,
                                                 sizeof(m_saveAsName), ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::Checkbox("Open the copy (the editor starts again on it)", &m_saveAsOpen);
+    ImGui::Checkbox("Open the copy", &m_saveAsOpen);
     if (!m_saveAsResult.empty())
         ImGui::TextWrapped("%s", m_saveAsResult.c_str());
     if ((ImGui::Button("Save as") || enter) && m_saveAsName[0])
@@ -1227,7 +1227,7 @@ void EditorShell::drawNewLevelPopup()
         ImGui::Text("Low-res scale: %d m per cell", lowResScale);
     else
         ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "Low-res scale may not be 0: a smaller low-res size");
-    ImGui::Checkbox("Open the new level (the editor starts again on it)", &m_newLevelOpen);
+    ImGui::Checkbox("Open the new level", &m_newLevelOpen);
     if (!m_newLevelResult.empty())
         ImGui::TextWrapped("%s", m_newLevelResult.c_str());
     const bool named = validLevelName(m_newLevelName);

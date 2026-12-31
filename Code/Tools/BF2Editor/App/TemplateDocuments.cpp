@@ -79,7 +79,7 @@ size_t TemplateDocuments::open(const std::string& path)
     document.archived = document.exists && resolved != loose;
     io::fileManager->getWritePath(path, document.writePath);
     if (document.exists && readThroughEngine(path, document.savedText))
-        document.file.parse(document.savedText);
+        document.file.parse(document.loadedText = document.savedText);
     else
         document.file.parse(std::string());
     m_documents.push_back(document);
@@ -153,6 +153,14 @@ int TemplateDocuments::editTarget(const std::string& templateName, const std::st
         return -1;
     }
     return static_cast<int>(target);
+}
+
+bool TemplateDocuments::changedSinceLoad() const
+{
+    for (size_t i = 0; i < m_documents.size(); ++i)
+        if (m_documents[i].file.render() != m_documents[i].loadedText)
+            return true;
+    return false;
 }
 
 std::vector<size_t> TemplateDocuments::modified() const

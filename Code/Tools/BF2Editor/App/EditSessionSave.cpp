@@ -341,7 +341,7 @@ bool EditSession::restoreBackup(const std::string& name, std::string& result)
     result = "put back " + count(files, "file", "files") + (files == 1 ? " as it was" : " as they were") + " before the save "
              + list[index].name + (index ? " and the " + count(index, "save", "saves") + " after it" : std::string())
              + " (the restore has a backup of its own)";
-    if (m_canRelaunch)
+    if (m_canStartPrograms)
     {
         m_relaunchMode = m_level.gameMode();
         m_relaunchSize = m_level.layerSize();
