@@ -7,6 +7,8 @@
 #include "App/ModObjects.h"
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
+#include "Framework/GameplayLayers.h"
+#include "Framework/ObjectLibrary.h"
 
 #include "Core/ClassManager.h"
 #include "Core/EventManager.h"
@@ -408,6 +410,21 @@ static std::set<std::string> gameModesOf(const std::string& levelPath)
     return modes;
 }
 
+// Whether an editor file holds an object on a layer other than the Default: its save made game mode files. A layer
+// saved without an object makes none.
+static bool hasLayerObjects(const std::string& editorFile)
+{
+    const std::string file = io::fileManager->fileExistsEx(editorFile, true);
+    std::string text, error;
+    GameplaySet set;
+    if (file.empty() || !ObjectLibrary::readTextFile(file, text, error) || !set.parse(text, error))
+        return false;
+    for (size_t i = 0; i < set.objects().size(); ++i)
+        if (set.objects()[i].layer != 1)
+            return true;
+    return false;
+}
+
 bool EditorLevel::open(const std::string& name, const std::string& askedGameMode, int maxPlayers)
 {
     if (m_open)
@@ -459,7 +476,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
         // Before the empty layer is searched: its own file would be found here.
         std::list<io::FileInfo> files;
         io::fileManager->findFiles(path + "GameModes/", true, files);
-        const bool hadLayers = !files.empty() || io::fileManager->fileExists(path + "Editor/GamePlayObjects.con");
+        const bool hadLayers = !files.empty() || hasLayerObjects(path + "Editor/GamePlayObjects.con");
         std::string error;
         if (!searchEmptyLayer(path, gameMode, error))
         {
