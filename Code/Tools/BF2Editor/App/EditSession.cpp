@@ -7,6 +7,7 @@
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
 #include "App/ModObjects.h"
+#include "App/ShortcutKeys.h"
 #include "Framework/EditorLog.h"
 
 #include "Framework/Matrix4.h"
@@ -1954,6 +1955,8 @@ void EditSession::runCommand(const std::string& line, const char* what)
     const ConsoleLineResult r = runConsoleLine(line);
     if (r.failed || !r.output.empty())
         logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "%s: %s", what, r.output.c_str());
+    if (r.failed)
+        announce(r.output);
 }
 
 void EditSession::runSnapToGround()

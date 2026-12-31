@@ -445,6 +445,12 @@ bool EditSession::setUndergrowthTypeProperty(int id, const std::string& typeName
             result = crossSize ? "crossSize is width/height" : "randomSizeScale is min/max";
             return false;
         }
+        if (crossSize && (!type->mesh.empty() || type->texture.empty()))
+        {
+            result = "CrossSize is only for a type with a texture and no mesh, and " + type->name
+                   + (type->mesh.empty() ? " has no texture" : " has the mesh " + type->mesh);
+            return false;
+        }
         float* const pair = crossSize ? type->crossSize : type->randomSizeScale;
         pair[0] = a;
         pair[1] = b;

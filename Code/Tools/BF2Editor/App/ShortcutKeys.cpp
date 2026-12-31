@@ -106,10 +106,15 @@ bool shortcutDown(const char* id)
     return key != ImGuiKey_None && ImGui::IsKeyDown(key);
 }
 
+void announce(const std::string& text)
+{
+    g_announced = text;
+    g_announcedUntil = ImGui::GetTime() + 5.0;
+}
+
 void announceSwitch(const std::string& what, const std::string& state, const std::string& keys)
 {
-    g_announced = what + ": " + state + " (" + keys + ")";
-    g_announcedUntil = ImGui::GetTime() + 5.0;
+    announce(what + ": " + state + " (" + keys + ")");
 }
 
 std::string announcedSwitch()

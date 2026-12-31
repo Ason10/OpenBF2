@@ -11,6 +11,7 @@
 #include "App/LevelSettings.h"
 #include "App/ObjectTemplatePanel.h"
 #include "App/PropertyPickers.h"
+#include "App/ShortcutKeys.h"
 #include "App/TexturePalette.h"
 #include "Framework/EditorLog.h"
 
@@ -45,7 +46,7 @@ enum class Kind
 {
     Text,
     Number,
-    Numbers,        // a/b[/c[/d]]: the row opens into one row a number
+    Numbers,        // a/b[/c[/d]]: shown whole, edited in the rows it opens into, one a number
     Check,
     Color,          // r/g/b in 0..1
     Color255,       // r/g/b in 0..255
@@ -204,7 +205,7 @@ public:
             open = m_list.branch(id.c_str(), label, RetailIcons::Small::Document);
         else
             m_list.leaf(id.c_str(), label, RetailIcons::Small::Document);
-        bool changed = cell(id, key, value, kind, typed, readOnly);
+        bool changed = cell(id, key, value, kind, typed, readOnly || grouped);
         if (!open)
             return changed;
         static const char* const kNames[] = { "X", "Y", "Z", "W" };
@@ -311,8 +312,13 @@ private:
                 changed = changed && isNumber(parts[i]);
             changed = changed && parts.size() == numbersOf(value).size();
             if (!changed)
-                logLine(LogLevel::Warning, "tweaker: '%s' is not a value for %s (it has %s)", typed.c_str(), key.c_str(),
-                        value.c_str());
+            {
+                const std::string refused = shownName(key) + " stays " + value + ": '" + typed + "' is not "
+                                          + (kind == Kind::Number ? "a number" : "numbers like " + value)
+                                          + (typed.find(',') == std::string::npos ? "" : " (decimals take a point)");
+                logLine(LogLevel::Warning, "tweaker: %s", refused.c_str());
+                announce(refused);
+            }
         }
         if (palette || picker)
         {
