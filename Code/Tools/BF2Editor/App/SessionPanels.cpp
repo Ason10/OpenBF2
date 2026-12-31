@@ -597,12 +597,15 @@ void SessionPanels::editMenu(EditSession& session, const std::string& resourceTe
         session.runRedo();
     ImGui::Separator();
     const bool selected = !session.selection().empty();
-    if (ImGui::MenuItem("Cut", shortcuts().display("edit.cut").c_str(), false, selected))
+    // With the road tool on, Copy and Paste take the active spline, as their keys do.
+    const bool roadTool = session.roadToolActive();
+    if (ImGui::MenuItem("Cut", shortcuts().display("edit.cut").c_str(), false, selected && !roadTool))
         session.runCommand("EditorClipboard.cut", "cut");
-    if (ImGui::MenuItem("Copy", shortcuts().display("edit.copy").c_str(), false, selected))
-        session.runCommand("EditorClipboard.copy", "copy");
-    if (ImGui::MenuItem("Paste at the view centre", shortcuts().display("edit.paste").c_str(), false, session.clipboardSize() != 0))
-        session.runCommand("EditorClipboard.paste", "paste");
+    if (ImGui::MenuItem("Copy", shortcuts().display("edit.copy").c_str(), false, roadTool ? session.activeSpline() >= 0 : selected))
+        session.runCommand(roadTool ? "EditorRoad.splineCopy" : "EditorClipboard.copy", "copy");
+    if (ImGui::MenuItem(roadTool ? "Paste" : "Paste at the view centre", shortcuts().display("edit.paste").c_str(), false,
+                        roadTool ? session.copiedSpline() >= 0 : session.clipboardSize() != 0))
+        session.runCommand(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");
     if (ImGui::MenuItem("Paste in place", 0, false, session.clipboardSize() != 0 && !session.lastOffsetArmed()))
         session.runCommand("EditorClipboard.pasteInPlace", "paste");
     if (ImGui::MenuItem("Last-offset copy", 0, false, session.selection().size() == 2))
