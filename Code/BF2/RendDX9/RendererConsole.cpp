@@ -86,8 +86,8 @@ void setWaterFogColor(const Vec3& v)
 }
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-// The original editor's renderer.water... commands, which a level's Water.con holds; 1.50's renderer binds only
-// waterFogColor. They reach the terrain, and answer zeros without one, as in EditorRendDX9.dll.
+// The original editor's renderer.water... commands, which a level's Water.con holds. They reach the terrain, and answer
+// zeros without one, as in EditorRendDX9.dll. 1.50's RendDX9.dll names them too; how it uses them is not recovered.
 using geom::terrain;
 
 Vec4 getWaterFogRange()
@@ -98,6 +98,16 @@ Vec4 getWaterFogRange()
 }
 
 void setWaterFogRange(const Vec4& v) { postProductionSetWaterFogRange(&v.x); }
+
+// [CHOSEN, not recovered] The deep range alone, so that both ranges can be put back after waterFogStartEndAndBase.
+Vec4 getDeepWaterFogRange()
+{
+    Vec4 v;
+    postProductionGetDeepWaterFogRange(&v.x);
+    return v;
+}
+
+void setDeepWaterFogRange(const Vec4& v) { postProductionSetDeepWaterFogRange(&v.x); }
 
 Vec3 getWaterColor()
 {
@@ -244,6 +254,8 @@ BF2_CONSOLE_PROPERTY_FN(drawHud, bool, g_Renderer != 0,
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 BF2_CONSOLE_PROPERTY_FN(waterFogStartEndAndBase, Vec4, g_PostProductionFrameWorkOwner != 0,
                         getWaterFogRange(), setWaterFogRange, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(deepWaterFogRange, Vec4, g_PostProductionFrameWorkOwner != 0,
+                        getDeepWaterFogRange(), setDeepWaterFogRange, kRendererConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(waterColor, Vec3, g_Renderer != 0, getWaterColor(), setWaterColor, kRendererConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(waterSpecularColor, Vec4, g_Renderer != 0,
                         getWaterSpecularColor(), setWaterSpecularColor, kRendererConsoleTag)

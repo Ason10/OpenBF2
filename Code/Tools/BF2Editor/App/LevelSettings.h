@@ -41,6 +41,7 @@ struct SettingSpec
     SettingKind               kind;
     int                       components;   // Numbers: how many
     bool                      live;         // run in the engine when it changes
+    const char*               alsoSets = 0; // the engine's value that the command sets besides its own, or 0
 };
 
 const std::vector<SettingSpec>& levelSettingSpecs();
