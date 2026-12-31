@@ -171,6 +171,18 @@ void setGroundMaterials(dice::hfe::world::IHeightmap* heightmap, const std::vect
             heightmap->setMaterialInGrid(x - sizeX / 2, z - sizeZ / 2, materials[static_cast<size_t>(z) * sizeX + x]);
 }
 
+// Marks the squares of the ground whose middle lies in the circle; x, z, radius and a square's side in metres.
+void markSquares(std::vector<char>& squares, int sizeX, int sizeZ, float side, float x, float z, float radius)
+{
+    x = x / side + sizeX / 2 - 0.5f;
+    z = z / side + sizeZ / 2 - 0.5f;
+    radius /= side;
+    for (int gz = std::max(0, static_cast<int>(z - radius)); gz < sizeZ && gz <= z + radius; ++gz)
+        for (int gx = std::max(0, static_cast<int>(x - radius)); gx < sizeX && gx <= x + radius; ++gx)
+            if ((gx - x) * (gx - x) + (gz - z) * (gz - z) <= radius * radius)
+                squares[static_cast<size_t>(gz) * sizeX + gx] = 1;
+}
+
 std::string unquoted(const std::string& text)
 {
     const std::string t = trimmed(text);
@@ -1221,28 +1233,98 @@ std::vector<char> EditableTerrain::detailSquares(int sizeX, int sizeZ) const
             }
     const float cell = m_editable->getPrimaryWorldScale().x;
     for (const PaintArea& area : m_detailAreas)
-    {
-        const float x = area.x / cell + sizeX / 2 - 0.5f, z = area.z / cell + sizeZ / 2 - 0.5f, reach = area.radius / cell;
-        for (int gz = std::max(0, static_cast<int>(z - reach)); gz < sizeZ && gz <= z + reach; ++gz)
-            for (int gx = std::max(0, static_cast<int>(x - reach)); gx < sizeX && gx <= x + reach; ++gx)
-                if ((gx - x) * (gx - x) + (gz - z) * (gz - z) <= reach * reach)
-                    squares[static_cast<size_t>(gz) * sizeX + gx] = 1;
-    }
+        markSquares(squares, sizeX, sizeZ, cell, area.x, area.z, area.radius);
     return squares;
 }
 
 void EditableTerrain::markMapsSaved()
 {
+    if (!m_savedMaterials.empty())
+        setGroundMaterials(primaryHeightmap(), m_savedMaterials);
+    m_savedMaterials.clear();
     m_painted = false;
     m_layerMaterials.clear();
     m_detailAreas.clear();
     m_detailReplaced.clear();
 }
 
-bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >& files, std::string& error)
+bool EditableTerrain::stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeightmap* heightmap,
+                                     const std::vector<unsigned char>& held, const std::string& levelPath,
+                                     const std::string& materialFile,
+                                     std::vector<std::pair<std::string, std::string> >& files, std::string& error)
+{
+    int sizeX = 0, sizeZ = 0;
+    heightmap->getSize(sizeX, sizeZ);
+    // The kept materials have the roads as they are shown, most of them as ghosts, so the comparison has too.
+    const std::vector<unsigned char> shown = groundMaterials(heightmap);
+    std::vector<char> squares = detailSquares(sizeX, sizeZ);
+    bool changed = false;
+    for (size_t i = 0; i < squares.size(); ++i)
+    {
+        squares[i] = squares[i] && shown[i] != m_layerMaterials[i];
+        changed = changed || squares[i];
+    }
+    if (!changed)
+        return true;
+
+    std::string materials;
+    const int scale = heightmap->getMaterialScale();
+    if (materialFile.empty() || !readEngineFile(materialFile, materials) || scale < 1
+        || materials.size() < static_cast<size_t>(scale) * scale * sizeX * sizeZ)
+    {
+        error = "the ground's materials changed, and the level's material file " + materialFile + " cannot be read whole";
+        return false;
+    }
+    if (lowered(materialFile).compare(0, levelPath.size(), lowered(levelPath)) != 0)
+    {
+        error = "the ground's materials changed, and " + materialFile + " lies outside " + levelPath;
+        return false;
+    }
+    roads.drawFinal([this]() { m_editable->buildMaterialMap(); });
+    const std::vector<unsigned char> built = groundMaterials(heightmap);
+    // Around a compiled road that is not editable, a square whose material is not its layer's may be the road's.
+    std::vector<char> besideRoad(squares.size(), 0);
+    const float cell = m_editable->getPrimaryWorldScale().x;
+    for (const RoadArea& area : roads.undrawnRoadAreas(levelPath))
+        markSquares(besideRoad, sizeX, sizeZ, cell, area.x, area.z, area.radius + cell);
+
+    m_savedMaterials = held;
+    bool written = false;
+    for (int gz = 0; gz < sizeZ; ++gz)
+        for (int gx = 0; gx < sizeX; ++gx)
+        {
+            const size_t square = static_cast<size_t>(gz) * sizeX + gx;
+            char& inFile = materials[static_cast<size_t>(scale) * gz * scale * sizeX + static_cast<size_t>(scale) * gx];
+            const unsigned char was = static_cast<unsigned char>(inFile);
+            if (!squares[square] || built[square] == was || (besideRoad[square] && was != m_layerMaterials[square]))
+                continue;
+            inFile = static_cast<char>(built[square]);
+            m_savedMaterials[square] = built[square];
+            written = true;
+        }
+    if (!written)
+    {
+        m_savedMaterials.clear();
+        return true;
+    }
+    // Not under the level's own path, where it would be read in place of the level's file.
+    const std::string staged = m_staging + "/materials/" + materialFile.substr(levelPath.size());
+    if (!writeWhole(staged, materials))
+    {
+        m_savedMaterials.clear();
+        error = "the ground's materials could not be written to the staging folder";
+        return false;
+    }
+    files.push_back(std::make_pair(staged, materialFile.substr(levelPath.size())));
+    return true;
+}
+
+bool EditableTerrain::saveMaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files,
+                               std::string& error)
 {
     using namespace dice::hfe;
     files.clear();
+    m_savedMaterials.clear();
     if (!m_editable)
     {
         error = "the terrain is not editable";
@@ -1296,6 +1378,8 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
         }
     }
 
+    world::IHeightmap* const heightmap = primaryHeightmap();
+    const std::vector<unsigned char> held = heightmap ? groundMaterials(heightmap) : std::vector<unsigned char>();
     const std::string key = "Editor_LevelSavePath";
     const std::string previous = settings->stringGet(key, std::string());
     settings->stringSet(key, m_staging);
@@ -1305,55 +1389,16 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
 
     // The save above gave every square the material of its strongest layer, or of the road on it, as the retail one does.
     // [CHOSEN, not recovered] Only squares whose layers were changed since the last save, and whose material changed with
-    // them, keep it; the others go back to the level's file, whose materials may be made another way.
-    std::string materials;
-    bool materialsChanged = false;
-    world::IHeightmap* const heightmap = primaryHeightmap();
-    if (heightmap && !materialFile.empty() && readEngineFile(materialFile, materials))
+    // them, are written; the others keep the level's, which may be made another way. The heightmap itself takes them once
+    // they are written (markMapsSaved): this save may still be called off.
+    if (heightmap)
     {
-        int sizeX = 0, sizeZ = 0;
-        heightmap->getSize(sizeX, sizeZ);
-        const int scale = heightmap->getMaterialScale();
-        const size_t bytes = static_cast<size_t>(scale) * scale * sizeX * sizeZ;
-        if (scale < 1 || materials.size() < bytes)
+        if (!m_layerMaterials.empty() && !stageMaterials(roads, heightmap, held, levelPath, materialFile, files, error))
         {
-            error = "the painted maps were written, but " + materialFile + " is too short to put the heightmap's materials "
-                    "back: do not save the heightmap";
+            setGroundMaterials(heightmap, held);
             return false;
         }
-        const std::vector<char> squares = m_layerMaterials.empty() ? std::vector<char>() : detailSquares(sizeX, sizeZ);
-        for (int gz = 0; gz < sizeZ; ++gz)
-            for (int gx = 0; gx < sizeX; ++gx)
-            {
-                char& inFile = materials[static_cast<size_t>(scale) * gz * scale * sizeX + static_cast<size_t>(scale) * gx];
-                const size_t square = static_cast<size_t>(gz) * sizeX + gx;
-                if (!squares.empty() && squares[square])
-                {
-                    const unsigned char now = heightmap->getMaterialFromGrid(gx - sizeX / 2, gz - sizeZ / 2);
-                    if (now != m_layerMaterials[square] && now != static_cast<unsigned char>(inFile))
-                    {
-                        inFile = static_cast<char>(now);
-                        materialsChanged = true;
-                    }
-                }
-                heightmap->setMaterialInGrid(gx - sizeX / 2, gz - sizeZ / 2, static_cast<unsigned char>(inFile));
-            }
-    }
-    if (materialsChanged)
-    {
-        if (lowered(materialFile).compare(0, levelPath.size(), lowered(levelPath)) != 0)
-        {
-            error = "the ground's materials changed, and " + materialFile + " lies outside " + levelPath;
-            return false;
-        }
-        // Not under the level's own path, where it would be read in place of the level's file.
-        const std::string staged = m_staging + "/materials/" + materialFile.substr(levelPath.size());
-        if (!writeWhole(staged, materials))
-        {
-            error = "the ground's materials could not be written to the staging folder";
-            return false;
-        }
-        files.push_back(std::make_pair(staged, materialFile.substr(levelPath.size())));
+        setGroundMaterials(heightmap, held);
     }
 
     // Every staged file under the level's Editor folders. A colormap the renderer loaded with a skipped mip level

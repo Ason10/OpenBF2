@@ -669,7 +669,7 @@ SavePart* EditSession::planTerrainMaps(SavePlan& plan)
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string error;
-    if (!m_editableTerrain.saveMaps(files, error))
+    if (!m_editableTerrain.saveMaps(m_roads, files, error))
     {
         part.refuse("painted terrain NOT saved: " + error);
         return &part;

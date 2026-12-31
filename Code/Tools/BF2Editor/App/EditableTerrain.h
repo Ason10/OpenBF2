@@ -124,9 +124,9 @@ public:
     // The painted maps written by the renderer into the staging folder (save flag 2: the editor detail maps; +0x18:
     // the edited colormaps); `files` gets each staged file under the level's Editor folder as {staged path, path
     // relative to the level folder}. Flag 2 also rebuilds the primary heightmap's material grid from the layers'
-    // materials, which a stock level's layers lack (retail's save zeroed Karkand's): the grid is written back from the
-    // level's own material file [CHOSEN].
-    bool saveMaps(std::vector<std::pair<std::string, std::string> >& files, std::string& error);
+    // materials, which a stock level's layers lack (retail's save zeroed Karkand's): the grid is put back as it was, and
+    // takes the changed materials of painted ground once the files are written (markMapsSaved) [CHOSEN].
+    bool saveMaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files, std::string& error);
     void markMapsSaved();
 
     // The compiled terrain written into the staging folder under Levels/<level>/: terraindata.raw (Framework/
@@ -211,7 +211,13 @@ private:
     void keepLayerMaterials();
     // For each square of the ground, whether a detail stroke, an import, Clear or an undo reached it.
     std::vector<char> detailSquares(int sizeX, int sizeZ) const;
+    // saveMaps' material file: the changed materials of painted ground in a staged copy, when there are any. `held` is
+    // what the heightmap had before the renderer rebuilt its materials.
+    bool stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeightmap* heightmap, const std::vector<unsigned char>& held,
+                        const std::string& levelPath, const std::string& materialFile,
+                        std::vector<std::pair<std::string, std::string> >& files, std::string& error);
     std::vector<unsigned char>         m_layerMaterials;        // what keepLayerMaterials found; empty without a change
+    std::vector<unsigned char>         m_savedMaterials;        // the heightmap's once saveMaps' files are written; empty without a change
     std::vector<PaintArea>             m_detailAreas;           // the ground the detail strokes reached
     std::set<std::pair<int, int> >     m_detailReplaced;        // the patches whose whole detail layers changed
     std::vector<PaintArea>             m_colorAreas;            // the ground those colour strokes reached
