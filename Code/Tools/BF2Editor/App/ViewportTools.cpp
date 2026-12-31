@@ -352,6 +352,9 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
         drawTurnDialog(session);
         handleClicks(session);
     }
+    session.setViewDrag(m_dragging || m_splineShifted
+                        || (ImGui::IsMouseDown(ImGuiMouseButton_Left)
+                            && (m_anchorDragging || m_areaDrag || m_soundDrag || m_partDragging)));
     handleShortcuts(session, camera);
     if (m_toolbarShown)
         drawToolbar(session, viewPos);
@@ -2258,8 +2261,7 @@ void ViewportTools::handleDrop(EditSession& session, const float viewProjection[
 
 void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& camera)
 {
-    // The spline under the drag is in no state to undo or save.
-    if (m_splineShifted)
+    if (session.editUnderWay())
         return;
     // Every key comes from the shortcut table (App/ShortcutKeys; Help > Keyboard shortcuts changes
     // them). A plain key is the camera's while the right button looks around.

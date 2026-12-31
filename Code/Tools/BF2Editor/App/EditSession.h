@@ -217,6 +217,9 @@ public:
     bool terrainStrokeTick(float x, float z, bool secondary, float frameTime, std::string& error);
     void endTerrainStroke();
     bool terrainStrokeActive() const { return m_terrain.strokeActive() || m_paintStroke; }
+    // Something is being dragged in the view, or a stroke is under way: the level is in no state to undo or save.
+    bool editUnderWay() const { return m_viewDrag || terrainStrokeActive() || m_brushStroke || m_undergrowthStroke; }
+    void setViewDrag(bool dragging) { m_viewDrag = dragging; }
     // The view's brush tool (ViewportTools paints while it is on; picking is off). Turning it off ends
     // a stroke under way.
     bool terrainToolActive() const { return m_terrainTool; }
@@ -1455,6 +1458,7 @@ private:
     // its history scripts carry (EditorTerrain.applyChange <id> before|after).
     TerrainEditing                m_terrain;
     TerrainBrushSettings          m_terrainBrush;
+    bool                          m_viewDrag = false;           // ViewportTools is dragging something
     bool                          m_paintStroke = false;        // a Paint stroke is under way (no height snapshot)
     std::map<int, TerrainChange>  m_terrainChanges;
     int                           m_nextTerrainChange;

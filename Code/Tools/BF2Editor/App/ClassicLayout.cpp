@@ -597,7 +597,7 @@ void ClassicLayout::chooseModule(Module module)
 void ClassicLayout::handleKeys()
 {
     EditSession* const s = session();
-    if (!s || playTestActive() || ImGui::GetIO().WantTextInput)
+    if (!s || playTestActive() || s->editUnderWay() || ImGui::GetIO().WantTextInput)
         return;
     const auto pressed = [](ImGuiKeyChord chord) { return ImGui::IsKeyChordPressed(chord); };
     const int ctrlAlt = ImGuiMod_Ctrl | ImGuiMod_Alt;
