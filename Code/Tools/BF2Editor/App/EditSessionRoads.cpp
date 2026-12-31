@@ -970,11 +970,14 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         RoadRecord after;
         after.name = arg(0);
         int seed = static_cast<int>(GetTickCount() & 0x7FFFFFFF);
-        if (after.name.empty() || after.name.find_first_of(" \t\"\\/") != std::string::npos
-            || !toInt(arg(1), after.splineId) || arg(2).empty() || (!arg(3).empty() && !toInt(arg(3), seed)))
+        if (after.name.find_first_of(" \t\"\\/") != std::string::npos)
         {
-            result = "EditorRoad.create <name> <spline id> <template> [<noise seed>] (a name without blanks, quotes or "
-                     "slashes)";
+            result = "A road's name cannot have spaces, quotes or slashes: [" + after.name + "]";
+            return false;
+        }
+        if (after.name.empty() || !toInt(arg(1), after.splineId) || arg(2).empty() || (!arg(3).empty() && !toInt(arg(3), seed)))
+        {
+            result = "EditorRoad.create <name> <spline id> <template> [<noise seed>]";
             return false;
         }
         if (m_roads.hasRoad(after.name))
