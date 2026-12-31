@@ -217,6 +217,8 @@ private:
                         const std::string& levelPath, const std::string& materialFile,
                         std::vector<std::pair<std::string, std::string> >& files, std::string& error);
     std::vector<unsigned char>         m_layerMaterials;        // what keepLayerMaterials found; empty without a change
+    std::vector<unsigned char>         m_firstLayerMaterials;   // the same before the level's first change, kept over saves
+    std::vector<unsigned char>         m_firstMaterials;        // and the level's own materials then
     std::vector<unsigned char>         m_savedMaterials;        // the heightmap's once saveMaps' files are written; empty without a change
     std::vector<PaintArea>             m_detailAreas;           // the ground the detail strokes reached
     std::set<std::pair<int, int> >     m_detailReplaced;        // the patches whose whole detail layers changed

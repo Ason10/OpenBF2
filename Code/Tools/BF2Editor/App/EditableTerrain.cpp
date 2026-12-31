@@ -1217,6 +1217,11 @@ void EditableTerrain::keepLayerMaterials()
     m_editable->buildMaterialMap();
     m_layerMaterials = groundMaterials(heightmap);
     setGroundMaterials(heightmap, materials);
+    if (m_firstMaterials.empty())
+    {
+        m_firstMaterials = materials;
+        m_firstLayerMaterials = m_layerMaterials;
+    }
 }
 
 std::vector<char> EditableTerrain::detailSquares(int sizeX, int sizeZ) const
@@ -1296,10 +1301,12 @@ bool EditableTerrain::stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeig
             const size_t square = static_cast<size_t>(gz) * sizeX + gx;
             char& inFile = materials[static_cast<size_t>(scale) * gz * scale * sizeX + static_cast<size_t>(scale) * gx];
             const unsigned char was = static_cast<unsigned char>(inFile);
-            if (!squares[square] || built[square] == was || (besideRoad[square] && was != m_layerMaterials[square]))
+            // Layers back as they were first, by an undo after a save: the square gets the level's own material again.
+            const unsigned char now = shown[square] == m_firstLayerMaterials[square] ? m_firstMaterials[square] : built[square];
+            if (!squares[square] || now == was || (besideRoad[square] && was != m_layerMaterials[square]))
                 continue;
-            inFile = static_cast<char>(built[square]);
-            m_savedMaterials[square] = built[square];
+            inFile = static_cast<char>(now);
+            m_savedMaterials[square] = now;
             written = true;
         }
     if (!written)
