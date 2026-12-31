@@ -330,7 +330,7 @@ void ClassicLayout::renderMenu()
     choice("Toggle Draw Sound", "soundMarkers", kSizes, 4, o.soundMarkers);
     static const char* const kReaches[] = { "Off", "Selected", "All" };
     choice("Toggle Draw Min Distance", "soundReach", kReaches, 3, o.soundReach);
-    unavailable("Toggle Draw Water");
+    part("Toggle Draw Water", "terrain.drawWater");
     ImGui::Separator();
     if (submenu("Toggle Draw Stats/Debug Text"))
     {
