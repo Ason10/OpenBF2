@@ -101,6 +101,13 @@ bool EffectBundleTemplate::makeMemberScript(const TemplateInfo* info, io::IStrea
     const std::string text = out.str();
     return stream->write(text.c_str(), static_cast<unsigned int>(text.length())) == text.length();
 }
+#elif defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The editor writes effect bundles; without the client writer their members get
+// the base class's lines, and the effect's own values are left out.
+bool EffectBundleTemplate::makeMemberScript(const TemplateInfo* info, io::IStream* stream)
+{
+    return BundleTemplate::makeMemberScript(info, stream);
+}
 #endif
 
 // substitute the effect-aware child info for Bundle's plain TemplateInfo.

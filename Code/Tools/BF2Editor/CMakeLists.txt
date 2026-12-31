@@ -297,6 +297,7 @@ set(bf2_editor_shared_sources
     "${BF2_ROOT}/Core/ModuleRegistry.cpp"
     "${BF2_ROOT}/Game/Main/BF2EngineSetup.cpp"
     "${BF2_ROOT}/Game/GameLogic/GameLogic.cpp"
+    "${BF2_ROOT}/Game/Objects/Fx/EffectBundleTemplate.cpp"
     "${BF2_ROOT}/Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp"
     "${BF2_ROOT}/IO/Network/NetworkableInfo.cpp"
     "${BF2_ROOT}/Physics/CollisionManager.cpp"
@@ -310,7 +311,7 @@ set(bf2_editor_shared_sources
 )
 # Matches the object path of each shared TU inside $<TARGET_OBJECTS:bf2_client_objects>.
 set(bf2_editor_shared_object_regex
-    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Game[/\\\\]GameLogic[/\\\\]GameLogic|Base[/\\\\]ObjectTemplateManager|Network[/\\\\]NetworkableInfo|Physics[/\\\\]CollisionManager|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|BoneAnimation[/\\\\]AnimationManager|IO[/\\\\]Console[/\\\\]Console|IO[/\\\\]File[/\\\\]FileManager|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
+    "(Game[/\\\\]Main[/\\\\]BF2Engine|Game[/\\\\]Main[/\\\\]BF2Render|Core[/\\\\]ModuleRegistry|Game[/\\\\]Main[/\\\\]BF2EngineSetup|Game[/\\\\]GameLogic[/\\\\]GameLogic|Objects[/\\\\]Fx[/\\\\]EffectBundleTemplate|Base[/\\\\]ObjectTemplateManager|Network[/\\\\]NetworkableInfo|Physics[/\\\\]CollisionManager|Physics[/\\\\]HeightmapCluster|Physics[/\\\\]HeightmapConsole|BoneAnimation[/\\\\]AnimationManager|IO[/\\\\]Console[/\\\\]Console|IO[/\\\\]File[/\\\\]FileManager|Menu[/\\\\](Bf2HudBuilder|Bf2TransformNode))\\.cpp\\.obj")
 
 # Dear ImGui (docking) and ImGuizmo are vendored under Code/BF2/External.
 # Only the Win32 and D3D9 backends are built.
