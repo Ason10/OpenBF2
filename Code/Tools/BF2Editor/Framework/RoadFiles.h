@@ -135,7 +135,7 @@ struct RoadMeshInfo
 };
 // Reads a compiled road mesh (any version the 1.50 reader takes). False with `error` when it is cut short.
 bool readRoadMeshInfo(const std::string& data, RoadMeshInfo& info, std::string& error);
-// The ground a compiled road covers, as circles seen from above: its chunks' spheres, or the whole mesh's without a table.
+// The ground a compiled road covers, as circles seen from above: one round each of its triangles.
 struct RoadArea
 {
     float x = 0.0f;

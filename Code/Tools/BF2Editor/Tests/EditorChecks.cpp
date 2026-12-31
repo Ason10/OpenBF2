@@ -4440,12 +4440,12 @@ void checkRoadFiles()
     std::string error;
     CHECK(readRoadMeshInfo(mesh, info, error) && !info.hasChunkTable && info.vertices == 202 && info.indices == 600);
     const size_t tableAt = mesh.size();
-    // The ground it covers: without the table the mesh's own sphere, with it one circle per chunk.
+    // The ground it covers: one circle per triangle, no wider than the road needs, with or without the table.
     std::vector<RoadArea> whole, areas;
-    CHECK(readRoadMeshAreas(mesh, whole, error) && whole.size() == 1);
+    CHECK(readRoadMeshAreas(mesh, whole, error) && whole.size() == info.indices / 3);
     CHECK(appendRoadMeshChunkTable(mesh, info, error) && info.hasChunkTable && info.chunks >= 3);
-    CHECK(readRoadMeshAreas(mesh, areas, error) && areas.size() == info.chunks);
-    CHECK(areas.front().radius > 0.0f && areas.back().x - areas.front().x > 100.0f);
+    CHECK(readRoadMeshAreas(mesh, areas, error) && areas.size() == whole.size());
+    CHECK(areas.front().radius > 0.0f && areas.front().radius < 10.0f && areas.back().x - areas.front().x > 100.0f);
     // And a road that is not compiled, along its spline: through the points, bulging outwards between them, no gap.
     SplineRecord bend;
     const float corner[4][3] = { { 0.0f, 0.0f, 0.0f }, { 100.0f, 0.0f, 0.0f }, { 100.0f, 0.0f, 100.0f }, { 0.0f, 0.0f, 100.0f } };

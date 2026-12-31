@@ -453,25 +453,40 @@ bool readRoadMeshAreas(const std::string& data, std::vector<RoadArea>& areas, st
     if (!readRoadMeshInfo(data, info, error))
         return false;
     MeshReader in(data);
-    RoadArea area;
-    if (!info.hasChunkTable)
+    in.skip(4);
+    const float originX = in.get<float>();
+    in.skip(4);
+    const float originZ = in.get<float>();
+    in.skip(4 + 12 + 12 + 4 + 4);
+    const size_t rest = vertexSize(info.versionMajor, info.versionMinor) - 12;
+    std::vector<float> x(info.vertices), z(info.vertices);
+    for (unsigned v = 0; v < info.vertices; ++v)
     {
+        x[v] = in.get<float>() + originX;
         in.skip(4);
-        area.x = in.get<float>();
-        in.skip(4);
-        area.z = in.get<float>();
-        area.radius = in.get<float>();
-        areas.push_back(area);
-        return true;
+        z[v] = in.get<float>() + originZ;
+        in.skip(rest);
     }
-    in.skip(data.size() - static_cast<size_t>(info.chunks) * 24);
-    for (unsigned c = 0; c < info.chunks; ++c)
+    in.skip(4);
+    for (unsigned t = 0; t < info.indices / 3; ++t)
     {
-        in.skip(8);
-        area.radius = in.get<float>();
-        area.x = in.get<float>();
-        in.skip(4);
-        area.z = in.get<float>();
+        unsigned short corner[3];
+        for (int c = 0; c < 3; ++c)
+        {
+            corner[c] = in.get<unsigned short>();
+            if (corner[c] >= info.vertices)
+            {
+                error = "the mesh's indices name vertices it does not have";
+                return false;
+            }
+        }
+        const std::pair<float, float> spanX = std::minmax({ x[corner[0]], x[corner[1]], x[corner[2]] });
+        const std::pair<float, float> spanZ = std::minmax({ z[corner[0]], z[corner[1]], z[corner[2]] });
+        RoadArea area;
+        area.x = 0.5f * (spanX.first + spanX.second);
+        area.z = 0.5f * (spanZ.first + spanZ.second);
+        for (int c = 0; c < 3; ++c)
+            area.radius = std::max(area.radius, std::hypot(x[corner[c]] - area.x, z[corner[c]] - area.z));
         areas.push_back(area);
     }
     return true;
