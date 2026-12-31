@@ -2,8 +2,9 @@
 
 // Unpacked content before archives. The editor's file manager reads the mod folder's loose files before any archive
 // (the BF2_IMAGE_EDITOR regions of IO/File/FileManager.cpp), because the archives are made from the folders and are
-// older than work in progress. An archive still gives the files the mod folder does not have. Other search paths,
-// such as the editor's own content, stay behind the archives. Editor-only code (D3).
+// older than work in progress. An archive still gives the files the mod folder does not have. Unsaved
+// edits in a staging folder (App/StagingFolder) come before both; other search paths, such as the editor's own
+// content, stay behind the archives. Editor-only code (D3).
 #ifndef BF2EDITOR_APP_LOOSECONTENT_H
 #define BF2EDITOR_APP_LOOSECONTENT_H
 

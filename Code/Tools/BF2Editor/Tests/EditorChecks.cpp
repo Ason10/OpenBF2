@@ -5,6 +5,7 @@
 // bf2_editor_run_checks. Editor-only code (D3). Prints one line per failure and a summary; the exit
 // code is the failure count.
 #include "Framework/EditorConfig.h"
+#include "IO/File/EditorReadOrder.h"
 
 #include "App/CommandLine.h"
 #include "Framework/AnimationSystemFile.h"
@@ -1532,6 +1533,22 @@ void checkShortcuts()
     CHECK(settings.get("shortcuts.edit.undo", "") == "Ctrl+Z");
     reread.load(settings);
     CHECK(reread.isDefault("edit.undo") && reread.isDefault("selection.frame"));
+}
+
+// The editor's read order (IO/File/EditorReadOrder): unsaved edits in a staging folder and the mod's unpacked files come
+// before the archives, other search paths do not.
+void checkEditorReadOrder()
+{
+    using dice::hfe::io::readsBeforeArchives;
+    const std::string staging = "C:/Game/bf2editor_temp/", mod = "mods/some_mod/";
+    CHECK(readsBeforeArchives("C:/Game/bf2editor_temp/undergrowth_12/", staging, mod));
+    CHECK(readsBeforeArchives("c:/game/BF2Editor_Temp/terrain_12_1/overgrowth/", staging, mod));
+    CHECK(readsBeforeArchives("mods/some_mod/", staging, mod));
+    CHECK(readsBeforeArchives("mods/some_mod/Levels/a/", staging, mod));
+    CHECK(!readsBeforeArchives("mods/some_mod_2/", staging, mod));
+    CHECK(!readsBeforeArchives("bf2editor/", staging, mod));
+    CHECK(!readsBeforeArchives("./", staging, mod));
+    CHECK(!readsBeforeArchives("C:/Game/bf2editor_temp/undergrowth_12/", "", ""));
 }
 
 // Packing a level (Framework/LevelPacker, ZipWriter): the stock split rule on sample paths, and an archive
@@ -4810,6 +4827,7 @@ int main()
     checkSettings();
     checkShortcuts();
     checkLevelPacking();
+    checkEditorReadOrder();
     checkUndergrowthConfig();
     checkLevelCopier();
     checkObjectLibrary();

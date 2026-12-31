@@ -5,6 +5,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EngineHost.h"
 #include "App/LooseContent.h"
+#include "App/StagingFolder.h"
 
 #include "Framework/EditorLog.h"
 
@@ -331,6 +332,7 @@ bool EngineHost::boot(const EngineConfig& config)
         io::fileManager->addPath("mods/bf2");
     io::fileManager->addPath(modDirectory);
     installLooseContent(modDirectory);
+    installStagingRoot();
     log->initLogFiles("");
 
     if (config.useArchives && (config.looseObjects || config.looseCommon))
