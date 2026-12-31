@@ -52,9 +52,13 @@ bool checkNewLevelSettings(const NewLevelSettings& settings, std::string& error)
 // file's order without their co-op variants ("<name>_sp"); empty when the mod has no such script.
 std::vector<std::string> modFactions(const std::string& modFolder);
 
-// Fills the settings' faction members from the mod: the two named factions, or the first two of modFactions when both are
-// empty, and the shared scripts the mod has. A mod without factions leaves the settings as they are. False with `error`
-// when a named faction is not one of the mod's.
+// The places in `names` of the factions a new level starts with: Russia against the US, or the first two when the mod does
+// not have both.
+void defaultFactions(const std::vector<std::string>& names, int teams[2]);
+
+// Fills the settings' faction members from the mod: the two named factions, or the default ones when both are empty, and
+// the shared scripts the mod has. A mod without factions leaves the settings as they are. False with `error` when a named
+// faction is not one of the mod's.
 bool applyModFactions(const std::string& modFolder, const std::string& team1, const std::string& team2,
                       NewLevelSettings& settings, std::string& error);
 

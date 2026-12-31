@@ -196,8 +196,9 @@ EditorLevel.create <name> <size/scale/height/lowResSize[/faction1/faction2]|defa
              terrain save, and the terrain LOD block comes from another level of the mod. Added: an
              empty gpm_cq 16 gameplay layer, without which neither the game nor this editor loads the level;
              with open 1 the new level opens on that layer. In a mod with shared faction scripts
-             (Factions/faction_init.con) Init.con runs them for faction1 and faction2, the first two the
-             script knows by default, instead of naming teams, flags and kits; it also runs the mod's
+             (Factions/faction_init.con) Init.con runs them for faction1 and faction2, by default ru and
+             us, or the first two the script knows when it lacks one of them, instead of naming teams,
+             flags and kits; it also runs the mod's
              lockDistances.tweak and, for factions with co-op variants, an init_sp.con on gpm_coop 64)
 
 EditorLevel.layers | switchLayer <mode> <size> | duplicateLayer <mode> <size>

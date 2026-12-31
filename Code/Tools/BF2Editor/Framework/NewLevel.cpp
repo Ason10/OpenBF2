@@ -514,14 +514,29 @@ std::vector<std::string> modFactions(const std::string& modFolder)
     return names;
 }
 
+void defaultFactions(const std::vector<std::string>& names, int teams[2])
+{
+    const std::vector<std::string>::const_iterator russia = std::find(names.begin(), names.end(), "ru");
+    const std::vector<std::string>::const_iterator us = std::find(names.begin(), names.end(), "us");
+    const bool both = russia != names.end() && us != names.end();
+    teams[0] = both ? static_cast<int>(russia - names.begin()) : 0;
+    teams[1] = both ? static_cast<int>(us - names.begin()) : 1;
+}
+
 bool applyModFactions(const std::string& modFolder, const std::string& team1, const std::string& team2,
                       NewLevelSettings& settings, std::string& error)
 {
     const std::vector<std::string> names = modFactions(modFolder);
     if (names.size() < 2 && team1.empty() && team2.empty())
         return true;
-    const std::string wanted[2] = { team1.empty() && team2.empty() ? names[0] : team1,
-                                    team1.empty() && team2.empty() ? names[1] : team2 };
+    std::string wanted[2] = { team1, team2 };
+    if (team1.empty() && team2.empty())
+    {
+        int teams[2];
+        defaultFactions(names, teams);
+        wanted[0] = names[teams[0]];
+        wanted[1] = names[teams[1]];
+    }
     for (int team = 0; team < 2; ++team)
     {
         if (std::find(names.begin(), names.end(), wanted[team]) == names.end())
