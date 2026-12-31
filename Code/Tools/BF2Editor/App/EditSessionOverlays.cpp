@@ -56,6 +56,7 @@ const std::vector<OverlayChoice>& choices()
         { "captureRoutes", &EditSession::OverlayOptions::captureRoutes, { "off", "one route", "every route" } },
         { "soundMarkers", &EditSession::OverlayOptions::soundMarkers, { "off", "small", "medium", "large" } },
         { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's" } },
+        { "collisionMeshes", &EditSession::OverlayOptions::collisionMeshes, { "off", "decal", "physic", "soldier", "AI" } },
     };
     return all;
 }

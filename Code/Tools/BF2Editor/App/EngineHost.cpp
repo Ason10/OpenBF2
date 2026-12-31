@@ -274,6 +274,8 @@ bool EngineHost::boot(const EngineConfig& config)
     // derived default (GSSkipMipLevels -1, medium quality) drops their top level.
     if (!skipMipsGiven)
         settings->intSet("GSSkipMipLevels", 0);
+    // As in the original editor: a collision mesh keeps its AI layer, which the game leaves out.
+    settings->boolSet("keepAINav", true);
 
     // Not created: the instance guard check (the editor's BF2Engine.cpp takes no instance mutex),
     // and bf2Console - the game's drop-down console; the editor has its own console panel.

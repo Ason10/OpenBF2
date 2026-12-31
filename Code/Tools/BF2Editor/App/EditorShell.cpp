@@ -917,6 +917,12 @@ void EditorShell::drawMenu()
             if (ImGui::MenuItem("Sound reach on the ground", 0, o.soundReachOnGround))
                 m_session->runCommand(o.soundReachOnGround ? "EditorView.overlay soundReachOnGround 0"
                                                            : "EditorView.overlay soundReachOnGround 1", "overlay");
+            ImGui::Separator();
+            static const char* const meshes[] = { "Collision meshes: off", "Collision meshes: decal", "Collision meshes: physic",
+                                                  "Collision meshes: soldier", "Collision meshes: AI" };
+            for (int i = 0; i < 5; ++i)
+                if (ImGui::MenuItem(meshes[i], 0, o.collisionMeshes == i))
+                    m_session->runCommand("EditorView.overlay collisionMeshes " + std::to_string(i), "overlay");
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Render one frame", 0, false, m_session != 0 && m_renderPaused))

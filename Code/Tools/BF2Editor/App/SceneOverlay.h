@@ -20,13 +20,14 @@ struct IDirect3DDevice9;
 namespace bf2editor
 {
 
+class CollisionView;
 class FrozenFrame;
 class ImGuiHost;
 
 class SceneOverlay : public dice::hfe::IEventListener
 {
 public:
-    SceneOverlay(ImGuiHost& imgui, IDirect3DDevice9* device);
+    SceneOverlay(ImGuiHost& imgui, CollisionView& collision, IDirect3DDevice9* device);
     ~SceneOverlay();
 
     bool attach();      // registers on the engine's event manager (ECCore)
@@ -49,6 +50,7 @@ private:
     SceneOverlay& operator=(const SceneOverlay&);
 
     ImGuiHost&        m_imgui;
+    CollisionView&    m_collision;      // part of the world as drawn: under the UI, and in a recording
     IDirect3DDevice9* m_device;
     bool              m_attached;
     bool              m_drawUi;

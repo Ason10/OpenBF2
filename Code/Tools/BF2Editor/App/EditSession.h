@@ -430,6 +430,7 @@ public:
         int  captureRoute = 0;      // the one route's number; the first one when the layer has no such route
         int  soundMarkers;          // 0 off, 1 small, 2 medium, 3 large
         int  soundReach;            // 0 none, 1 the selected sound's, 2 every sound's
+        int  collisionMeshes = 0;   // 0 off, else the layer drawn: 1 decal, 2 physic, 3 soldier, 4 AI
         OverlayOptions();
     };
     const OverlayOptions& overlays() const { return m_overlays; }

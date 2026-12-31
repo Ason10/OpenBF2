@@ -166,6 +166,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/FrameProfile.h"
     "${BF2_EDITOR_ROOT}/App/FreeCamera.cpp"
     "${BF2_EDITOR_ROOT}/App/FreeCamera.h"
+    "${BF2_EDITOR_ROOT}/App/CollisionView.cpp"
+    "${BF2_EDITOR_ROOT}/App/CollisionView.h"
     "${BF2_EDITOR_ROOT}/App/SceneOverlay.cpp"
     "${BF2_EDITOR_ROOT}/App/SceneOverlay.h"
     "${BF2_EDITOR_ROOT}/App/ResourceBrowser.cpp"

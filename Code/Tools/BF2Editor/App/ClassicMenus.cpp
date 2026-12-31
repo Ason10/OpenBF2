@@ -366,7 +366,8 @@ void ClassicLayout::renderMenu()
         ImGui::EndMenu();
     }
     ImGui::Separator();
-    unavailable("Toggle Draw Collision Meshes");
+    static const char* const kMeshes[] = { "Off", "Decal Mesh", "Physic Mesh", "Soldier Mesh", "AI Mesh" };
+    choice("Toggle Draw Collision Meshes", "collisionMeshes", kMeshes, 5, o.collisionMeshes);
     ImGui::Separator();
     unavailable("Post Production");
     ImGui::Separator();
