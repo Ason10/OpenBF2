@@ -238,6 +238,13 @@ std::string renderLayerFile(const std::vector<GameplayLayer>& layers)
 
 // The gameplay file
 
+const char* gameplaySectionBanner(const std::string& className)
+{
+    const std::string name = lower(className);
+    return name == "objectspawner" ? kSpawnerBanner : name == "spawnpoint" ? kSpawnPointBanner
+         : name == "controlpoint" ? kControlPointBanner : 0;
+}
+
 int GameplaySet::find(GameplaySection section, const std::string& name) const
 {
     for (size_t i = 0; i < m_objects.size(); ++i)

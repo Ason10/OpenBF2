@@ -47,6 +47,9 @@ std::string renderLayerFile(const std::vector<GameplayLayer>& layers);
 
 enum class GameplaySection { Spawner, SpawnPoint, ControlPoint, CombatArea };
 
+// The banner line that opens a class's section of the gameplay file; 0 for a class without one.
+const char* gameplaySectionBanner(const std::string& className);
+
 struct GameplayObject
 {
     GameplaySection          section = GameplaySection::Spawner;

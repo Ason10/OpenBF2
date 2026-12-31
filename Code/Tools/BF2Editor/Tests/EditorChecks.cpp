@@ -2645,10 +2645,40 @@ void walkGameplayLevel(const std::string& level, std::vector<GameplayBucket>& bu
     FindClose(modes);
 }
 
+// The first objects of each kind in an empty gameplay file go into their own sections.
+void checkFirstGameplayObjects()
+{
+    LevelObjectFile file;
+    file.parse(GameplaySet().render(std::set<int>(), true));
+    const char* const kinds[3] = { "ControlPoint", "SpawnPoint", "ObjectSpawner" };
+    const std::vector<std::pair<std::string, std::string> > lines(1, std::make_pair(std::string("isNotSaveable"), std::string("1")));
+    for (int i = 0; i < 6; ++i)
+    {
+        ObjectPlacement placement;
+        placement.templateName = std::string(kinds[i % 3]) + (i < 3 ? "_a" : "_b");
+        placement.layer = 2;
+        placement.hasLayer = true;
+        placement.hostOnly = i % 3 != 1;
+        CHECK(file.appendTemplate(kinds[i % 3], placement.templateName, lines));
+        file.appendRecord(placement);
+    }
+    std::vector<size_t> order;
+    const std::string text = file.render(&order);
+    GameplaySet set;
+    std::string error;
+    CHECK(set.parse(text, error) && set.objects().size() == 6 && set.render(std::set<int>(), true) == text);
+    const size_t written[6] = { 2, 5, 1, 4, 0, 3 };
+    CHECK(order == std::vector<size_t>(written, written + 6));
+    LevelObjectFile again;
+    again.parse(text);
+    CHECK(again.recordCount() == 6 && again.render() == text);
+}
+
 } // namespace
 
 void checkGameplayLayers()
 {
+    checkFirstGameplayObjects();
     // The writer's layout, empty (golden G1's retail Editor/GamePlayObjects.con) and with objects, back byte for byte.
     const std::string empty =
         "rem ********** Object Spawner **********\r\nif v_arg1 == host\r\n\r\nendIf\r\n\r\n"
