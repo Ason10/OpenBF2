@@ -1804,8 +1804,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
             lowDetailBase = m_baseNames[i];
     // The low-detail maps: QuadPatchEditable::rebuildLowDetailMap over the editor detail maps, halved by the box filter
     // to the renderer's default -prescale 256 256 and written as DXT1 with the mip chain (the retail writer's nvdxt
-    // settings). Every patch's when a layer's low-detail type changed since the level's maps were built or the level has
-    // none yet, else those of the detail-painted patches; none while the types are unknown, so the level's stay.
+    // settings). Every patch's when a layer's low-detail type changed since the level's maps were built or detail was
+    // painted in a level without any, else those of the detail-painted patches; none while the types are unknown, so the level's stay.
     int types[6];
     bool typesChanged = false;
     for (int layer = 0; layer < 6; ++layer)
@@ -1821,7 +1821,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         std::snprintf(name, sizeof(name), "%02ix%02i", compiled.patches[p].gridX + half, compiled.patches[p].gridZ + half);
         lowDetailMade = io::fileManager->fileExists(lowDetailBase + name + ".dds");
     }
-    const bool lowDetailAll = lowDetail && (first || typesChanged || !lowDetailMade);
+    const bool lowDetailAll = lowDetail && (first || typesChanged || (!lowDetailMade && !m_detailPainted.empty()));
     // The game textures are copied into the level by their path under it: a base name elsewhere is refused.
     const auto inLevel = [&levelPath](const std::string& name) {
         return name.empty() || lowered(name).compare(0, levelPath.size(), lowered(levelPath)) == 0;
@@ -2448,7 +2448,7 @@ bool EditableTerrain::recoverLowDetailTypes(unsigned patchCount)
     }
     if (!anyMap)
     {
-        logLine(LogLevel::Info, "terrain: the level has no low-detail maps yet: the next terrain save makes every patch's");
+        logLine(LogLevel::Info, "terrain: the level has no low-detail maps yet: the next save of painted detail makes every patch's");
         return true;
     }
     int types[6] = { 0, 0, 0, 0, 0, 0 };

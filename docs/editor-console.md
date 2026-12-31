@@ -349,7 +349,7 @@ EditorTerrain.compile   (writes the painted maps into the staging folder, then c
               blue those of type 2, as the renderer builds them; halved to 256, DXT1 with mips) and
               their colormaps (DXT1 with mips; the patch drawn from above from its editor colormap with its
               roads built final, as the retail save drew it). Every patch's low-detail map is rebuilt when a layer's
-              low-detail type changed or the level has no low-detail maps yet, as a new level; none while the
+              low-detail type changed, or detail is painted in a level without low-detail maps; none while the
               types are unknown (see EditorGround). The level's
               files are not changed; EditorLevel.save compiles and copies them in whenever the heights,
               the paint or the ground properties changed, with the heightmaps when the heights did.
