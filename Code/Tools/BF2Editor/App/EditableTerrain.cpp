@@ -474,6 +474,24 @@ bool EditableTerrain::open(const std::string& level, std::string& report)
         return false;
     }
 
+    // TerrainEditable::init leaves the last row and column of an odd patch count unbuilt, and its loops then read them.
+    int patchSize = 0;
+    for (size_t i = 0; i < lines.size(); ++i)
+        if (lowered(lines[i]).compare(0, 18, "terrain.patchsize ") == 0)
+            patchSize = std::atoi(lines[i].c_str() + 18);
+    world::IHeightmapCluster* const cluster =
+        classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
+    const world::IHeightmap* const heightmap = cluster ? cluster->getPrimaryHeightmap() : 0;
+    int sizeX = 0, sizeZ = 0;
+    if (heightmap)
+        heightmap->getSize(sizeX, sizeZ);
+    if (patchSize > 0 && (sizeX < 2 * patchSize || sizeX / patchSize % 2 != 0))
+    {
+        report = "its heightmap of " + std::to_string(sizeX) + " points with patches of " + std::to_string(patchSize)
+               + " does not make an even number of patches";
+        return false;
+    }
+
     // The staging copy of the terrain texture folders the base names name (init reads them there and writes a
     // missing detail map there): <game folder>/bf2editor_temp/terrain_<process id>, absolute - a texture save goes
     // through the file manager's write path, which puts a relative name under the mod (FileManager::getWritePath).
