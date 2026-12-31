@@ -142,8 +142,10 @@ EditorView.overlay captureRoutes <0 off | 1 one route | 2 every route> | capture
              Flags, places and numbers are those of Editor/GamePlayObjects.con, of the active layer when it is
              visible, else of the visible layer with the most players)
 
-EditorView.overlay collisionMeshes <0 off | 1 decal | 2 physic | 3 soldier | 4 AI>
-             (the collision meshes of the objects within 200 m of the camera, coloured by material)
+EditorView.overlay collisionMeshes <0 off | 1 decal | 2 physic | 3 soldier | 4 AI> |
+             collisionDistance <0 200 m | 1 500 m | 2 1000 m | 3 all>
+             (the collision meshes of the objects near the camera, coloured by material. 200 m is the retail
+             editor's distance; the others are added, and take more time to draw)
 
 EditorView.panel <name> <0|1>                      (Log, Engine, Resources, Selection, Objects,
                                                      History, Console, Layers, Profiler)

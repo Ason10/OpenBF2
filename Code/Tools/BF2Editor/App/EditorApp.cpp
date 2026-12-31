@@ -1021,7 +1021,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             if (shell.renderPaused() && deviceObjectsLive)
                 overlay.setCapture(&frozen);
             overlay.arm(deviceObjectsLive, screenshot);
-            collision.arm(session.overlays().collisionMeshes - 1, view);
+            collision.arm(session.overlays().collisionMeshes - 1, session.overlays().collisionMetres(), view);
             // View > Wireframe: the device's fill mode for the world; the overlay puts it back to solid before the
             // UI draws (and ImGui's own state set does too).
             device->SetRenderState(D3DRS_FILLMODE, shell.wireframe() ? D3DFILL_WIREFRAME : D3DFILL_SOLID);

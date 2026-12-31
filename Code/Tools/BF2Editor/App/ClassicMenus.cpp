@@ -394,6 +394,9 @@ void ClassicLayout::renderMenu()
             m_shell.m_levelViewDistance = false;
         if (item("Level", "", m_shell.m_levelViewDistance, s != 0))
             m_shell.m_levelViewDistance = true;
+        ImGui::Separator();
+        static const char* const kDistances[] = { "200 m", "500 m", "1000 m", "All" };
+        choice("Collision Meshes", "collisionDistance", kDistances, 4, o.collisionDistance);
         ImGui::EndMenu();
     }
     if (more())

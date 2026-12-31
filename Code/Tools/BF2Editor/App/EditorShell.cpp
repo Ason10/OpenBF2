@@ -924,6 +924,12 @@ void EditorShell::drawMenu()
             for (int i = 0; i < 5; ++i)
                 if (ImGui::MenuItem(meshes[i], 0, o.collisionMeshes == i))
                     m_session->runCommand("EditorView.overlay collisionMeshes " + std::to_string(i), "overlay");
+            ImGui::Separator();
+            static const char* const distances[] = { "Collision meshes within 200 m", "Collision meshes within 500 m",
+                                                     "Collision meshes within 1000 m", "Collision meshes: whole level" };
+            for (int i = 0; i < 4; ++i)
+                if (ImGui::MenuItem(distances[i], 0, o.collisionDistance == i))
+                    m_session->runCommand("EditorView.overlay collisionDistance " + std::to_string(i), "overlay");
             ImGui::EndMenu();
         }
         if (ImGui::MenuItem("Render one frame", 0, false, m_session != 0 && m_renderPaused))

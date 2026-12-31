@@ -57,6 +57,7 @@ const std::vector<OverlayChoice>& choices()
         { "soundMarkers", &EditSession::OverlayOptions::soundMarkers, { "off", "small", "medium", "large" } },
         { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's" } },
         { "collisionMeshes", &EditSession::OverlayOptions::collisionMeshes, { "off", "decal", "physic", "soldier", "AI" } },
+        { "collisionDistance", &EditSession::OverlayOptions::collisionDistance, { "200 m", "500 m", "1000 m", "all" } },
     };
     return all;
 }
@@ -80,6 +81,12 @@ EditSession::OverlayOptions::OverlayOptions()
     , soundMarkers(1)
     , soundReach(1)
 {
+}
+
+float EditSession::OverlayOptions::collisionMetres() const
+{
+    static const float kMetres[] = { 200.0f, 500.0f, 1000.0f, 100000.0f };
+    return kMetres[collisionDistance];
 }
 
 bool EditSession::markerShown(MarkerKind kind) const

@@ -25,7 +25,6 @@ namespace bf2editor
 namespace
 {
 
-const float kDrawDistance = 200.0f;                 // CollisionManager's own
 const unsigned int kDrawnObjects = 0x01000100u;     // the objects CollisionManager::drawDebugCollisionMeshes asks for
 const int kGeometry = 0;                            // the whole object, not its wreck
 
@@ -70,6 +69,7 @@ D3DCOLOR faceColor(int material, const Vec3& a, const Vec3& b, const Vec3& c)
 CollisionView::CollisionView(IDirect3DDevice9* device)
     : m_device(device)
     , m_layer(-1)
+    , m_distance(0.0f)
     , m_armed(false)
     , m_worldToView()
     , m_projection()
@@ -90,11 +90,12 @@ void CollisionView::release()
     m_triangles.clear();
 }
 
-void CollisionView::arm(int layer, dx9rend::IRenderView* view)
+void CollisionView::arm(int layer, float distance, dx9rend::IRenderView* view)
 {
     if (layer != m_layer)
         release();
     m_layer = layer;
+    m_distance = distance;
     m_armed = layer >= 0 && view;
     if (!m_armed)
         return;
@@ -124,7 +125,7 @@ void CollisionView::draw()
     setDrawState();
     ObjectFlagPredicator drawn(kDrawnObjects);
     std::vector<IObject*> objects;
-    objectManager->getObjectsFromGrid(m_centre, kDrawDistance, objects, &drawn);
+    objectManager->getObjectsFromGrid(m_centre, m_distance, objects, &drawn);
     for (size_t i = 0; i < objects.size(); ++i)
         drawObject(objects[i]);
 

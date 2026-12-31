@@ -31,8 +31,8 @@ public:
     ~CollisionView();
 
     // Before renderFrame: the layer the next frame draws (0 decal, 1 physic, 2 soldier, 3 AI; less than 0 draws none)
-    // and the view it is drawn in.
-    void arm(int layer, dice::hfe::dx9rend::IRenderView* view);
+    // of the objects within `distance` metres of the camera, and the view it is drawn in.
+    void arm(int layer, float distance, dice::hfe::dx9rend::IRenderView* view);
     // Inside the scene, after the world: draws once for each arm().
     void draw();
 
@@ -56,6 +56,7 @@ private:
 
     IDirect3DDevice9* m_device;
     int               m_layer;
+    float             m_distance;
     bool              m_armed;
     dice::hfe::Mat4   m_worldToView;
     dice::hfe::Mat4   m_projection;
