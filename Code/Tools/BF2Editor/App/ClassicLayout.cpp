@@ -1308,7 +1308,7 @@ void ClassicLayout::layerSection(EditSession& session)
         for (size_t i = 0; i < rows.size(); ++i)
             layers.push_back(rows[i].layer);
     }
-    if (onEmptyLayer() && model.layers().empty())
+    if (onEmptyLayer() && model.layers().size() < 2)        // the Default layer alone
         ImGui::TextWrapped("No gameplay layer yet: the game cannot start this level.");
     ImGui::PushStyleColor(ImGuiCol_TableRowBg, IM_COL32_WHITE);
     ImGui::PushStyleColor(ImGuiCol_TableRowBgAlt, IM_COL32(239, 239, 239, 255));
