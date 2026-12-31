@@ -2306,7 +2306,8 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
     const bool roadTool = session.roadToolActive();
     if (pressed("edit.copy") && (roadTool ? session.activeSpline() >= 0 : selected))
         session.runCommand(roadTool ? "EditorRoad.splineCopy" : "EditorClipboard.copy", "copy");
-    if (pressed("edit.cut") && selected)
+    // [CHOSEN, not recovered] Cut does nothing there: the original copies the spline and deletes the selected objects.
+    if (pressed("edit.cut") && selected && !roadTool)
         session.runCommand("EditorClipboard.cut", "cut");
     if (pressed("edit.paste") && (roadTool ? session.copiedSpline() >= 0 : session.clipboardSize() != 0))
         session.runCommand(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");

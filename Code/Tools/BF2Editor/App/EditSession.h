@@ -1077,9 +1077,10 @@ public:
     // Whether the view draws the splines (EditorRoad.showSplines; the retail ToggleSpline).
     bool splinesShown() const { return m_splinesShown; }
     void setSplinesShown(bool shown) { m_splinesShown = shown; }
+    // The spline EditorRoad.splineCopy took for the next paste, -1 for none.
+    int copiedSpline() const { return m_roads.hasSpline(m_copiedSpline) ? m_copiedSpline : -1; }
     // The spline EditorRoad.splineMark marked for a merge and its marked point, -1 for none (the retail spline manager's
     // "select for merge"); the template EditorRoad.connect builds with when none is named.
-    int copiedSpline() const { return m_roads.hasSpline(m_copiedSpline) ? m_copiedSpline : -1; }
     int markedSpline() const { return m_roads.hasSpline(m_markedSpline) ? m_markedSpline : -1; }
     int markedSplinePoint() const { return markedSpline() >= 0 ? m_markedSplinePoint : -1; }
     const std::string& activeRoadTemplate() const { return m_activeRoadTemplate; }

@@ -164,7 +164,7 @@ void ClassicLayout::editMenu()
     if (item("Undo", keys("edit.undo"), false, s && s->history().nextUndo()))
         s->runUndo();
     ImGui::Separator();
-    if (item("Cut", keys("edit.cut"), false, selected))
+    if (item("Cut", keys("edit.cut"), false, selected && !roadTool))
         run("EditorClipboard.cut", "cut");
     if (item("Copy", keys("edit.copy"), false, roadTool ? s->activeSpline() >= 0 : selected))
         run(roadTool ? "EditorRoad.splineCopy" : "EditorClipboard.copy", "copy");
