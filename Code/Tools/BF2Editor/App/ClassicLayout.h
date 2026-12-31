@@ -169,7 +169,7 @@ private:
     void growthDialog(EditSession& session);
     bool growthNumberTaken(EditSession& session, int id) const;
     // Asks for a road's or road template's name, or says why a road button did nothing.
-    enum class RoadAsk { Message, Connect, NewTemplate, Rename };
+    enum class RoadAsk { Message, Connect, NewTemplate, Rename, Delete };
     void askRoad(RoadAsk ask);
     void roadDialog(EditSession& session);
     // Runs the line, or shows why it cannot be run when "why" says so.

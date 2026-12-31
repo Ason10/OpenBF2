@@ -42,6 +42,8 @@ public:
     static void insertSplinePoint(EditSession& session, const float at[3]);
     // The spline whose curve passes within a few metres of the point, -1 for none.
     static int splineNear(EditSession& session, const float at[3]);
+    // Every point of the spline selected, so that they move together; the gizmo stands on `point`.
+    static void selectWholeSpline(EditSession& session, int id, int point = 0);
 
 private:
     void drawToolbar(EditSession& session, const ImVec2& viewPos);

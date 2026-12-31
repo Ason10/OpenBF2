@@ -159,16 +159,17 @@ void ClassicLayout::editMenu()
         return;
     EditSession* const s = session();
     const bool selected = s && !s->selection().empty();
-    const bool copied = s && s->clipboardSize() != 0;
+    const bool roadTool = s && s->roadToolActive();
+    const bool copied = s && (roadTool ? s->copiedSpline() >= 0 : s->clipboardSize() != 0);
     if (item("Undo", keys("edit.undo"), false, s && s->history().nextUndo()))
         s->runUndo();
     ImGui::Separator();
     if (item("Cut", keys("edit.cut"), false, selected))
         run("EditorClipboard.cut", "cut");
-    if (item("Copy", keys("edit.copy"), false, selected))
-        run("EditorClipboard.copy", "copy");
+    if (item("Copy", keys("edit.copy"), false, roadTool ? s->activeSpline() >= 0 : selected))
+        run(roadTool ? "EditorRoad.splineCopy" : "EditorClipboard.copy", "copy");
     if (item("Paste", keys("edit.paste"), false, copied))
-        run("EditorClipboard.paste", "paste");
+        run(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");
     if (more())
     {
         if (ImGui::MenuItem("Redo", keys("edit.redo").c_str(), false, s && s->history().nextRedo()))
@@ -791,13 +792,20 @@ void ClassicLayout::roadMenu(EditSession& session)
     SplineRecord spline;
     const bool insertable = active >= 0 && session.roads().splineRecord(active, spline) && spline.points.size() >= 2;
     const int under = m_menuOnGround ? ViewportTools::splineNear(session, m_menuPoint) : -1;
-    if (item(active < 0 ? "Create New Spline" : "Add Control Point", "Alt+Click", false, m_menuOnGround && session.roads().isOpen()))
+    const bool open = m_menuOnGround && session.roads().isOpen();
+    if (item("Create New Spline", active < 0 ? "Alt+Click" : "", false, open))
+    {
+        session.setActiveSpline(-1, -1);
+        ViewportTools::addSplinePoint(session, m_menuPoint);
+    }
+    if (active >= 0 && item("Add Control Point", "Alt+Click", false, open))
         ViewportTools::addSplinePoint(session, m_menuPoint);
     if (item("Insert Control Point", "Ctrl+Click", false, m_menuOnGround && insertable))
         ViewportTools::insertSplinePoint(session, m_menuPoint);
     ImGui::Separator();
-    if (item("Select Spline", "Double-click", false, under >= 0))
-        session.setActiveSpline(under, -1);
+    const int whole = under >= 0 ? under : active;
+    if (item("Select Spline", "Double-click", false, whole >= 0))
+        ViewportTools::selectWholeSpline(session, whole);
     if (item("Deselect Spline", "Enter", false, active >= 0))
         session.setActiveSpline(-1, -1);
     ImGui::Separator();

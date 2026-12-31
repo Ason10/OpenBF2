@@ -497,11 +497,11 @@ EditorRoad.cleanFolder [0|1]   (the retail Clean Road Folder's search: the level
               road compiles and CompiledRoads.con does not load, reported - retail opened them for delete,
               which on a stock level was every road - and with 1 moved into Roads/Unused; nothing is deleted)
 
-EditorRoad.tool <0|1> | activeSpline <id|-1> [<point>] | showSplines <0|1>
+EditorRoad.tool <0|1> | activeSpline [<id|-1> [<point>]] | showSplines <0|1>
               (the view's road tool, with the retail editor's keys: a click selects a point or a spline and
               a drag moves the point, Alt+click adds a point to the active spline - a new spline without
               one -, Ctrl+click inserts one, Backspace removes the point, Delete the whole spline, Enter
-              deselects; every change an undoable edit. The splines are drawn as their curves and points;
+              deselects, Up and Down step through the points; every change an undoable edit. The splines are drawn as their curves and points;
               the Roads panel lists the splines, roads and templates with their settings)
 
 EditorRoad.save   (the roads, every editable road compiled even unchanged, together with the ground under

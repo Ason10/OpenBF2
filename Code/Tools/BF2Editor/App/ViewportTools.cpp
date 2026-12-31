@@ -951,17 +951,36 @@ void ViewportTools::handleSplines(EditSession& session, const float view[16], co
     }
     if (pointerOverUi() || ImGui::GetDragDropPayload())
         return;
-    // The original's keys: Backspace takes the selected points off, Delete the whole spline, Enter deselects.
+    // The original's keys: Backspace takes the selected points off, or the last one, and the spline with its last point;
+    // Up and Down step to the next and the previous point; Delete takes the whole spline, Enter deselects.
     if (active >= 0 && !io.WantTextInput)
     {
-        if (!selected.empty() && ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+        const int count = static_cast<int>(current.points.size());
+        if (count > 0 && ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
         {
+            const std::vector<int> removed = selected.empty() ? std::vector<int>(1, count - 1) : selected;
+            const int left = count - static_cast<int>(removed.size());
+            if (left == 0)
+            {
+                session.runCommand("EditorRoad.splineDelete " + std::to_string(active), "road tool");
+                return;
+            }
             std::string points;
-            for (size_t i = 0; i < selected.size(); ++i)
-                points += (i ? "," : "") + std::to_string(selected[i]);
+            for (size_t i = 0; i < removed.size(); ++i)
+                points += (i ? "," : "") + std::to_string(removed[i]);
             session.runCommand("EditorRoad.splineRemovePoint " + std::to_string(active) + " " + points, "road tool");
-            session.setActiveSpline(active, -1);
+            session.setActiveSpline(active, selected.empty() ? -1 : std::min(removed.front(), left - 1));
             return;
+        }
+        if (selected.size() == 1)
+        {
+            const int step = ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? -1 : 0;
+            const int next = selected.front() + step;
+            if (step != 0 && next >= 0 && next < count)
+            {
+                session.setActiveSpline(active, next);
+                return;
+            }
         }
         if (ImGui::IsKeyPressed(ImGuiKey_Delete, false))
         {
@@ -1039,14 +1058,7 @@ void ViewportTools::handleSplines(EditSession& session, const float view[16], co
     session.selection().clear();
     if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
     {
-        // The whole spline, its points moving together.
-        SplineRecord whole;
-        const int id = bestSpline < 0 ? curveSpline : bestSpline;
-        roads.splineRecord(id, whole);
-        std::vector<int> points;
-        for (size_t i = 0; i < whole.points.size(); ++i)
-            points.push_back(static_cast<int>(i));
-        session.setActiveSplinePoints(id, points, std::max(bestPoint, 0));
+        selectWholeSpline(session, bestSpline < 0 ? curveSpline : bestSpline, std::max(bestPoint, 0));
         return;
     }
     if (bestSpline < 0)
@@ -1130,6 +1142,16 @@ void ViewportTools::handleSplineBox(EditSession& session, const float viewProjec
     }
     session.selection().clear();
     session.setActiveSplinePoints(found, points, points.front());
+}
+
+void ViewportTools::selectWholeSpline(EditSession& session, int id, int point)
+{
+    SplineRecord whole;
+    session.roads().splineRecord(id, whole);
+    std::vector<int> points;
+    for (size_t i = 0; i < whole.points.size(); ++i)
+        points.push_back(static_cast<int>(i));
+    session.setActiveSplinePoints(id, points, points.empty() ? -1 : point);
 }
 
 void ViewportTools::addSplinePoint(EditSession& session, const float at[3])
@@ -2278,12 +2300,14 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
         if (static_cast<int>(camera.mode()) == i)
             announceSwitch("Camera", cameras[i].name, shortcuts().display(cameras[i].id));
     }
-    if (pressed("edit.copy") && selected)
-        session.runCommand("EditorClipboard.copy", "copy");
+    // With the road tool on, Copy and Paste take the active spline.
+    const bool roadTool = session.roadToolActive();
+    if (pressed("edit.copy") && (roadTool ? session.activeSpline() >= 0 : selected))
+        session.runCommand(roadTool ? "EditorRoad.splineCopy" : "EditorClipboard.copy", "copy");
     if (pressed("edit.cut") && selected)
         session.runCommand("EditorClipboard.cut", "cut");
-    if (pressed("edit.paste") && session.clipboardSize() != 0)
-        session.runCommand("EditorClipboard.paste", "paste");
+    if (pressed("edit.paste") && (roadTool ? session.copiedSpline() >= 0 : session.clipboardSize() != 0))
+        session.runCommand(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");
     const char* const modes[] = { "gizmo.select", "gizmo.move", "gizmo.rotate" };
     for (int i = 0; i < 3; ++i)
     {

@@ -1149,6 +1149,10 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
         }
         list.close();
     }
+    // Delete on a road chosen here asks to take the road off its spline, as in the original.
+    if (m_target == Target::Road && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && !ImGui::GetIO().WantTextInput
+        && ImGui::IsKeyPressed(ImGuiKey_Delete, false) && !roads.roadOnSpline(session.activeSpline()).empty())
+        askRoad(RoadAsk::Delete);
     if (show)
         list.openNext();
     if (list.branch("Road Templates", "Road Templates", Icon::Dot))
@@ -1548,12 +1552,12 @@ void ClassicLayout::roadSection(EditSession& session)
     if (fullButton(builtFinal ? "Build Ghost Road" : "Build Final Road"))
         runRoad("EditorRoad.build " + road + (builtFinal ? " ghost" : " final"), noRoad);
     if (fullButton("Build All Final Roads"))
-        run("EditorRoad.build * final", "roads");
+        runRoad("EditorRoad.build * final", "");
     if (fullButton("Apply Spline"))
         runRoad("EditorRoad.apply " + road, noRoad);
     ImGui::SetItemTooltip("Sets the ground under the road to the road's surface (undoable).");
     if (fullButton("Refresh"))
-        run("EditorRoad.refresh", "roads");
+        runRoad("EditorRoad.refresh", "");
     if (fullButton("Clean Road Folder"))
         run("EditorRoad.cleanFolder 1", "roads");
     ImGui::SetItemTooltip("Moves unused road meshes into the level's Roads/Unused; nothing is deleted.");
@@ -1618,7 +1622,7 @@ void ClassicLayout::runRoad(const std::string& line, const std::string& why)
 void ClassicLayout::roadDialog(EditSession& session)
 {
     const char* const title = m_roadAsk == RoadAsk::Connect ? "Create Road" : m_roadAsk == RoadAsk::NewTemplate ? "Create Road Template"
-                              : m_roadAsk == RoadAsk::Rename ? "Rename Road" : "Roads";
+                              : m_roadAsk == RoadAsk::Rename ? "Rename Road" : m_roadAsk == RoadAsk::Delete ? "Delete Road" : "Roads";
     if (m_roadAskOpens)
         ImGui::OpenPopup(title);
     m_roadAskOpens = false;
@@ -1633,6 +1637,18 @@ void ClassicLayout::roadDialog(EditSession& session)
         return;
     }
     const std::string road = session.roads().roadOnSpline(session.activeSpline());
+    if (m_roadAsk == RoadAsk::Delete)
+    {
+        ImGui::Text("Are you sure you want to delete road [%s]?", road.c_str());
+        const bool yes = ImGui::Button("Yes") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+        ImGui::SameLine();
+        if (ImGui::Button("No") || ImGui::IsKeyPressed(ImGuiKey_Escape) || yes)
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        if (yes)
+            run("EditorRoad.disconnect", "roads");
+        return;
+    }
     std::string line = "EditorRoad.templateCreate ";
     std::string missing;
     if (m_roadAsk == RoadAsk::Rename)
