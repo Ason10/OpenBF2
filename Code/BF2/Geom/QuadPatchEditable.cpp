@@ -11,6 +11,7 @@
 #include "UndergrowthSystem.h"                // g_UndergrowthSystem, slot +0x5C editorPaint
 #include "XpLightManager.h"                   // LightManager::getDynamicShadowsEnabled (+0xF0)
 #include "HemiMapManager/HemiMapDependencies.h"   // the three renderers' enable seams
+#include "HemiMapManager/HemiMapManager.h"
 
 #include "../Physics/Heightmap.h"
 #include "../Physics/HeightmapCluster.h"
@@ -874,6 +875,22 @@ void QuadPatchEditable::draw(int)
         {
             param(editableTerrain->m_hTexLayer[2])->setValue(lightmap, 0);
         }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        else if (technique == 9)
+        {
+            // EditorRendDX9.dll 1.50, 0x103833C9: the level's ground hemi map laid over all patches, whatever area
+            // it was made for. A level without one draws nothing.
+            const HemiMap* const hemiMap = g_HemiMapManager ? g_HemiMapManager->getBaseHemiMap() : 0;
+            if (!hemiMap)
+                return;
+            const float count = static_cast<float>(te->m_patchCount);
+            float texOffset[4] = { static_cast<float>(te->m_patchCount / 2 + gridX) / count,
+                                   static_cast<float>(te->m_patchCount / 2 + gridZ) / count, 1.0f / count, 0.0f };
+            dx9rend::effectGetShaderParameterBorrowedTyped(static_cast<dx9rend::Effect*>(te->m_effect),
+                                                           vc71::string("TEXOFFSET"))->setValue(texOffset, 0);
+            param(te->m_hTexLayer[0])->setValue(hemiMap->texture, 0);
+        }
+#endif
         else if (technique != 3)
         {
             void* overlay;

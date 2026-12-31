@@ -95,7 +95,7 @@ unsigned char g_reloadLowDetailMapsPending = 1;
 // off_10239754 - the technique names drawPatches selects by +0x780. Nine entries and NO bound
 // check in the shipped draw (0x1010A3E5 indexes the table with the raw technique): a technique past 8
 // reads the .data word after the table (0x28800000) as a string pointer.
-const char* const kEditorTechniques[9] =
+const char* const kEditorTechniques[] =
 {
     "t0",                      // 0
     "EditorGrid",              // 1  TEXLAYER1 = the grid texture
@@ -106,6 +106,9 @@ const char* const kEditorTechniques[9] =
     "EditorOvergrowthShadow",  // 6
     "EditorDetailBasePass",    // 7
     "EditorMaterialmap",       // 8
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    "EditorHemimap",           // 9  EditorRendDX9.dll 1.50's tenth entry (0x10572888); the game's renderer has none
+#endif
 };
 
 // word_1021B4C8 - the declaration init creates into +0x2A4: the 16-byte base-grid stream (xz, uv),

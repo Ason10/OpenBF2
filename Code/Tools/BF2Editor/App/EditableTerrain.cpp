@@ -754,11 +754,12 @@ bool EditableTerrain::setTechnique(int technique, std::string& error)
         error = "the terrain is not editable (start with +editableTerrain 1)";
         return false;
     }
-    // Above 8 the shipped code has no bound.
-    if (technique < 0 || technique > 8)
+    // Above 9 the shipped code has no bound.
+    if (technique < 0 || technique > 9)
     {
         error = "the terrain technique is 0 (colormap and lightmap), 1 (grid), 2 (topographic grid), 3 (detail layers), "
-                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow), 7 (base pass) or 8 (material map)";
+                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow), 7 (base pass), "
+                "8 (material map) or 9 (hemi map)";
         return false;
     }
     // 5 and 6 export the level's overgrowth maps into the overlays; the shipped switch dereferences the overgrowth
