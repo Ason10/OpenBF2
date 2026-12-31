@@ -464,6 +464,7 @@ void ClassicLayout::layersMenu()
     const std::string number = std::to_string(m_layer);
     const GameplayLayer* const layer = model ? s->layerModel().layer(m_layer) : 0;
     const bool own = layer && m_layer != 1;         // the Default stays as it is
+    const bool disabled = layer && layer->disabled; // read before a command below replaces the list
     if (item("Create Layer", "", false, model))
     {
         run("EditorLayer.add \"Layer " + std::to_string(s->layerModel().freeLayerId()) + "\"", "layers");
@@ -484,7 +485,6 @@ void ClassicLayout::layersMenu()
     const bool locked = s && s->isLayerLocked(m_layer);
     if (item("Lock Layer", "", locked, s != 0))
         run((locked ? "EditorLayer.unlock " : "EditorLayer.lock ") + number, "layers");
-    const bool disabled = layer && layer->disabled;
     if (item("Disable Layer", "", disabled, own))
         run("EditorLayer.disable " + number + (disabled ? " 0" : " 1"), "layers");
     if (more())
