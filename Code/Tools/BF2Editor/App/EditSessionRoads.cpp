@@ -149,6 +149,16 @@ const int kNewSplineSnapModes = 3;
 // Every mode, which the original's Snap Spline turns on: added and moved points, the samples and the ribbon's edges.
 const int kAllSplineSnapModes = 15;
 
+// The characters the original's name window refuses, and the tab and quote that would break the console line. Only for a
+// name the user gives: a map's own roads keep theirs.
+bool roadNameAllowed(const std::string& name, std::string& result)
+{
+    if (name.find_first_of(" !#%&/\\{}.,*'-\t\"") == std::string::npos && name.find("\xC2\xA3") == std::string::npos)
+        return true;
+    result = "A road's name cannot have spaces or ! # \xC2\xA3 % & / \\ { } . , * ' - \": [" + name + "]";
+    return false;
+}
+
 } // namespace
 
 bool EditSession::openRoads(const std::string& levelName, std::string& report)
@@ -970,11 +980,8 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         RoadRecord after;
         after.name = arg(0);
         int seed = static_cast<int>(GetTickCount() & 0x7FFFFFFF);
-        if (after.name.find_first_of(" \t\"\\/") != std::string::npos)
-        {
-            result = "A road's name cannot have spaces, quotes or slashes: [" + after.name + "]";
+        if (!roadNameAllowed(after.name, result))
             return false;
-        }
         if (after.name.empty() || !toInt(arg(1), after.splineId) || arg(2).empty() || (!arg(3).empty() && !toInt(arg(3), seed)))
         {
             result = "EditorRoad.create <name> <spline id> <template> [<noise seed>]";
@@ -1014,9 +1021,11 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         else if (m == "rename")
         {
             const std::string name = arg(1);
-            if (name.empty() || name.find_first_of(" \t\"\\/") != std::string::npos || m_roads.hasRoad(name))
+            if (!roadNameAllowed(name, result))
+                return false;
+            if (name.empty() || m_roads.hasRoad(name))
             {
-                result = "EditorRoad.rename <road> <new name>: a new name without blanks, quotes or slashes";
+                result = name.empty() ? "EditorRoad.rename <road> <new name>" : "Road: [" + name + "] already exists!";
                 return false;
             }
             edit.changes.push_back(change);                 // the old name goes

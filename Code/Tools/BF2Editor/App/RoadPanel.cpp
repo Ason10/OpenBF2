@@ -332,7 +332,7 @@ void RoadPanel::drawRoads(EditSession& session)
     if (ImGui::Button(active < 0 ? "Connect (no active spline)" : ("Connect to spline " + number(active)).c_str()))
     {
         run(session, "EditorRoad.activeTemplate " + m_newRoadTemplate);
-        run(session, "EditorRoad.connect " + std::string(m_newRoadName));
+        run(session, "EditorRoad.connect \"" + std::string(m_newRoadName) + "\"");
         if (roads.hasRoad(m_newRoadName))
         {
             m_selectedRoad = m_newRoadName;
@@ -426,7 +426,7 @@ void RoadPanel::drawRoads(EditSession& session)
     ImGui::BeginDisabled(!m_renameBuffer[0]);
     if (ImGui::Button("Rename"))
     {
-        run(session, "EditorRoad.rename " + name + " " + m_renameBuffer);
+        run(session, "EditorRoad.rename " + name + " \"" + m_renameBuffer + "\"");
         if (roads.hasRoad(m_renameBuffer))
             m_selectedRoad = m_renameBuffer;
         m_renameBuffer[0] = 0;
