@@ -11,6 +11,9 @@
 
 #include "Geom/ITerrainEditable.h"
 #include "Geom/Terrain.h"
+#include "Physics/MaterialManager.h"
+
+namespace dice { namespace hfe { namespace world { extern IBase* materialManager; } } }   // Core/Globals.cpp
 
 namespace bf2editor
 {
@@ -45,7 +48,10 @@ std::string applyGroundLayer(dice::hfe::geom::ITerrainEditable* editable, int la
     // emptied name is not sent: the renderer would look for a texture named "".
     if (!settings.colorTexture.empty())
         record->setColorTextureName(vc71::string(settings.colorTexture.c_str()));
-    return settings.material.empty() ? std::string() : std::string("the material");
+    world::MaterialManager* const materials = static_cast<world::MaterialManager*>(world::materialManager);
+    const bool known = materials && materials->getMaterialByName(settings.material);
+    editable->setDetailMaterial(layer, static_cast<unsigned char>(known ? materials->getMaterialId(settings.material) : 0));
+    return known || settings.material.empty() ? std::string() : "the unknown material " + settings.material;
 }
 
 } // namespace bf2editor

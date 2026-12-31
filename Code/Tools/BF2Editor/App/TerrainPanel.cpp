@@ -164,8 +164,7 @@ void drawGroundProperties(EditSession& session, const EditableTerrain& editable)
             ImGui::SetNextItemWidth(160.0f);
             if (ImGui::InputTextWithHint("Material", "none", material, sizeof(material), ImGuiInputTextFlags_EnterReturnsTrue))
                 setGround(session, layer, "material", material);
-            ImGui::TextDisabled("The colour texture is what Paint samples \"from the layer's texture\". The material is "
-                                "kept in the file; the renderer does not use it yet.");
+            ImGui::TextDisabled("The colour texture is what Paint samples \"from the layer's texture\".");
             ImGui::TreePop();
         }
         ImGui::PopID();
@@ -236,21 +235,23 @@ void TerrainPanel::draw(EditSession& session, bool* open)
     if (editable.active())
     {
         static const char* const kLooks[] = { "Colormap and lightmap", "Grid", "Topographic grid", "Detail layers",
-                                              "Undergrowth overlay", "Overgrowth", "Overgrowth shadow", "Base pass" };
+                                              "Undergrowth overlay", "Overgrowth", "Overgrowth shadow", "Base pass",
+                                              "Material map" };
         const int current = editable.technique();
         ImGui::SetNextItemWidth(200.0f);
-        const bool open = ImGui::BeginCombo("Ground drawn as", current >= 0 && current < 8 ? kLooks[current] : "?");
+        const bool open = ImGui::BeginCombo("Ground drawn as", current >= 0 && current < 9 ? kLooks[current] : "?");
         if (!open)
             noteTestItem("Ground drawn as");    // the closed box, for a scripted click (ImGui reports no label for it)
         if (open)
         {
-            for (int t = 0; t < 8; ++t)
+            for (int t = 0; t < 9; ++t)
                 if (kLooks[t][0] && ImGui::Selectable(kLooks[t], t == current) && t != current)
                     session.runCommand("EditorTerrain.technique " + std::to_string(t), "terrain");
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("The renderer's TerrainEditable follows every height edit (Terrain.con's editor branch). "
-                              "Overgrowth, its shadow and the material map stop at the renderer's frontiers.");
+                              "The material map shows the materials of the painted layers and the roads, as they were when it was "
+                              "chosen. A save keeps the materials the level has.");
     }
     else
         ImGui::TextDisabled("Ground: the compiled terrain (it does not follow height edits).");

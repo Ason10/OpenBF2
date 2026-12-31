@@ -225,12 +225,11 @@ void ClassicLayout::renderMenu()
     const struct { const char* label; const char* key; int technique; } modes[] = {
         { "Grid Mode", "Ctrl+F1", 2 }, { "Texture Mode", "Ctrl+F2", 0 }, { "Grid With Texture Mode", "Ctrl+F3", 1 },
         { "Detail Texture Mode", "Ctrl+F4", 3 }, { "Undergrowth Mode", "", 4 }, { "Overgrowth Mode", "", 5 },
-        { "Overgrowth ShadowMap Mode", "", 6 },
+        { "Overgrowth ShadowMap Mode", "", 6 }, { "Materialmap Mode", "", 8 },
     };
     for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i)
         if (item(modes[i].label, modes[i].key, technique == modes[i].technique, technique >= 0))
             run("EditorTerrain.technique " + std::to_string(modes[i].technique), "terrain");
-    unavailable("Materialmap Mode");
     unavailable("Hemimap Mode");
     ImGui::Separator();
     unavailable("Object Normal Mode");

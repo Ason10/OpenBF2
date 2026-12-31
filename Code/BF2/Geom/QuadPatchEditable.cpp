@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <vector>
 
 // The D3DX entry points this TU calls - real static imports of the shipped image (d3dx9_25.dll, listed
 // in Code/RendDX9Abi/D3dx9_25.def since TerrainEditable R0). The fill callback is LPD3DXFILL2D:
@@ -2317,6 +2318,16 @@ void QuadPatchEditable::createMaterialOverlay()
     TerrainEditable* const te = editableTerrain;
     if (te->m_shaderTechnique != 8)
         return;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] the rebuilt materials are only looked at: the heightmap gets its own back below, or a later
+    // save of the heights would write them.
+    const int side = te->m_patchSize;
+    std::vector<unsigned char> materials;
+    materials.reserve(static_cast<size_t>(side) * side);
+    for (int z = 0; z < side; ++z)
+        for (int x = 0; x < side; ++x)
+            materials.push_back(te->m_primaryHeightmap->getMaterialFromGrid(x + side * gridX, z + side * gridZ));
+#endif
     buildMaterialMap();
     const int n = te->m_patchSize;
     if (!m_materialOverlay)
@@ -2365,6 +2376,12 @@ void QuadPatchEditable::createMaterialOverlay()
     }
     surface->UnlockRect();
     surface->Release();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (int z = 0; z < side; ++z)
+        for (int x = 0; x < side; ++x)
+            te->m_primaryHeightmap->setMaterialInGrid(x + side * gridX, z + side * gridZ,
+                                                      materials[static_cast<size_t>(z) * side + x]);
+#endif
 }
 
 

@@ -600,8 +600,6 @@ bool EditSession::groundSet(int layer, const std::string& name, const std::strin
     else
         m_editableTerrain.ground().getLayer(layer, name, now);
     result = entry.label + " = " + now;
-    if (layer >= 0 && name == "material")
-        result += " (kept in GroundProperties.con; not applied to the renderer yet)";
     return true;
 }
 
