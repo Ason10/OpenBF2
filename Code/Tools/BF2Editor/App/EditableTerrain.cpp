@@ -669,12 +669,11 @@ bool EditableTerrain::setTechnique(int technique, std::string& error)
         error = "the terrain is not editable (start with +editableTerrain 1)";
         return false;
     }
-    // 8 (the material map) rebuilds the heightmap's materials from the layers' (the grid a stock level's layers lack):
-    // refused. Above 8 the shipped code has no bound.
-    if (technique < 0 || technique > 7)
+    // Above 8 the shipped code has no bound.
+    if (technique < 0 || technique > 8)
     {
         error = "the terrain technique is 0 (colormap and lightmap), 1 (grid), 2 (topographic grid), 3 (detail layers), "
-                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow) or 7 (base pass)";
+                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow), 7 (base pass) or 8 (material map)";
         return false;
     }
     // 5 and 6 export the level's overgrowth maps into the overlays; the shipped switch dereferences the overgrowth
@@ -1697,7 +1696,7 @@ bool EditableTerrain::setGround(int layer, const std::string& name, const std::s
     m_ground.getLayer(layer, name, now);
     result = "layer " + std::to_string(layer) + " " + name + " " + now;
     if (!missing.empty())
-        result += " (kept in GroundProperties.con; not applied to the renderer yet: " + missing + ")";
+        result += " (kept in GroundProperties.con; not applied to the renderer: " + missing + ")";
     return true;
 }
 

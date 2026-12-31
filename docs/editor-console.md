@@ -291,7 +291,8 @@ EditorTerrain.info | height <x> <z> | brush <mode|size|strength|raise|lower|heig
 
 EditorTerrain.view | technique <n>   (the editable terrain's look: 0 colormap and lightmap, 1 grid,
               2 topographic grid, 3 detail layers, 4 undergrowth overlay, 5 overgrowth materials,
-              6 overgrowth shadow, 7 base pass; 5 and 6 need a level with overgrowth)
+              6 overgrowth shadow, 7 base pass, 8 material map: the materials of the painted
+              layers and the roads, as they were when it was chosen; 5 and 6 need a level with overgrowth)
 
 EditorTerrain.brush mode overgrowth | brush overgrowth <material|shadow> | brush material <1..15> |
               brush shadow <0..255>   (the overgrowth brush: a stroke paints the level's overgrowth
@@ -343,8 +344,8 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
               <value> is the replay. Layer properties: detailTexture, colorTexture, color <r/g/b>,
               material, topTiling, sideTiling <x/y>, yOffset, planeMap <0|1>, colorTiling <x/y>,
               lowDetailType, envMap <0|1>; misc, or layer -1: farTopTilingHi, farTopTilingLow,
-              farSideTiling <x/y>, farYOffset, lodSwitchDistance. The material and the far settings
-              are written to the file but not yet applied to the renderer. Painting colour from a
+              farSideTiling <x/y>, farYOffset, lodSwitchDistance. The far settings are written to
+              the file but not yet applied to the renderer. Painting colour from a
               layer's texture, and erasing colour, need the layer's colour texture. lowDetailType: 0
               none, 1 red, 2 blue of the low-detail map. Added: when no layer has a low-detail type
               (the compiled terrain holds none, and no stock level ships the file), the open recovers

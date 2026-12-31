@@ -29,8 +29,8 @@ public:
     bool open(const std::string& level, std::string& report);
     bool active() const { return m_editable != 0; }
     dice::hfe::geom::ITerrainEditable* editable() const { return m_editable; }
-    // The look: 0 colormap and lightmap, 1 grid, 2 topographic grid, 3 detail layers, 4 undergrowth overlay, 7 base
-    // pass (5, 6 and 8 stop at frontiers in 1.50's renderer: refused).
+    // The look: 0 colormap and lightmap, 1 grid, 2 topographic grid, 3 detail layers, 4 undergrowth overlay, 5 overgrowth,
+    // 6 overgrowth shadow, 7 base pass, 8 the materials of the painted layers and roads.
     bool setTechnique(int technique, std::string& error);
     int technique() const;
     // "TerrainEditable, patch size 128, technique 0, ..." or why there is none.
