@@ -4,6 +4,8 @@
 
 #include "App/EditorGame.h"
 #include "App/LooseContent.h"
+#include "App/ModObjects.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 
 #include "Core/ClassManager.h"
@@ -351,6 +353,7 @@ bool EditorLevel::replaceGameLogic()
         logLine(LogLevel::Error, "level: no ClientGameLogic could be created");
         return false;
     }
+    loadModObjects();
     gameLogic->init();
     return true;
 }
@@ -459,6 +462,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
         // GameServer::loadPath's failure arm: unload what came in, end the load stats. A load that
         // aborted (ECCore 14) leaves the GameLogic refusing every later load, so it is replaced.
         logLine(LogLevel::Error, "level: GameLogic::load refused %s", path.c_str());
+        undoLevelChanges();
         gameLogic->unload();
         forgetLevelFolder();
         loadStat->unregisterLoadCallback();
@@ -490,8 +494,9 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     m_gameMode = gameMode;
     m_maxPlayers = maxPlayers;
     m_layerSize = m_game->getCurrentMapSize();
-    logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d", name.c_str(),
-            static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize);
+    logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d, %u MB of memory left", name.c_str(),
+            static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize,
+            memoryLeft());
     return true;
 }
 
@@ -602,13 +607,26 @@ int EditorLevel::runObjectLines(const std::vector<std::string>& lines, std::stri
     return run.made;
 }
 
+void EditorLevel::holdUntilClosed(IBase* object)
+{
+    object->addRef();
+    m_held.push_back(object);
+}
+
 void EditorLevel::close()
 {
     if (!m_open)
         return;
     logLine(LogLevel::Info, "level: closing %s", m_name.c_str());
+    undoLevelChanges();
     if (gameLogic)
         gameLogic->unload();                    // posts CEUnloadLevel, unmounts the level archives
+    for (size_t i = 0; i < m_held.size(); ++i)
+        m_held[i]->release();
+    m_held.clear();
+    const ConsoleLineResult released = runConsoleLine("GeometryTemplate.releaseUnused");
+    if (released.failed || !released.output.empty())
+        logLine(LogLevel::Error, "level: its meshes and textures stay loaded: %s", released.output.c_str());
     forgetLevelFolder();
     m_open = false;
     m_name.clear();

@@ -11,7 +11,9 @@
 #include "App/HudEditor.h"
 #include "App/ImGuiHost.h"
 #include "App/LevelDocument.h"
+#include "App/ModObjects.h"
 #include "App/PlayTest.h"
+#include "App/PropertyPickers.h"
 #include "App/SceneOverlay.h"
 #include "App/TestHarness.h"
 #include "App/RetailIcons.h"
@@ -137,6 +139,8 @@ bool shellViewHandler(void* context, const std::string& action)
     return false;
 }
 
+} // namespace
+
 // +runConFile / +runConFileAndClose: every non-empty line of a plain file, in order, down the Console
 // panel's path - each is logged with its answer, and a line whose effect the undo history cannot know
 // clears it (§4). An `EditorTest.wait <frames>` line pauses the script: the interactive run steps it
@@ -185,7 +189,8 @@ public:
             ++m_count;
             ++m_next;
             const int frames = harness ? harness->takeWait() : 0;
-            if (frames > 0)
+            // The lines after one that opens another level are for that level.
+            if (frames > 0 || session.relaunchRequested())
             {
                 m_wait = frames;
                 return;
@@ -210,6 +215,9 @@ private:
     bool                     m_started;
     bool                     m_done;
 };
+
+namespace
+{
 
 // Soldier mode's keys (PlayTest's control-map rows), read from ImGui's key state - so a scripted test's EditorTest.key
 // drives the soldier as a hand would.
@@ -375,7 +383,7 @@ int EditorApp::runBatch()
         if (m_options.editableTerrain == 1 || (m_options.editableTerrain != 0 && terrainParts))
         {
             std::string report;
-            if (session.editableTerrain().open(level.name(), report))
+            if (session.editableTerrain().open(level, report))
                 logLine(LogLevel::Info, "terrain: %s", report.c_str());
             else
                 logLine(LogLevel::Warning, "terrain: the compiled terrain stays: %s", report.c_str());
@@ -445,6 +453,34 @@ int EditorApp::runBatch()
     return result;
 }
 
+int EditorApp::runInteractive()
+{
+    // Each level closes the one before it; the mod's objects stay loaded (App/ModObjects). A script goes on in the next.
+    EditorLevel level;
+    ScriptRun script;
+    int result = ExitOk;
+    while (runLevel(level, script, result))
+    {
+        m_window.setTitle("BF2Editor - opening " + m_options.level);
+        level.close();
+        const unsigned int kEnoughMemory = 700;         // MB [CHOSEN]: large PR levels opened with 1050 left
+        const unsigned int left = memoryLeft();
+        logLine(LogLevel::Info, "level: %u MB of memory left for %s", left, m_options.level.c_str());
+        if (left >= kEnoughMemory)
+            continue;
+        if (!m_options.windowHidden)
+        {
+            startAgain(m_options.gameMode, m_options.layerSize, std::string());
+            break;
+        }
+        logLine(LogLevel::Error, "level: %s does not open: that is too little, and a hidden run does not start the editor "
+                                 "again", m_options.level.c_str());
+        result = ExitEngineFailed;
+        break;
+    }
+    return result;
+}
+
 // The interactive frame loop (WP4). Two ways to draw a frame:
 //   - no level open: nothing in the world to draw, so the editor brackets the frame itself through
 //     the renderer's own typed slots - beginScene(+0xC8) with a clear, ImGui, endScene(+0xCC),
@@ -454,28 +490,36 @@ int EditorApp::runBatch()
 //     object grid, the frame-update objects; BF2Engine::mainLoop / GameClient::stepWorld), the free
 //     camera into the render view, then IRenderer::beginFrame(+0x20) and renderFrame(+0x28), which
 //     draws, presents, and calls the SceneOverlay for ImGui inside its own scene.
-int EditorApp::runInteractive()
+bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
 {
     dice::hfe::dx9rend::IRenderer* const renderer = m_engine.renderer();
     IDirect3DDevice9* const device = m_engine.device();
     if (!renderer || !device)
     {
         logLine(LogLevel::Error, "interactive: the renderer is not up");
-        return ExitEngineFailed;
+        result = ExitEngineFailed;
+        return false;
     }
 
     // Hidden runs use the default dock layout and leave the user's saved layout untouched.
     ImGuiHost imgui;
     if (!imgui.init(m_window.hwnd(), device,
                     m_options.windowHidden ? std::string() : besideExecutable("BF2Editor.imgui.ini")))
-        return ExitEngineFailed;
+    {
+        result = ExitEngineFailed;
+        return false;
+    }
     m_window.setImGui(&imgui);
     RetailIcons::setDevice(device);
+    PropertyPickers::forgetFiles();
     TexturePalette::setDevice(device);      // the Object templates panel's texture thumbnails
     EditorShell shell;
     SceneOverlay overlay(imgui, device);
     if (!overlay.attach())
-        return ExitEngineFailed;
+    {
+        result = ExitEngineFailed;
+        return false;
+    }
     FrozenFrame frozen;                     // the paused renderer's last world frame (View > Pause the renderer)
     FreeCamera camera;
     int viewWidth = m_window.clientWidth(), viewHeight = m_window.clientHeight();   // the size the renderer draws at
@@ -521,7 +565,6 @@ int EditorApp::runInteractive()
     // +loadLevel opens the level before the first frame, on the gameplay layer +gameMode and +layerSize
     // name - conquest, the largest layer up to 64 players, by default (GameLogic::load picks the layer
     // from these).
-    EditorLevel level;
     camera.setGroundQuery(&levelGround, &level);
     if (!m_options.level.empty())
     {
@@ -565,13 +608,12 @@ int EditorApp::runInteractive()
         }
     }
 
-    int result = ExitOk;
 
     // WP5: with a level open, an edit session (selection, undo history, picking) answers the editor's
     // console commands, and the shell shows its panels.
     EditSession session(level, camera);
     session.setViewSize(m_window.clientWidth(), m_window.clientHeight());
-    session.setCanRelaunch(!m_options.windowHidden);
+    session.setCanRelaunch(true, !m_options.windowHidden);
     session.setModFolder("mods/" + (m_options.mod.empty() ? std::string("bf2") : m_options.mod));
     shell.setLevelStarter(&session);
     session.setObjectArchivesMounted(m_options.useArchives != 0 && m_options.looseObjects != 1);
@@ -630,7 +672,7 @@ int EditorApp::runInteractive()
         if (m_options.editableTerrain != 0)
         {
             std::string report;
-            if (session.editableTerrain().open(level.name(), report))
+            if (session.editableTerrain().open(level, report))
                 logLine(LogLevel::Info, "terrain: %s", report.c_str());
             else
                 logLine(LogLevel::Warning, "terrain: the compiled terrain stays: %s", report.c_str());
@@ -660,8 +702,7 @@ int EditorApp::runInteractive()
                                 + (level.isOpen() ? " - " + level.name() : std::string());
     m_window.setTitle(baseTitle);
     bool titleDirty = false;
-    ScriptRun script;
-    bool scriptPending = !m_options.runConFile.empty();
+    bool scriptPending = !m_options.runConFile.empty() && !script.started();
     if (scriptPending && !level.isOpen())
     {
         logLine(LogLevel::Error, "+runConFile: no level is open, so the script does not run");
@@ -715,7 +756,7 @@ int EditorApp::runInteractive()
             m_window.cancelClose();
             shell.clearQuit();
             // Only when a save would write something: edits undone or cancelled out leave nothing to ask.
-            if (level.isOpen() && session.history().isDirty() && !m_options.windowHidden && session.hasUnsavedChanges())
+            if (level.isOpen() && (!m_options.windowHidden || relaunchNow) && session.hasUnsavedChanges())
             {
                 askToClose = true;
                 unsavedText = session.unsavedSummary();
@@ -1017,6 +1058,8 @@ int EditorApp::runInteractive()
     timeEndPeriod(1);
 
     m_window.setMouseCaptured(false);
+    const bool again = session.relaunchRequested();
+    const std::string restart = again ? session.restartReason(session.relaunchLevel()) : std::string();
     if (hud)
     {
         setHudCommands(0);
@@ -1062,31 +1105,31 @@ int EditorApp::runInteractive()
             logLine(LogLevel::Warning, "settings: %s", error.c_str());
     }
     logLine(LogLevel::Info, "interactive: %u frames, leaving the frame loop", frame);
-    // A layer switch: the editor again, with the same switches, on the other layer (the camera comes
-    // back from the settings just saved).
-    if (session.relaunchRequested())
+    if (again)
     {
-        const std::string commandLine = relaunchCommandLine(m_options.commandLine, session.relaunchMode(),
-                                                            session.relaunchSize(), session.relaunchLevel(),
-                                                            session.relaunchMod());
-        char exe[MAX_PATH];
-        const DWORD length = GetModuleFileNameA(0, exe, MAX_PATH);
-        std::string line = "\"" + std::string(exe, length) + "\" " + commandLine;
-        std::vector<char> buffer(line.begin(), line.end());
-        buffer.push_back(0);
-        STARTUPINFOA startup;
-        std::memset(&startup, 0, sizeof(startup));
-        startup.cb = sizeof(startup);
-        PROCESS_INFORMATION process;
-        if (length > 0 && CreateProcessA(0, &buffer[0], 0, 0, FALSE, 0, 0, 0, &startup, &process))
+        if (!session.relaunchLevel().empty())
+            m_options.level = session.relaunchLevel();
+        if (restart.empty())
         {
-            CloseHandle(process.hThread);
-            CloseHandle(process.hProcess);
-            logLine(LogLevel::Info, "layer: started the editor again: %s", commandLine.c_str());
+            if (!session.relaunchMode().empty())
+            {
+                m_options.gameMode = session.relaunchMode();
+                m_options.layerSize = session.relaunchSize();
+            }
+            m_options.cameraGiven = false;      // the camera comes back from the settings just saved
+            logLine(LogLevel::Info, "level: %s opens next", m_options.level.c_str());
+        }
+        else if (!m_options.windowHidden)
+        {
+            logLine(LogLevel::Info, "level: %s needs the editor started again: %s", m_options.level.c_str(), restart.c_str());
+            startAgain(session.relaunchMode(), session.relaunchSize(), session.relaunchMod());
         }
         else
-            logLine(LogLevel::Error, "layer: could not start the editor again (error %lu): %s",
-                    static_cast<unsigned long>(GetLastError()), commandLine.c_str());
+        {
+            logLine(LogLevel::Error, "level: %s does not open: %s, and a hidden run does not start the editor again",
+                    m_options.level.c_str(), restart.c_str());
+            result = ExitEngineFailed;
+        }
     }
     // A recording still running is finished, so its file is whole.
     viewRecorder().shutdown();
@@ -1096,7 +1139,31 @@ int EditorApp::runInteractive()
     overlay.detach();
     m_window.setImGui(0);
     imgui.shutdown();
-    return result;
+    return again && restart.empty();
+}
+
+void EditorApp::startAgain(const std::string& gameMode, int layerSize, const std::string& mod) const
+{
+    // The same switches, but for the level, the layer and the mod.
+    const std::string commandLine = relaunchCommandLine(m_options.commandLine, gameMode, layerSize, m_options.level, mod);
+    char exe[MAX_PATH];
+    const DWORD length = GetModuleFileNameA(0, exe, MAX_PATH);
+    std::string line = "\"" + std::string(exe, length) + "\" " + commandLine;
+    std::vector<char> buffer(line.begin(), line.end());
+    buffer.push_back(0);
+    STARTUPINFOA startup;
+    std::memset(&startup, 0, sizeof(startup));
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process;
+    if (length > 0 && CreateProcessA(0, &buffer[0], 0, 0, FALSE, 0, 0, 0, &startup, &process))
+    {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        logLine(LogLevel::Info, "layer: started the editor again: %s", commandLine.c_str());
+    }
+    else
+        logLine(LogLevel::Error, "layer: could not start the editor again (error %lu): %s",
+                static_cast<unsigned long>(GetLastError()), commandLine.c_str());
 }
 
 } // namespace bf2editor

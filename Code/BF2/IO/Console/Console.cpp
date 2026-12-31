@@ -892,6 +892,10 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
                 // Publish the executing console before invoking the binding.
                 g_executingConsole = this;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                if (editorBeforeExecute)
+                    editorBeforeExecute(*binding, argc);
+#endif
                 result = binding->execute(args, argc);             // vtbl +0x58, returns by value
                 if (!captureVariable.empty() && !setVariable(captureVariable, result))
                     addVariable(captureVariable, result);
@@ -2086,6 +2090,9 @@ static std::list<std::string> s_batchLines;
 // ds:0x8AC3C88. handleCommand stores the console it is dispatching for into this immediately
 // before invoking a binding (0x8443256), so the binding can reach back. [INFERRED] name.
 OldConsole* g_executingConsole = 0;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void (*editorBeforeExecute)(ConsoleObject& method, int arguments) = 0;
+#endif
 
 OldConsole* mainConsole = &g_mainConsole;      // ds:0x898CBE4, .data relocation
 

@@ -18,6 +18,8 @@
 namespace dice {
 namespace hfe {
 
+class ConsoleObject;
+
 enum AccessType : int;              // [UNRESOLVED] enumerators; observed values 1 and 7 (bitmask).
                                     //   `: int` = MSVC's default width, required by GCC for an opaque enum
 
@@ -354,6 +356,11 @@ extern OldConsole* mainConsole;
 // The console handleCommand is currently dispatching for; set immediately before a binding runs so a
 // binding can reach back to its caller (e.g. isDispatchingArchiveScript). Null before the first dispatch.
 extern OldConsole* g_executingConsole;
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// Told of a method just before it runs with that many arguments; 0 for nobody. The editor's: App/ModObjects.
+extern void (*editorBeforeExecute)(ConsoleObject& method, int arguments);
+#endif
 
 } // namespace io
 } // namespace hfe

@@ -476,6 +476,12 @@ protected:
 void sendFireMessages(unsigned int fireMask, world::IPlayer* player, world::IObject* vehicle,
                       bool flag);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only. The object scripts loadAllConFiles leaves out: the mod's own, which
+// Code/Tools/BF2Editor/App/ModObjects ran before the first level.
+extern std::set<std::string, NoCaseStringCompare> editorKeptScripts;
+#endif
+
 } // namespace hfe
 } // namespace dice
 

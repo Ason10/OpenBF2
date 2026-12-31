@@ -611,12 +611,45 @@ TerrainEditable::TerrainEditable()
     m_detailmapSettings              = "-u565 -prescale 256 256 -Box";
     m_surroundingColormapSettings    = "-dxt1c -Kaiser -sharpenMethod SharpenMedium";
     m_surroundingLowDetailmapSettings = "-dxt1c -prescale 256 256 -Box";
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The base destructor releases these, and only the compiled terrain's init sets them.
+    m_hNightTimeMode            = 0;
+    m_hNightOccludedSkyIntensity = 0;
+    m_hWaterHeight              = 0;
+    m_hCameraToWater            = 0;
+    m_hTerrainWaterColor        = 0;
+    m_hCausticsMap              = 0;
+    m_hCausticsMapFrame0        = 0;
+    m_hCausticsMapFrame1        = 0;
+    m_hWaterScroll              = 0;
+    m_hWaterCycleTime           = 0;
+    m_detailTextureCount        = 0;
+#endif
 }
 
 // Releases grid textures and event registrations before base destruction.
-// The base may read uninitialized shader handles/detail counts; editable patches and records leak.
+// Outside the editor image the base may read uninitialized shader handles/detail counts, and the editable patches leak.
 TerrainEditable::~TerrainEditable()
 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The editor closes levels, so the patches are freed here.
+    for (int i = 0; i < 8; ++i)
+        if (m_editableSurrounding[i])
+        {
+            m_editableSurrounding[i]->~SurroundingPatchEditable();
+            ::renddx9abi::engineFree(m_editableSurrounding[i]);
+        }
+    if (m_editablePatches)
+    {
+        for (int i = 0; i < m_patchCount * m_patchCount; ++i)
+            if (m_editablePatches[i])
+            {
+                m_editablePatches[i]->~QuadPatchEditable();
+                ::renddx9abi::engineFree(m_editablePatches[i]);
+            }
+        ::renddx9abi::engineFree(m_editablePatches);
+    }
+#endif
     releaseOwnerTexture(m_grid3Texture);                                      // +0x77C
     releaseOwnerTexture(m_gridTexture);                                       // +0x778
     ::dice::hfe::eventManager->unregisterEvent(ECEditor, kEventHeightmapModified);           // +0x38

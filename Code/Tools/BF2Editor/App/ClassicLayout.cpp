@@ -46,6 +46,7 @@ namespace
 const float kNumberWidth = 44.0f;
 const char* const kTweaker = "###TweakerBar";      // its title changes
 bool g_firstDraw = true;    // no panel was drawn yet
+ImFont* g_tahoma = 0;   // the layout's font; 0 when it is missing
 ImFont* g_bold = 0;     // Tahoma's bold, for headers; 0 when it is missing
 ImFont* g_courier = 0;  // the Output panel's; 0 when it is missing
 
@@ -270,6 +271,9 @@ void unavailableButton(const char* label, float width)
 ClassicLayout::ClassicLayout(EditorShell& shell)
     : m_shell(shell)
 {
+    // A new shell comes with a new ImGui context: the fonts of the last one are gone.
+    g_firstDraw = true;
+    g_tahoma = g_bold = g_courier = 0;
 }
 
 ImFont* ClassicLayout::boldFont()
@@ -308,25 +312,24 @@ void ClassicLayout::applyStyle()
     style.WindowMenuButtonPosition = ImGuiDir_None;     // no arrow that hides a panel's title
 
     // Windows' own Tahoma, the original's font; ImGui's when it is missing.
-    static ImFont* tahoma = 0;
     char path[MAX_PATH];
     const UINT length = GetWindowsDirectoryA(path, sizeof(path));
-    if (!tahoma && length > 0 && length < sizeof(path) - 20)
+    if (!g_tahoma && length > 0 && length < sizeof(path) - 20)
     {
         std::strcat(path, "\\Fonts\\tahoma.ttf");
         if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
         {
             ImGui::GetIO().Fonts->AddFontDefault();     // stays the first font, the other layout's
-            tahoma = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 14.0f);
+            g_tahoma = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 14.0f);
         }
         std::strcpy(std::strrchr(path, '\\'), "\\tahomabd.ttf");
-        if (tahoma && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
+        if (g_tahoma && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
             g_bold = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 14.0f);
         std::strcpy(std::strrchr(path, '\\'), "\\cour.ttf");
-        if (tahoma && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
+        if (g_tahoma && GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES)
             g_courier = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 15.0f);
     }
-    ImGui::GetIO().FontDefault = tahoma;
+    ImGui::GetIO().FontDefault = g_tahoma;
 }
 
 void ClassicLayout::buildDockLayout(ImGuiID dockspace, const ImGuiViewport* viewport)

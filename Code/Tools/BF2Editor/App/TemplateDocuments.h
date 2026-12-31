@@ -23,6 +23,7 @@ struct TemplateDocument
     std::string  writePath;     // where a save writes it (the mod's own folder)
     bool         exists;        // the engine found it (a template may have no .tweak)
     bool         archived;      // read from a mounted archive: read-only
+    std::string  loadedText;    // the file as first read: what the engine loaded
     std::string  savedText;     // the file as read or last saved
     TemplateFile file;
     bool modified() const { return file.render() != savedText; }
@@ -44,6 +45,8 @@ public:
     TemplateDocument& document(size_t index) { return m_documents[index]; }
     const TemplateDocument& document(size_t index) const { return m_documents[index]; }
     std::vector<size_t> modified() const;
+    // Whether a file, saved or not, differs from what the engine loaded.
+    bool changedSinceLoad() const;
     // The file, when it changed, into `part`; the document takes it as saved once written. False with `error` for
     // a file read from a mounted archive.
     bool planSave(size_t index, SavePart& part, std::string& error);

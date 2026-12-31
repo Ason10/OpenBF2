@@ -21,6 +21,8 @@ bool serves(const std::string& property);
 bool button(const char* id, const std::string& property, const std::string& value, EditSession& session, std::string& out);
 // The far mesh of an object that can grow as overgrowth, "Objects/.../<object>_lod.staticmesh"; "" when it has none.
 std::string overgrowthMesh(const std::string& object);
+// Forgets the files found under Objects: another level brings its own.
+void forgetFiles();
 
 } // namespace PropertyPickers
 

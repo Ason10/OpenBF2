@@ -215,6 +215,10 @@ class StaticMeshTemplate : public MeshTemplate
 public:
     StaticMeshTemplate();
     void destroyMembers();                                          // (then base)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // Frees the loaded mesh and keeps what the scripts set, so the template loads again on use.
+    void unloadKeepingSettings();
+#endif
 
     // sub_10116580, rebase every lod's material index ranges onto the lod's
     // first material's vertex start so the shadow draw can submit a whole lod in one call.  Runs

@@ -113,6 +113,7 @@
 
 #include <list>
 #include <map>
+#include <set>
 #include <string>
 #include <sstream>
 #include <vector>
@@ -243,6 +244,10 @@ bool GameLogic::loadInitFile(const std::string& path)
     return true;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+std::set<std::string, NoCaseStringCompare> editorKeptScripts;
+#endif
+
 // Recursively executes nonempty content scripts in case-insensitive path order.
 // Extension matching is case-sensitive substring matching on the original name; AI scripts require bots.
 // The backslash common-directory rewrite gives common content priority where separators match.
@@ -267,6 +272,10 @@ bool GameLogic::loadAllConFiles(const std::string& path)
     {
         if (it->size == 0)                     // the shipped gate - FileInfo +0x08, see above
             continue;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        if (editorKeptScripts.count(it->name))
+            continue;
+#endif
 
         std::string lower = getLowerCase(it->name);
         if (it->name.find(".con") != std::string::npos

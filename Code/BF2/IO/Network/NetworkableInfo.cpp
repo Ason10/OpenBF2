@@ -299,10 +299,24 @@ void NetworkableInfoManager::deleteInfo(const INetworkableInfo* info)
     m_workingFoldersAndFiles.erase(info->getID());
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+int editorKeptInfos = 0;
+#endif
+
 // Frees all registered infos and clears lookup containers, retaining the cached name list.
 // [CHOSEN] Direct storage deletion preserves the original missing-destructor behavior and its string leak.
 void NetworkableInfoManager::deleteAllInfos()
 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (std::map<int, INetworkableInfo*>::iterator i = m_infoById.lower_bound(editorKeptInfos); i != m_infoById.end(); )
+    {
+        m_infoByName.remove(i->second->getName());
+        m_workingFoldersAndFiles.erase(i->first);
+        ::operator delete(i->second);
+        m_infoById.erase(i++);
+    }
+    m_activeNetworkableInfo = 0;
+#else
     for (std::map<int, INetworkableInfo*>::iterator i = m_infoById.begin(); i != m_infoById.end(); ++i)
     {
         // [CHOSEN, not recovered] spelling. What is recovered is the emitted call: a bare
@@ -313,6 +327,7 @@ void NetworkableInfoManager::deleteAllInfos()
     m_infoById.clear();
     m_infoByName.clear();
     m_workingFoldersAndFiles.clear();
+#endif
 }
 
 // Active info selected by creation and used by console commands.

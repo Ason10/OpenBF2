@@ -159,6 +159,39 @@ void BundledMeshTemplate::destroyMembers()
     }
     dispose(m_materials); MeshTemplate::destroyMembers();
 }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void BundledMeshTemplate::unloadKeepingSettings()
+{
+    const vc71::string name(m_name),path(m_path);
+    const vc71::vector_layout lodDistances=m_lodDistances;
+    const vc71::map_layout materialValues=m_materialValues;
+    const vc71::map_layout values0E8=m_materialValues0E8,values0F4=m_map0F4,values100=m_map100;
+    const int references=m_refCount,baseReferences=MeshTemplate::m_refCount;
+    const int maxSkip3pLods=m_maxSkip3pLods,maxSkipWreckLods=m_maxSkipWreckLods,maxTextureRepeat=m_maxTextureRepeat;
+    const unsigned char byte125=m_byte125,compressVertexData=m_compressVertexData;
+    const unsigned char byte192=m_byte192,byte198=m_byte198,byte199=m_byte199;
+
+    detachSettings();
+    bundledMeshMapConstruct(m_materialValues0E8);
+    bundledMeshMapConstruct(m_map0F4);
+    bundledMeshMapConstruct(m_map100);
+    bundledMeshStateManagerRetain();        // the shared state manager outlives the only template that holds it
+    destroyMembers();
+    new (this) BundledMeshTemplate();
+    bundledMeshStateManagerRelease();
+    restoreSettings(lodDistances,materialValues);
+    bundledMeshMapDestroy(m_materialValues0E8);
+    bundledMeshMapDestroy(m_map0F4);
+    bundledMeshMapDestroy(m_map100);
+    m_materialValues0E8=values0E8; m_map0F4=values0F4; m_map100=values100;
+
+    m_name=name; m_path=path;
+    m_refCount=references; MeshTemplate::m_refCount=baseReferences;
+    m_maxSkip3pLods=maxSkip3pLods; m_maxSkipWreckLods=maxSkipWreckLods; m_maxTextureRepeat=maxTextureRepeat;
+    m_byte125=byte125; m_compressVertexData=compressVertexData;
+    m_byte192=byte192; m_byte198=byte198; m_byte199=byte199;
+}
+#endif
 void* BundledMeshTemplate::destroy(unsigned char flags)
 { destroyMembers(); if(flags&1) ::renddx9abi::engineFree(this); return this; }
 void BundledMeshTemplate::addRef() { ++m_refCount; }

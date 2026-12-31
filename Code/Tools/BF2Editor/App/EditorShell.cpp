@@ -799,7 +799,7 @@ void EditorShell::drawMenu()
             if (ImGui::MenuItem("Pack the level for the game..."))
                 openPack();
             drawLayerMenu();
-            // Another level of the mod: the editor starts again on it (the retail File > Load).
+            // Another level of the mod (the retail File > Load).
             drawOpenLevelMenu("Open another level");
             if (ImGui::MenuItem("Write the object and material lists"))
                 m_session->runCommand("EditorLevel.saveLists", "level");
@@ -1395,7 +1395,7 @@ void EditorShell::drawSaveAsPopup()
         ImGui::SetKeyboardFocusHere();
     const bool enter = ImGui::InputTextWithHint("New name", "letters, digits and underscores", m_saveAsName,
                                                 sizeof(m_saveAsName), ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::Checkbox("Open the copy (the editor starts again on it)", &m_saveAsOpen);
+    ImGui::Checkbox("Open the copy", &m_saveAsOpen);
     if (!m_saveAsResult.empty())
         ImGui::TextWrapped("%s", m_saveAsResult.c_str());
     if ((ImGui::Button("Save as") || enter) && m_saveAsName[0])
@@ -1500,7 +1500,7 @@ void EditorShell::drawNewLevelPopup()
             ImGui::EndCombo();
         }
     }
-    ImGui::Checkbox("Open the new level (the editor starts again on it)", &m_newLevelOpen);
+    ImGui::Checkbox("Open the new level", &m_newLevelOpen);
     if (!m_newLevelResult.empty())
         ImGui::TextWrapped("%s", m_newLevelResult.c_str());
     const bool named = validLevelName(m_newLevelName);

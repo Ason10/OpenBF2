@@ -88,7 +88,7 @@ public:
 
     // The user chose File > Exit.
     bool quitRequested() const { return m_quit; }
-    // File > Gameplay layer: the level's layers (a switch starts the editor again on one) and copies of
+    // File > Gameplay layer: the level's layers (a switch opens the level again on one) and copies of
     // the open one as a new size of its mode.
     void drawLayerMenu();
     void clearQuit() { m_quit = false; }

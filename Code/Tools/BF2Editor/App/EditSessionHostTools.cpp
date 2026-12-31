@@ -807,7 +807,7 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
             result = "no help document '" + argument + "' (EditorHelp.documents lists them)";
             return false;
         }
-        if (!m_canRelaunch)
+        if (!m_canStartPrograms)
         {
             result = "a hidden or batch run starts no other program: refused (" + document->path + ")";
             return false;
@@ -895,16 +895,13 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
             result = "no level named " + argument + " in the mod (EditorLevel.levels lists them)";
             return false;
         }
-        if (!m_canRelaunch)
-        {
-            result = "this run cannot start the editor again (a hidden or batch run): refused";
+        if (!mayRelaunch(exact, result))
             return false;
-        }
         m_relaunchMode = m_level.gameMode();
         m_relaunchSize = m_level.layerSize();
         m_relaunchLevel = exact;
         m_relaunchMod.clear();
-        result = "the editor starts again on the level " + exact + " once it closes";
+        result = exact + " opens once the changes are saved or discarded";
         return true;
     }
     result = "no such tool '" + action + "'";

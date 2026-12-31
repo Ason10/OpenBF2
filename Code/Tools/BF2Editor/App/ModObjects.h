@@ -1,0 +1,37 @@
+// Code/Tools/BF2Editor/App/ModObjects.h
+
+// The mod's objects, loaded once for all levels. The game runs every object script of the mod each time a level loads and
+// removes the templates when it closes. The editor runs them before the first level and keeps what they made, so a level
+// loads and removes only its own objects: the scripts under its own folder or in its archives. A script both have is the
+// mod's. The BF2_IMAGE_EDITOR regions of Game/GameLogic/GameLogic.cpp, IO/Network/NetworkableInfo.cpp,
+// Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp, Animation/BoneAnimation/AnimationManager.cpp,
+// Geom/GeometryTemplateManager.cpp and Geom/ParticleSystem/ParticleSystemManager.cpp keep them [CHOSEN, not recovered].
+//
+// The ObjectTemplate lines of a level's scripts may also change the mod's objects (camouflage, lock distances). Such a
+// property gets its value back when the level closes. What has no value to put back, a method like addTemplate, needs the
+// editor started again for the next level: lastingLevelChange(). IO/Console/Console.cpp's region reports the calls.
+// Editor-only code (D3).
+#ifndef BF2EDITOR_APP_MODOBJECTS_H
+#define BF2EDITOR_APP_MODOBJECTS_H
+
+#include "Framework/EditorConfig.h"
+
+#include <string>
+
+namespace bf2editor
+{
+
+// Runs the mod's object scripts, the first time it is called. Needs the game logic, before its init() (a template made
+// after it is removed with the level), and no level's folder or archives mounted.
+void loadModObjects();
+// Gives the mod's objects back what the open level's scripts changed.
+void undoLevelChanges();
+// The first change of a level's scripts to the mod's objects that cannot be undone, "<template>.<method> in <script>"; "" for
+// none.
+const std::string& lastingLevelChange();
+// Megabytes of addresses the 32-bit process has left: what is kept between levels must leave room for the next.
+unsigned int memoryLeft();
+
+} // namespace bf2editor
+
+#endif // BF2EDITOR_APP_MODOBJECTS_H

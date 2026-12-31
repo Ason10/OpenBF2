@@ -69,7 +69,7 @@ struct Choice
     std::string value;
 };
 
-// The open popup's list, and the files found under Objects by extension filter (read once a session).
+// The open popup's list, and the files found under Objects by extension filter (read once a level).
 std::vector<Choice> g_choices;
 char g_filter[96] = "";
 std::map<std::string, std::vector<std::string> > g_files;
@@ -306,6 +306,11 @@ std::string overgrowthMesh(const std::string& object)
         if (_stricmp(objectOfFarMesh(files[i]).c_str(), object.c_str()) == 0)
             return "Objects/" + files[i];
     return std::string();
+}
+
+void forgetFiles()
+{
+    g_files.clear();
 }
 
 } // namespace PropertyPickers

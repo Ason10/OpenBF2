@@ -1374,6 +1374,7 @@ void HudEditor::planSave(SavePlan& plan)
     part.onWritten([this, changed, staged]() {
         for (size_t i = 0; i < changed.size(); ++i)
             m_setup.markSaved(changed[i]);
+        m_savedScripts = true;
         for (size_t i = 0; i < staged.size(); ++i)
             std::remove(staged[i].c_str());
     });

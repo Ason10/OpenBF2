@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+namespace dice { namespace hfe { class IBase; } }
+
 namespace bf2editor
 {
 
@@ -25,6 +27,8 @@ public:
     // post-load event, and the objects the level's Overgrowth/OvergrowthCollision.con made are removed.
     bool open(const std::string& name, const std::string& gameMode, int maxPlayers);
     void close();
+    // Keeps a reference until the level is closed and its objects are gone.
+    void holdUntilClosed(dice::hfe::IBase* object);
 
     bool isOpen() const { return m_open; }
     const std::string& name() const { return m_name; }
@@ -74,6 +78,7 @@ private:
     std::string m_gameMode;
     int         m_maxPlayers;
     int         m_layerSize;
+    std::vector<dice::hfe::IBase*> m_held;
 };
 
 } // namespace bf2editor

@@ -164,16 +164,16 @@ bool EditSession::saveLevelAs(const std::string& name, bool open, std::string& r
     logLine(LogLevel::Info, "save as: %s", result.c_str());
     if (open)
     {
-        if (!m_canRelaunch)
+        std::string refused;
+        if (!mayRelaunch(name, refused))
         {
-            result += "; opening it starts the editor again, which a hidden or batch run does not do (+loadLevel " + name
-                      + ")";
+            result += "; not opened: " + refused + " (+loadLevel " + name + ")";
             return true;
         }
         m_relaunchMode = m_level.gameMode();
         m_relaunchSize = m_level.layerSize();
         m_relaunchLevel = name;
-        result += "; the editor starts again on it";
+        result += "; it opens once the changes are saved or discarded";
     }
     return true;
 }
@@ -240,10 +240,10 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
     logLine(LogLevel::Info, "new level: %s", result.c_str());
     if (open)
     {
-        if (!m_canRelaunch)
+        std::string refused;
+        if (!mayRelaunch(name, refused))
         {
-            result += "; opening it starts the editor again, which a hidden or batch run does not do (+loadLevel " + name
-                      + ")";
+            result += "; not opened: " + refused + " (+loadLevel " + name + ")";
             return true;
         }
         // On the new level's one gameplay layer.
@@ -251,7 +251,7 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
         m_relaunchSize = 16;
         m_relaunchLevel = name;
         m_relaunchMod.clear();
-        result += "; the editor starts again on it (gpm_cq 16)";
+        result += "; it opens (gpm_cq 16) once the changes are saved or discarded";
     }
     else
         result += "; its one gameplay layer is gpm_cq 16 (+loadLevel " + name + " +gameMode gpm_cq opens it)";
@@ -294,7 +294,7 @@ bool EditSession::openMod(const std::string& name, std::string& result)
         result = "no mod named " + name + " under mods/ (EditorMod.list)";
         return false;
     }
-    if (!m_canRelaunch)
+    if (!m_canStartPrograms)
     {
         result = "this run cannot start the editor again (a hidden or batch run): refused";
         return false;

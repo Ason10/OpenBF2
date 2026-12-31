@@ -18,6 +18,13 @@
 #include "../IO/Console/Console.h"          // getConsoleWorkingPath: typed (RW-266)
 #endif
 #include "MeshTemplate.h"
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "BundledMeshTemplate.h"
+#include "StaticMeshTemplate.h"
+#include "ParticleSystem/ParticleSystemManager.h"
+
+#include <set>
+#endif
 
 #include <new>
 
@@ -29,6 +36,9 @@
 namespace dice {
 namespace hfe {
 namespace dx9rend { bool readLevelLoadBoolSetting(const char*, bool); }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace dx9rend { void textureManagerReleaseUnused(); }
+#endif
 namespace geom {
 
 const unsigned int IID_IGeometryTemplate = 0x17701FFFu;
@@ -36,6 +46,9 @@ extern const unsigned int IID_IGeometryTemplateManager = 0xAD9665BCu;
 extern const unsigned int CID_GeometryTemplateManager  = 0x870CA329u;
 
 extern IBase* g_GeometryTemplateManager;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+extern IBase* g_ParticleSystemManager;
+#endif
 
 // Slot +0x10 on the interface prefix is still unknown.  Do not invent a declaration merely to
 // reach the instruction-proven +0x14/+0x1C setters: keep the owner opaque and isolate those two
@@ -396,6 +409,11 @@ void GeometryTemplateManager::removeTemplate(const ::renddx9abi::HostString& hos
         vc71::mapEraseWithValueDestroy(m_templates, node, &releaseMappedInterface);
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The mod's templates, which stay registered when a level is unloaded.
+static std::set<const void*> g_keptTemplates;
+#endif
+
 void GeometryTemplateManager::clear()
 {
     if (m_active)
@@ -403,7 +421,17 @@ void GeometryTemplateManager::clear()
         templateBase(m_active)->release();
         m_active = 0;
     }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    for (vc71::map_node* node = vc71::mapFirst(m_templates); node; )
+    {
+        vc71::map_node* const current = node;
+        node = vc71::mapNext(m_templates, node);
+        if (!g_keptTemplates.count(vc71::mapNodeValue(current)))
+            vc71::mapEraseWithValueDestroy(m_templates, current, releaseMappedInterface);
+    }
+#else
     clearOwnedMap(m_templates);
+#endif
     clearOwnedMap(m_optimizers);
 }
 
@@ -443,6 +471,34 @@ int GeometryTemplateManager::getUsedTemplateCount()
     return count;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// Frees the meshes only an earlier level used; the templates keep their settings and load again on use. A mesh something
+// still holds stays.
+static void unloadUnusedMeshes(vc71::map_layout& templates)
+{
+    int unloaded = 0, held = 0;
+    for (vc71::map_node* node = vc71::mapFirst(templates); node; node = vc71::mapNext(templates, node))
+    {
+        GeometryTemplate* const value = reinterpret_cast<GeometryTemplate*>(vc71::mapNodeValue(node));
+        const unsigned int classId = value->getClassId();
+        const bool bundled = classId == 0x870CA651u;
+        if (value->m_keepData || !value->isLoaded() || (!bundled && classId != 0x870CA653u))
+            continue;
+        if (static_cast<IBase*>(vc71::mapNodeValue(node))->getRef() != 1)
+        {
+            ++held;
+            continue;
+        }
+        if (bundled)
+            static_cast<BundledMeshTemplate*>(value)->unloadKeepingSettings();
+        else
+            static_cast<StaticMeshTemplate*>(value)->unloadKeepingSettings();
+        ++unloaded;
+    }
+    ::renddx9abi::logf("GeometryTemplateManager: %d unused meshes unloaded, %d still held", unloaded, held);
+}
+#endif
+
 // Source-level map erase preserves the PE's advance-before-release order.
 void GeometryTemplateManager::loadUsedTemplates()
 {
@@ -476,6 +532,9 @@ void GeometryTemplateManager::loadUsedTemplates()
     {
         // This counterintuitive message belongs to the keep-templates branch in the PE.
         ::renddx9abi::logf("GeometryTemplateManager.cpp:309: Do not keep geom templates");
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        unloadUnusedMeshes(m_templates);
+#endif
     }
 
     for (vc71::map_node* node = vc71::mapFirst(m_templates); node;
@@ -812,6 +871,31 @@ BF2_CONSOLE_PROPERTY_FN(compressVertexData, bool, activeGeometryTemplate() != 0,
 BF2_CONSOLE_PROPERTY_FN(maxTextureRepeat, int, activeGeometryTemplate() != 0,
                         getMaxTextureRepeat(), setMaxTextureRepeat,
                         kGeometryTemplateConsoleTag)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+
+// [CHOSEN, not recovered] The geometry and particle templates registered so far stay when a level is unloaded.
+void keepRegisteredTemplates()
+{
+    vc71::map_layout& templates = *templateManager()->getTemplateRegistry();
+    for (vc71::map_node* node = vc71::mapFirst(templates); node; node = vc71::mapNext(templates, node))
+        g_keptTemplates.insert(vc71::mapNodeValue(node));
+    particleSystemManagerKeepTemplates(static_cast<IParticleSystemManager*>(g_ParticleSystemManager));
+}
+
+BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(keepRegistered, keepRegisteredTemplates, templateManager() != 0,
+                                   kGeometryTemplateConsoleTag)
+
+// [CHOSEN, not recovered] The meshes and textures of a closed level go at once, not while the next one loads.
+void releaseUnusedResources()
+{
+    templateManager()->resetTemplateUse();
+    unloadUnusedMeshes(*templateManager()->getTemplateRegistry());
+    dx9rend::textureManagerReleaseUnused();
+}
+
+BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(releaseUnused, releaseUnusedResources, templateManager() != 0,
+                                   kGeometryTemplateConsoleTag)
+#endif
 
 } // anonymous namespace
 

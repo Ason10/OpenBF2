@@ -1293,7 +1293,7 @@ void SessionPanels::drawGameplayLayers(EditSession& session)
     }
     const std::vector<LayerSummary>& layers = session.layerSummaries();
     ImGui::TextWrapped("Each game mode and player count is a layer of its own, with its own control points, spawners, "
-                       "spawn points and combat areas. The editor edits the open one (*); Open starts the editor again on "
+                       "spawn points and combat areas. The editor edits the open one (*); Open switches to "
                        "another. Show draws another layer's control points and combat areas beside the open one (white, in "
                        "the view and on the minimap).");
     const LayerSummary* compared = session.compareLayer();

@@ -526,6 +526,10 @@ void particleSystemManagerPreLoadLevel(IParticleSystemManager* manager);
 void particleSystemManagerPostLoadLevel(IParticleSystemManager* manager);
 // Releases level instances/descriptors, queues, registries, renderer buffers, pools, and atlas.
 void particleSystemManagerUnloadLevel(IParticleSystemManager* manager);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only. particleSystemManagerUnloadLevel keeps the templates registered so far.
+void particleSystemManagerKeepTemplates(IParticleSystemManager* manager);
+#endif
 
 } // namespace geom
 } // namespace hfe
