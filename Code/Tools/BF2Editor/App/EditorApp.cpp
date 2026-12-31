@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/EditorApp.h"
 
+#include "App/CollisionView.h"
 #include "App/EditSession.h"
 #include "App/EditorLevel.h"
 #include "App/EditorShell.h"
@@ -471,7 +472,8 @@ int EditorApp::runInteractive()
     m_window.setImGui(&imgui);
     TexturePalette::setDevice(device);      // the Object templates panel's texture thumbnails
     EditorShell shell;
-    SceneOverlay overlay(imgui, device);
+    CollisionView collision(device);
+    SceneOverlay overlay(imgui, collision, device);
     if (!overlay.attach())
         return ExitEngineFailed;
     FrozenFrame frozen;                     // the paused renderer's last world frame (View > Pause the renderer)
@@ -915,6 +917,7 @@ int EditorApp::runInteractive()
             if (shell.renderPaused() && deviceObjectsLive)
                 overlay.setCapture(&frozen);
             overlay.arm(deviceObjectsLive, screenshot);
+            collision.arm(session.overlays().collisionMeshes - 1, view);
             // View > Wireframe: the device's fill mode for the world; the overlay puts it back to solid before the
             // UI draws (and ImGui's own state set does too).
             device->SetRenderState(D3DRS_FILLMODE, shell.wireframe() ? D3DFILL_WIREFRAME : D3DFILL_SOLID);

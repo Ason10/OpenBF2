@@ -411,6 +411,7 @@ public:
                                     // it needs (team 1 red, team 2 blue; retail's SetDrawSupplyLine)
         int  soundMarkers;          // 0 off, 1 small, 2 medium, 3 large
         int  soundReach;            // 0 none, 1 the selected sound's, 2 every sound's
+        int  collisionMeshes = 0;   // 0 off, else the layer drawn: 1 decal, 2 physic, 3 soldier, 4 AI
         OverlayOptions();
     };
     const OverlayOptions& overlays() const { return m_overlays; }

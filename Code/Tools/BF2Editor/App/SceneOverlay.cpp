@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/SceneOverlay.h"
 
+#include "App/CollisionView.h"
 #include "App/FrameCapture.h"
 #include "App/FrozenFrame.h"
 #include "App/ImGuiHost.h"
@@ -20,8 +21,9 @@ namespace
 const unsigned int kDrawDebugCounters = 5;      // ECCore id renderFrame posts inside its scene
 }
 
-SceneOverlay::SceneOverlay(ImGuiHost& imgui, IDirect3DDevice9* device)
+SceneOverlay::SceneOverlay(ImGuiHost& imgui, CollisionView& collision, IDirect3DDevice9* device)
     : m_imgui(imgui)
+    , m_collision(collision)
     , m_device(device)
     , m_attached(false)
     , m_drawUi(false)
@@ -71,6 +73,7 @@ void SceneOverlay::handleEvent(dice::hfe::EventCategory category, unsigned int i
     if (category != dice::hfe::ECCore || id != kDrawDebugCounters || m_fired)
         return;
     m_fired = true;
+    m_collision.draw();
     // The paused renderer's frame: the world as drawn, before the UI goes over it.
     if (m_capture)
     {

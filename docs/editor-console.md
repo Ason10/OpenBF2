@@ -130,6 +130,9 @@ EditorGizmo.mode <0 select | 1 move | 2 rotate> | space <0 world | 1 local>
 
 EditorView.markers <0|1> | combatAreas <0|1>       (the gameplay markers and combat areas)
 
+EditorView.overlay collisionMeshes <0 off | 1 decal | 2 physic | 3 soldier | 4 AI>
+             (the collision meshes of the objects within 200 m of the camera, coloured by material)
+
 EditorView.panel <name> <0|1>                      (Log, Engine, Resources, Selection, Objects,
                                                      History, Console, Layers, Profiler)
 

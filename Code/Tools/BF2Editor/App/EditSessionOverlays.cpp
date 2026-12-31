@@ -113,6 +113,18 @@ bool EditSession::setOverlay(const std::string& name, const std::string& value, 
         result = markers ? std::string("sound markers ") + sizes[number] : std::string("sound reach: ") + reach[number];
         return true;
     }
+    if (_stricmp(name.c_str(), "collisionMeshes") == 0)
+    {
+        static const char* const layers[] = { "off", "decal", "physic", "soldier", "AI" };
+        if (!integer || number < 0 || number > 4)
+        {
+            result = "collisionMeshes is 0 (off), 1 (decal), 2 (physic), 3 (soldier) or 4 (AI)";
+            return false;
+        }
+        m_overlays.collisionMeshes = static_cast<int>(number);
+        result = std::string("overlay collisionMeshes: ") + layers[number];
+        return true;
+    }
     result = "no overlay '" + name + "' (EditorView.overlays lists them)";
     return false;
 }
@@ -122,8 +134,9 @@ std::string EditSession::overlayList() const
     std::string text;
     for (size_t i = 0; i < sizeof(kFlags) / sizeof(kFlags[0]); ++i)
         text += std::string(i ? ", " : "") + kFlags[i].name + ((m_overlays.*kFlags[i].flag) ? " 1" : " 0");
-    char numbers[64];
-    std::snprintf(numbers, sizeof(numbers), ", soundMarkers %d, soundReach %d", m_overlays.soundMarkers, m_overlays.soundReach);
+    char numbers[96];
+    std::snprintf(numbers, sizeof(numbers), ", soundMarkers %d, soundReach %d, collisionMeshes %d", m_overlays.soundMarkers,
+                  m_overlays.soundReach, m_overlays.collisionMeshes);
     return text + numbers;
 }
 
