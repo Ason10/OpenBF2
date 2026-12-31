@@ -131,6 +131,7 @@ void EditSession::endTerrainStroke()
         else
             logLine(LogLevel::Info, "edit: terrain paint (%s, layer %d) - Merge keeps it, Clear drops it; saved with the "
                     "level", terrainPaintModeName(m_terrainBrush.paintMode), m_terrainBrush.layer);
+        m_editableTerrain.refreshMaterialView();
         return;
     }
     TerrainChange change;
@@ -754,7 +755,8 @@ SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool su
         {
             std::string path = written[i];
             std::replace(path.begin(), path.end(), '\\', '/');
-            if (lowerCase(path).compare(0, prefix.size(), prefix) == 0)
+            // The materials of painted ground are among the painted maps.
+            if (lowerCase(path).compare(0, prefix.size(), prefix) == 0 && !plan.plans(levelDir + path.substr(prefix.size())))
                 files.push_back(std::make_pair(root + "/" + path, path.substr(prefix.size())));
         }
     }

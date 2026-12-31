@@ -36,6 +36,8 @@ public:
     // 6 overgrowth shadow, 7 base pass, 8 the materials of the painted layers and roads.
     bool setTechnique(int technique, std::string& error);
     int technique() const;
+    // The Materialmap view shows the detail layers changed since the last call.
+    void refreshMaterialView();
     // "TerrainEditable, patch size 128, technique 0, ..." or why there is none.
     std::string describe() const;
     // The staging folder the patch textures were read from (empty before open).
@@ -125,7 +127,7 @@ public:
     // materials, which a stock level's layers lack (retail's save zeroed Karkand's): the grid is written back from the
     // level's own material file [CHOSEN].
     bool saveMaps(std::vector<std::pair<std::string, std::string> >& files, std::string& error);
-    void markMapsSaved() { m_painted = false; }
+    void markMapsSaved();
 
     // The compiled terrain written into the staging folder under Levels/<level>/: terraindata.raw (Framework/
     // TerrainRawCompile: the level's file as the template, the heights and the sea level from the heightmap cluster, the
@@ -205,8 +207,16 @@ private:
     std::set<std::pair<int, int> >     m_detailPainted;         // the patches (grid x, z) a detail stroke reached
     std::set<std::pair<int, int> >     m_colorPainted;          // and a colour stroke
     struct PaintArea { float x, z, radius; };
+    // Before the detail layers change for the first time since a save: the materials they give the ground.
+    void keepLayerMaterials();
+    // For each square of the ground, whether a detail stroke, an import, Clear or an undo reached it.
+    std::vector<char> detailSquares(int sizeX, int sizeZ) const;
+    std::vector<unsigned char>         m_layerMaterials;        // what keepLayerMaterials found; empty without a change
+    std::vector<PaintArea>             m_detailAreas;           // the ground the detail strokes reached
+    std::set<std::pair<int, int> >     m_detailReplaced;        // the patches whose whole detail layers changed
     std::vector<PaintArea>             m_colorAreas;            // the ground those colour strokes reached
     std::set<std::pair<int, int> >     m_colorReplaced;         // the patches whose whole colormap changed (an import)
+    std::set<std::pair<int, int> >     m_materialStale;         // the patches whose Materialmap view is older than their layers
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
     int                                m_keptMaps = 0;          // GroundMaps folders made
     int                                m_compiles = 0;          // markCompiled calls

@@ -143,6 +143,34 @@ bool parseVec3(const std::string& text, dice::hfe::Vec3& v)
     return true;
 }
 
+dice::hfe::world::IHeightmap* primaryHeightmap()
+{
+    dice::hfe::world::IHeightmapCluster* const cluster = dice::hfe::classManager
+        ? static_cast<dice::hfe::world::IHeightmapCluster*>(dice::hfe::classManager->getSingleton("HeightmapCluster")) : 0;
+    return cluster ? cluster->getPrimaryHeightmap() : 0;
+}
+
+std::vector<unsigned char> groundMaterials(dice::hfe::world::IHeightmap* heightmap)
+{
+    int sizeX = 0, sizeZ = 0;
+    heightmap->getSize(sizeX, sizeZ);
+    std::vector<unsigned char> materials;
+    materials.reserve(static_cast<size_t>(sizeX) * sizeZ);
+    for (int z = 0; z < sizeZ; ++z)
+        for (int x = 0; x < sizeX; ++x)
+            materials.push_back(heightmap->getMaterialFromGrid(x - sizeX / 2, z - sizeZ / 2));
+    return materials;
+}
+
+void setGroundMaterials(dice::hfe::world::IHeightmap* heightmap, const std::vector<unsigned char>& materials)
+{
+    int sizeX = 0, sizeZ = 0;
+    heightmap->getSize(sizeX, sizeZ);
+    for (int z = 0; z < sizeZ; ++z)
+        for (int x = 0; x < sizeX; ++x)
+            heightmap->setMaterialInGrid(x - sizeX / 2, z - sizeZ / 2, materials[static_cast<size_t>(z) * sizeX + x]);
+}
+
 std::string unquoted(const std::string& text)
 {
     const std::string t = trimmed(text);
@@ -779,6 +807,8 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
         return false;
     }
     if (detail)
+        keepLayerMaterials();
+    if (detail)
         m_editable->paintDetail(x, z, radius, secondary ? -amount : amount, brush.layer);
     if (colour)
     {
@@ -792,11 +822,11 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
     const float cell = m_editable->getPrimaryWorldScale().x;
     const float patchWorld = static_cast<float>(m_editable->getPatchSize()) * cell;
     const float reach = radius * 0.25f + cell;
+    const PaintArea area = { x, z, reach };
     if (colour)
-    {
-        const PaintArea area = { x, z, reach };
         m_colorAreas.push_back(area);
-    }
+    if (detail)
+        m_detailAreas.push_back(area);
     if (patchWorld > 0.0f)
     {
         const int x0 = static_cast<int>(std::floor((x - reach) / patchWorld));
@@ -811,6 +841,7 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
                 {
                     m_detailPainted.insert(std::make_pair(gx, gz));
                     m_detailUnmerged.insert(std::make_pair(gx, gz));
+                    m_materialStale.insert(std::make_pair(gx, gz));
                 }
                 if (colour)
                     m_colorPainted.insert(std::make_pair(gx, gz));
@@ -819,6 +850,21 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
     }
     m_painted = true;
     return true;
+}
+
+void EditableTerrain::refreshMaterialView()
+{
+    std::string error;
+    const int patches = patchesPerSide(error);
+    // Another view is filled whole when Materialmap Mode is chosen.
+    if (technique() == 8)
+        for (const std::pair<int, int>& patch : m_materialStale)
+        {
+            const int x = patch.first + patches / 2, z = patch.second + patches / 2;
+            if (x >= 0 && z >= 0 && x < patches && z < patches)
+                runConsoleLine("terrain.refreshMaterials " + std::to_string(z * patches + x));
+        }
+    m_materialStale.clear();
 }
 
 void EditableTerrain::markCompiled()
@@ -867,13 +913,18 @@ bool EditableTerrain::clearEdits(TerrainPaintMode mode, std::string& result)
     }
     if (mode != TerrainPaintMode::Color)
     {
+        if (!m_detailUnmerged.empty())
+            keepLayerMaterials();
         m_editable->revertDetailLayers();
         if (!m_detailUnmerged.empty())
         {
+            m_detailReplaced.insert(m_detailUnmerged.begin(), m_detailUnmerged.end());
             m_detailPainted.insert(m_detailUnmerged.begin(), m_detailUnmerged.end());
+            m_materialStale.insert(m_detailUnmerged.begin(), m_detailUnmerged.end());
             m_painted = true;
         }
         m_detailUnmerged.clear();
+        refreshMaterialView();
     }
     if (mode != TerrainPaintMode::Detail)
         m_editable->clearColorMapEdits();
@@ -964,6 +1015,7 @@ bool EditableTerrain::importDetailLayers(int first, const std::string& file, std
                                    kEditorDetailmapSize, target, result);
     if (!patches)
         return false;
+    keepLayerMaterials();
     if (first == 0)
         m_editable->importBaseDetailLayers(target);
     else
@@ -973,10 +1025,13 @@ bool EditableTerrain::importDetailLayers(int first, const std::string& file, std
         for (int x = 0; x < patches; ++x)
         {
             m_detailPainted.insert(std::make_pair(x - patches / 2, z - patches / 2));
+            m_materialStale.insert(std::make_pair(x - patches / 2, z - patches / 2));
+            m_detailReplaced.insert(std::make_pair(x - patches / 2, z - patches / 2));
             if (first != 0)
                 m_detailUnmerged.insert(std::make_pair(x - patches / 2, z - patches / 2));
         }
     }
+    refreshMaterialView();
     m_painted = true;
     result = first == 0 ? std::string("imported detail layers 1 to 3")
                         : "imported detail layer " + std::to_string(first + 1);
@@ -1027,19 +1082,9 @@ bool EditableTerrain::keepMaps(GroundMaps& maps, std::string& error)
     if (maps.detail)
     {
         // The save rebuilds the heightmap's material grid too, which is not wanted here.
-        world::IHeightmap* const heightmap =
-            static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster"))->getPrimaryHeightmap();
-        int sizeX = 0, sizeZ = 0;
-        heightmap->getSize(sizeX, sizeZ);
-        std::vector<unsigned char> materials;
-        materials.reserve(static_cast<size_t>(sizeX) * sizeZ);
-        for (int z = 0; z < sizeZ; ++z)
-            for (int x = 0; x < sizeX; ++x)
-                materials.push_back(heightmap->getMaterialFromGrid(x - sizeX / 2, z - sizeZ / 2));
+        const std::vector<unsigned char> materials = groundMaterials(primaryHeightmap());
         m_editable->save("Levels/" + m_level, 2);
-        for (int z = 0; z < sizeZ; ++z)
-            for (int x = 0; x < sizeX; ++x)
-                heightmap->setMaterialInGrid(x - sizeX / 2, z - sizeZ / 2, materials[static_cast<size_t>(z) * sizeX + x]);
+        setGroundMaterials(primaryHeightmap(), materials);
     }
     else
         m_editable->saveEditedColorMaps();
@@ -1073,8 +1118,14 @@ bool EditableTerrain::restoreMaps(const GroundMaps& maps, std::string& error)
     const std::string target = maps.folder.substr(0, maps.folder.size() - 1) + ".tga";
     if (maps.detail)
     {
+        keepLayerMaterials();
         m_editable->importAllDetailLayers(target);
         m_detailUnmerged.clear();
+        for (int z = 0; z < patches; ++z)
+            for (int x = 0; x < patches; ++x)
+                m_materialStale.insert(std::make_pair(x - patches / 2, z - patches / 2));
+        m_detailReplaced = m_materialStale;
+        refreshMaterialView();
     }
     else
         m_editable->importColorMap(target);
@@ -1141,6 +1192,49 @@ bool EditableTerrain::showLowDetailTexture(int number, std::string& error)
     return true;
 }
 
+void EditableTerrain::keepLayerMaterials()
+{
+    dice::hfe::world::IHeightmap* const heightmap = primaryHeightmap();
+    if (!m_layerMaterials.empty() || !heightmap)
+        return;
+    const std::vector<unsigned char> materials = groundMaterials(heightmap);
+    m_editable->buildMaterialMap();
+    m_layerMaterials = groundMaterials(heightmap);
+    setGroundMaterials(heightmap, materials);
+}
+
+std::vector<char> EditableTerrain::detailSquares(int sizeX, int sizeZ) const
+{
+    std::vector<char> squares(static_cast<size_t>(sizeX) * sizeZ, 0);
+    const int patchSize = m_editable->getPatchSize();
+    for (const std::pair<int, int>& patch : m_detailReplaced)
+        for (int z = 0; z < patchSize; ++z)
+            for (int x = 0; x < patchSize; ++x)
+            {
+                const int gx = patch.first * patchSize + sizeX / 2 + x, gz = patch.second * patchSize + sizeZ / 2 + z;
+                if (gx >= 0 && gz >= 0 && gx < sizeX && gz < sizeZ)
+                    squares[static_cast<size_t>(gz) * sizeX + gx] = 1;
+            }
+    const float cell = m_editable->getPrimaryWorldScale().x;
+    for (const PaintArea& area : m_detailAreas)
+    {
+        const float x = area.x / cell + sizeX / 2 - 0.5f, z = area.z / cell + sizeZ / 2 - 0.5f, reach = area.radius / cell;
+        for (int gz = std::max(0, static_cast<int>(z - reach)); gz < sizeZ && gz <= z + reach; ++gz)
+            for (int gx = std::max(0, static_cast<int>(x - reach)); gx < sizeX && gx <= x + reach; ++gx)
+                if ((gx - x) * (gx - x) + (gz - z) * (gz - z) <= reach * reach)
+                    squares[static_cast<size_t>(gz) * sizeX + gx] = 1;
+    }
+    return squares;
+}
+
+void EditableTerrain::markMapsSaved()
+{
+    m_painted = false;
+    m_layerMaterials.clear();
+    m_detailAreas.clear();
+    m_detailReplaced.clear();
+}
+
 bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >& files, std::string& error)
 {
     using namespace dice::hfe;
@@ -1205,11 +1299,12 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
     m_editable->saveEditedColorMaps();
     settings->stringSet(key, previous);
 
-    // The material grid back as the level's file has it.
+    // The save above gave every square the material of its strongest layer, or of the road on it, as the retail one does.
+    // [CHOSEN, not recovered] Only squares whose layers were changed since the last save, and whose material changed with
+    // them, keep it; the others go back to the level's file, whose materials may be made another way.
     std::string materials;
-    world::IHeightmapCluster* const cluster =
-        classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
-    world::IHeightmap* const heightmap = cluster ? cluster->getPrimaryHeightmap() : 0;
+    bool materialsChanged = false;
+    world::IHeightmap* const heightmap = primaryHeightmap();
     if (heightmap && !materialFile.empty() && readEngineFile(materialFile, materials))
     {
         int sizeX = 0, sizeZ = 0;
@@ -1222,11 +1317,39 @@ bool EditableTerrain::saveMaps(std::vector<std::pair<std::string, std::string> >
                     "back: do not save the heightmap";
             return false;
         }
+        const std::vector<char> squares = m_layerMaterials.empty() ? std::vector<char>() : detailSquares(sizeX, sizeZ);
         for (int gz = 0; gz < sizeZ; ++gz)
             for (int gx = 0; gx < sizeX; ++gx)
-                heightmap->setMaterialInGrid(gx - sizeX / 2, gz - sizeZ / 2,
-                    static_cast<unsigned char>(materials[static_cast<size_t>(scale) * gz * scale * sizeX
-                                                         + static_cast<size_t>(scale) * gx]));
+            {
+                char& inFile = materials[static_cast<size_t>(scale) * gz * scale * sizeX + static_cast<size_t>(scale) * gx];
+                const size_t square = static_cast<size_t>(gz) * sizeX + gx;
+                if (!squares.empty() && squares[square])
+                {
+                    const unsigned char now = heightmap->getMaterialFromGrid(gx - sizeX / 2, gz - sizeZ / 2);
+                    if (now != m_layerMaterials[square] && now != static_cast<unsigned char>(inFile))
+                    {
+                        inFile = static_cast<char>(now);
+                        materialsChanged = true;
+                    }
+                }
+                heightmap->setMaterialInGrid(gx - sizeX / 2, gz - sizeZ / 2, static_cast<unsigned char>(inFile));
+            }
+    }
+    if (materialsChanged)
+    {
+        if (lowered(materialFile).compare(0, levelPath.size(), lowered(levelPath)) != 0)
+        {
+            error = "the ground's materials changed, and " + materialFile + " lies outside " + levelPath;
+            return false;
+        }
+        // Not under the level's own path, where it would be read in place of the level's file.
+        const std::string staged = m_staging + "/materials/" + materialFile.substr(levelPath.size());
+        if (!writeWhole(staged, materials))
+        {
+            error = "the ground's materials could not be written to the staging folder";
+            return false;
+        }
+        files.push_back(std::make_pair(staged, materialFile.substr(levelPath.size())));
     }
 
     // Every staged file under the level's Editor folders. A colormap the renderer loaded with a skipped mip level

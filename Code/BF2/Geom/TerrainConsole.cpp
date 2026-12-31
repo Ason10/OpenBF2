@@ -107,6 +107,15 @@ bool consoleRenderColormap(int index)
         && te->m_editablePatches[index]->burnColormap(::renddx9abi::toVc71String(te->getColormapBaseName()), false);
 }
 
+// [CHOSEN, not recovered] The Materialmap view of one patch, filled again from its layers and roads as they are now.
+void consoleRefreshMaterials(int index)
+{
+    TerrainEditable* const te = static_cast<TerrainEditable*>(
+        static_cast<ITerrainEditable*>(terrain()->queryInterface(kIID_ITerrainEditable)));
+    if (te && index >= 0 && index < te->m_patchCount * te->m_patchCount)
+        te->m_editablePatches[index]->createMaterialOverlay();
+}
+
 // [CHOSEN, not recovered] The number of the strongest detail layer, 0 to 5, over each square of a row of the terrain, one
 // digit a square; empty without the editable terrain.
 std::string consoleStrongestDetailLayers(int row)
@@ -148,6 +157,7 @@ BF2_CONSOLE_PROPERTY_FN(drawPrimaryLightmaps, bool, terrain() != 0,
 BF2_CONSOLE_PROPERTY_FN(drawSurroundingLightmaps, bool, terrain() != 0,
                         getDrawSurroundingLightmaps(), setDrawSurroundingLightmaps, kTerrainConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(renderColormap, consoleRenderColormap, bool, terrain() != 0, int, kTerrainConsoleTag)
+BF2_CONSOLE_METHOD_1_STATIC_ACTIVE(refreshMaterials, consoleRefreshMaterials, terrain() != 0, int, kTerrainConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(strongestDetailLayers, consoleStrongestDetailLayers, std::string, terrain() != 0, int,
                                 kTerrainConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawWater, bool, terrain() != 0, getDrawWater(), setDrawWater, kTerrainConsoleTag)

@@ -322,7 +322,7 @@ EditorTerrain.info | height <x> <z> | brush <mode|size|strength|raise|lower|heig
 EditorTerrain.view | technique <n>   (the editable terrain's look: 0 colormap and lightmap, 1 grid,
               2 topographic grid, 3 detail layers, 4 undergrowth overlay, 5 overgrowth materials,
               6 overgrowth shadow, 7 base pass, 8 material map: the materials of the painted
-              layers and the roads, as they were when it was chosen; 5 and 6 need a level with overgrowth)
+              layers and the roads; a save writes the changed ones of painted ground; 5 and 6 need a level with overgrowth)
 
 EditorTerrain.brush mode overgrowth | brush overgrowth <material|shadow> | brush material <1..15> |
               brush shadow <0..255>   (the overgrowth brush: a stroke paints the level's overgrowth

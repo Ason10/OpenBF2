@@ -250,8 +250,8 @@ void TerrainPanel::draw(EditSession& session, bool* open)
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("The renderer's TerrainEditable follows every height edit (Terrain.con's editor branch). "
-                              "The material map shows the materials of the painted layers and the roads, as they were when it was "
-                              "chosen. A save keeps the materials the level has.");
+                              "The material map shows the materials of the painted layers and the roads now. A save writes "
+                              "the changed materials of painted ground.");
     }
     else
         ImGui::TextDisabled("Ground: the compiled terrain (it does not follow height edits).");
