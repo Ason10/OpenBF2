@@ -7,16 +7,19 @@
 
 #include "App/ClassicList.h"
 #include "App/EditSession.h"
+#include "App/EditableTerrain.h"
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
 #include "App/ObjectTemplatePanel.h"
 #include "App/PropertyPickers.h"
 #include "App/ShortcutKeys.h"
 #include "App/TexturePalette.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectTemplate.h"
+#include "Geom/ITerrainEditable.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"     // GetActiveID
@@ -417,14 +420,13 @@ const LevelRow kLevelRows[] = {
     { "LightSettings", "TreeSkyColor", "light.treeSky", Whole },
     { "WaterSettings", "WaterScroll", "water.scroll", Whole },
     { "WaterSettings", "WaterAnimSpeed", "water.animSpeed", Whole },
-    { "WaterSettings", "WaterNormalMap", 0, Whole },
+    { "WaterSettings", "WaterNormalMap", "water.normalMap", Whole },
     { "WaterSettings", "WaterFogColor", "water.fogColor", Whole },
     { "WaterSettings", "WaterFogRange", "water.fogRange", Whole },
     { "WaterSettings", "WaterColor", "water.color", Whole },
     { "WaterSettings", "WaterSpecularColor", "water.specular", ColorOf },
     { "WaterSettings", "WaterSpecularAlpha", "water.specular", AlphaOf },
     { "WaterSettings", "WaterSpecularPower", "water.specularPower", Whole },
-    { "WaterSettings", "TerrainWaterColor", 0, Whole },
 };
 const size_t kLevelRowCount = sizeof(kLevelRows) / sizeof(kLevelRows[0]);
 
@@ -867,6 +869,11 @@ void ClassicLayout::tweakSetting(EditSession& session, List& grid, const char* l
     const bool known = session.levelSetting(spec.key, value, ignored) && !value.empty();
     if (!known && kind != Kind::Check)
         kind = Kind::Text;
+    if (!known && spec.live)
+    {
+        const ConsoleLineResult now = runConsoleLine(spec.command);
+        value = now.failed ? std::string() : now.output;
+    }
     // Two rows share the setting: this one is the text before or after `last`.
     const size_t last = value.rfind(spec.kind == SettingKind::Camera ? ' ' : '/');
     const bool split = known && part != Whole && part != OnOff && last != std::string::npos;
@@ -940,6 +947,10 @@ void ClassicLayout::tweakLevel(EditSession& session)
             else if (open)
                 grid.unavailable(kLevelRows[i].label);
         }
+        const dice::hfe::geom::ITerrainEditable* const terrain = session.editableTerrain().editable();
+        if (open && terrain && std::strcmp(group, "WaterSettings") == 0)
+            grid.row("TerrainWaterColor", "terrainWaterColor", tripleText(&terrain->getTerrainWaterColor().x), Kind::Color,
+                     typed, true);
     }
     const LightSetup* const setup = session.lightSetup();
     const char* const mode = session.lightSetupMode() == 0 ? "LightmapSettings [ObjectMode]" : "LightmapSettings [TerrainMode]";
