@@ -13,6 +13,9 @@
 namespace bf2editor
 {
 
+// Makes the file manager read a staging folder on its search paths before the mod's own files and the archives.
+void installStagingRoot();
+
 // Makes the staging folder for `kind` ("roads", "lightmaps") empty and answers its absolute path with forward slashes.
 // False with `error` when the game folder's path holds a dot: the renderer cuts texture names at their last dot.
 bool makeStagingFolder(const char* kind, std::string& root, std::string& error);

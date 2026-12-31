@@ -21,6 +21,15 @@ const char kSavePathKey[] = "Editor_LevelSavePath";
 
 } // namespace
 
+void installStagingRoot()
+{
+    char directory[MAX_PATH] = "";
+    GetCurrentDirectoryA(MAX_PATH, directory);
+    std::string root = directory;
+    std::replace(root.begin(), root.end(), '\\', '/');
+    dice::hfe::io::editorStagingRoot = root + "/" + kStagingParent + "/";
+}
+
 bool makeStagingFolder(const char* kind, std::string& root, std::string& error)
 {
     char directory[MAX_PATH] = "";

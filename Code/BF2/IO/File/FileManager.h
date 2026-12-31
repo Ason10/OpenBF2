@@ -233,6 +233,9 @@ extern FileManager* fileManager;     // _ZN4dice3hfe2io11fileManagerE
 // [CHOSEN, not recovered] Editor image only. The search paths inside editorLooseRoot (the mod folder, with a slash at
 // the end) are read before the archives; the others after them, as in the game. Empty reads the archives first.
 extern std::string editorLooseRoot;
+// The folder of the staging folders, with a slash at the end: they hold unsaved edits, so they are read before
+// everything else.
+extern std::string editorStagingRoot;
 #endif
 
 } // namespace io

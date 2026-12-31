@@ -6,6 +6,7 @@
 // code is the failure count.
 #include "Framework/EditorConfig.h"
 #include "Geom/RoadFootprintHeights.h"
+#include "IO/File/EditorReadOrder.h"
 
 #include "App/CommandLine.h"
 #include "Framework/AnimationSystemFile.h"
@@ -1596,6 +1597,22 @@ void checkShortcuts()
 }
 
 void removeCheckTree(const std::string& path);
+
+// The editor's read order (IO/File/EditorReadOrder): unsaved edits in a staging folder and the mod's unpacked files come
+// before the archives, other search paths do not.
+void checkEditorReadOrder()
+{
+    using dice::hfe::io::readsBeforeArchives;
+    const std::string staging = "C:/Game/bf2editor_temp/", mod = "mods/some_mod/";
+    CHECK(readsBeforeArchives("C:/Game/bf2editor_temp/undergrowth_12/", staging, mod));
+    CHECK(readsBeforeArchives("c:/game/BF2Editor_Temp/terrain_12_1/overgrowth/", staging, mod));
+    CHECK(readsBeforeArchives("mods/some_mod/", staging, mod));
+    CHECK(readsBeforeArchives("mods/some_mod/Levels/a/", staging, mod));
+    CHECK(!readsBeforeArchives("mods/some_mod_2/", staging, mod));
+    CHECK(!readsBeforeArchives("bf2editor/", staging, mod));
+    CHECK(!readsBeforeArchives("./", staging, mod));
+    CHECK(!readsBeforeArchives("C:/Game/bf2editor_temp/undergrowth_12/", "", ""));
+}
 
 // Packing a level (Framework/LevelPacker, ZipWriter): the stock split rule on sample paths, and an archive
 // written and read back through minizip's unzip - the reader behind the game's archives.
@@ -5613,6 +5630,7 @@ int main()
     checkSettings();
     checkShortcuts();
     checkLevelPacking();
+    checkEditorReadOrder();
     checkUndergrowthConfig();
     checkUndergrowthData();
     checkUndergrowthAtlas();

@@ -5,6 +5,9 @@
 #include "FileManager.h"
 
 #include "ZipArchive.h"             // the concrete archive - mountArchive/unmountArchive cast to it
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "EditorReadOrder.h"
+#endif
 
 #include "../../Core/Debug.h"
 #include "../../Core/StringUtil.h"
@@ -31,11 +34,11 @@ typedef std::vector<IArchive*>::const_iterator ArcIter;
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 std::string editorLooseRoot;
+std::string editorStagingRoot;
 
 static bool readBeforeArchives(const std::string& searchPath)
 {
-    return !editorLooseRoot.empty() && compareIgnoreCase(searchPath.c_str(), editorLooseRoot.c_str(),
-                                                         static_cast<int>(editorLooseRoot.size())) == 0;
+    return readsBeforeArchives(searchPath, editorStagingRoot, editorLooseRoot);
 }
 #endif
 
