@@ -107,6 +107,8 @@ bool EditSession::packLevel(const std::string& modFolder, std::string& result)
                   report.ownArchives, static_cast<unsigned>(report.skipped.size()),
                   report.modRules ? "the mod's archive_filters.ini" : "Project Reality's");
     result = text + std::string(destination);
+    if (!report.gameplayLayer)
+        result += "; the level has no gameplay layer: the game cannot start it before one is added";
     logLine(LogLevel::Info, "pack: %s", result.c_str());
     for (size_t i = 0; i < report.skipped.size(); ++i)
         logLine(LogLevel::Info, "pack: not packed: %s", report.skipped[i].c_str());
@@ -208,6 +210,7 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
         result = "bad level folder";
         return false;
     }
+    settings.gameModes = modGameplayFilters(m_modFolder.substr(m_modFolder.find_last_of("/\\") + 1)).modes;
     // The retail editor's default content, as its new level copies it.
     NewLevelContent content;
     const std::string defaults = "bf2editor/Content/Terrain/";
@@ -246,15 +249,14 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
             result += "; not opened: " + refused + " (+loadLevel " + name + ")";
             return true;
         }
-        // On the new level's one gameplay layer.
         m_relaunchMode = "gpm_cq";
         m_relaunchSize = 16;
         m_relaunchLevel = name;
         m_relaunchMod.clear();
-        result += "; it opens (gpm_cq 16) once the changes are saved or discarded";
+        result += "; it opens once the changes are saved or discarded";
     }
     else
-        result += "; its one gameplay layer is gpm_cq 16 (+loadLevel " + name + " +gameMode gpm_cq opens it)";
+        result += " (+loadLevel " + name + " opens it)";
     return true;
 }
 

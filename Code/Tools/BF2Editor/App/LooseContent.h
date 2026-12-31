@@ -22,6 +22,11 @@ void installLooseContent(const std::string& modDirectory);
 // Objects). When one of them has its unpacked folder beside it (Levels/<name>/Objects), the level folder is searched
 // after the mod's until forgetLevelFolder().
 void searchLevelFolder(const std::string& levelPath);
+// A new level has no gameplay layer, and GameLogic::load stops the program without one: makes an empty one for the game
+// mode in a staging folder and searches it, until forgetLevelFolder(). False with `error` when it cannot be made.
+bool searchEmptyLayer(const std::string& levelPath, const std::string& gameMode, std::string& error);
+// Whether the open level's gameplay layer is that empty one.
+bool onEmptyLayer();
 void forgetLevelFolder();
 
 // Where a save of the content file `path` goes: the level's own folder when it is read from there, else the write path.

@@ -317,6 +317,10 @@ bool packLevel(const std::string& source, const std::string& destination, LevelP
         if (mounted)
             own.push_back(&found[i]);
         const LevelArchive archive = levelArchiveFor(found[i].relative, rules);
+        const std::string name = lowered(found[i].relative), layer = "/gameplayobjects.con";
+        if (name.compare(0, 10, "gamemodes/") == 0 && name.size() > layer.size()
+            && name.compare(name.size() - layer.size(), layer.size(), layer) == 0)
+            report.gameplayLayer = true;
         if (archive == LevelArchive::Client)
             client.push_back(&found[i]);
         else if (archive == LevelArchive::Server)

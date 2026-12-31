@@ -441,7 +441,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     else
         gameMode = askedGameMode;
     // GameLogic::load probes GameModes/<mode>/{16,32,64,128}/GamePlayObjects.con and treats "none" as
-    // fatal (a severity-6 Debug: exit). The editor asks the same question first and refuses instead.
+    // fatal (a severity-6 Debug: exit). The editor asks the same question first and gives such a level an empty one.
     static const int kSizes[] = { 16, 32, 64, 128 };
     std::string layers;
     for (size_t i = 0; i < sizeof(kSizes) / sizeof(kSizes[0]); ++i)
@@ -451,15 +451,22 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
         if (io::fileManager->fileExists(path + "GameModes/" + gameMode + "/" + size + "/GamePlayObjects.con"))
             layers += (layers.empty() ? "" : ", ") + std::string(size);
     }
-    if (layers.empty())
-    {
-        logLine(LogLevel::Error, "level: %s has no %s gameplay layer (GameModes/%s/<size>/GamePlayObjects.con)",
-                name.c_str(), gameMode.c_str(), gameMode.c_str());
-        return false;
-    }
-    logLine(LogLevel::Info, "level: %s layers for %s: %s", gameMode.c_str(), name.c_str(), layers.c_str());
     if (!ensureGameObjects())
         return false;
+    if (layers.empty())
+    {
+        std::string error;
+        if (!searchEmptyLayer(path, gameMode, error))
+        {
+            logLine(LogLevel::Error, "level: %s has no gameplay layer, and an empty one to open it on: %s", name.c_str(),
+                    error.c_str());
+            return false;
+        }
+        logLine(LogLevel::Info, "level: %s has no gameplay layer yet; the game cannot start it before a layer is added",
+                name.c_str());
+    }
+    else
+        logLine(LogLevel::Info, "level: %s layers for %s: %s", gameMode.c_str(), name.c_str(), layers.c_str());
 
     // What both posters establish before GameLogic::load: the settings RendDX9 and the level code
     // read (GSLoadLevel: terrain water, static-mesh lightmaps; GSGameMode / GSMaxNrOfPlayers), and

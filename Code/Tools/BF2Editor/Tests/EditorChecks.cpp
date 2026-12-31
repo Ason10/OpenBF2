@@ -1711,10 +1711,12 @@ void checkLevelPacking()
           && ObjectLibrary::writeTextFile(level + "/other.zip", "z", error));
     LevelPackReport report;
     CHECK(packLevel(level, packed, report, error) && report.clientFiles == 1 && report.serverFiles == 2
-          && report.ownArchives == 2 && report.skipped.size() == 1 && report.skipped[0] == "other.zip");
+          && report.ownArchives == 2 && report.skipped.size() == 1 && report.skipped[0] == "other.zip" && !report.gameplayLayer);
     CHECK(ObjectLibrary::readTextFile(packed + "/objects_client.zip", text, error) && text == "o"
           && ObjectLibrary::readTextFile(packed + "/ClientArchives.con", text, error)
           && !ObjectLibrary::readTextFile(packed + "/other.zip", text, error));
+    CHECK(ObjectLibrary::writeTextFile(level + "/GameModes/gpm_cq/16/GamePlayObjects.con", "rem", error)
+          && packLevel(level, packed, report, error) && report.gameplayLayer);
     removeCheckTree(root);
 }
 
@@ -3866,8 +3868,9 @@ void checkNewLevelFactions(NewLevelSettings settings, const NewLevelContent& con
 // A new level (NewLevel.h): the retail dialog's rules; the files of a small level (256 cells at 1 m, 10 m high, low-res
 // 128) against a stand-in LOD block; and, with BF2_EDITOR_NEWLEVEL_GOLDEN (the retail editor's new level: 1024 cells at
 // 2 m, 25 m high, low-res 256), BF2_EDITOR_TERRAIN_CONTENT (its default content) and the staged Karkand (the LOD block)
-// set, that level built again: every file the retail editor wrote outside its editor maps, byte for byte, except the
-// map description's texts, the lightmap atlas index's comment and the order of the terrain LOD block's indices.
+// set, that level built again: every file the retail editor wrote, by its name, byte for byte, except the map
+// description's texts, the lightmap atlas index's comment and the order of the terrain LOD
+// block's indices.
 void checkNewLevel()
 {
     std::string error;
@@ -3932,8 +3935,20 @@ void checkNewLevel()
         }
         return 0;
     };
-    CHECK(files.size() == 46u && file("GameModes/gpm_cq/16/GamePlayObjects.con")
-          && file("GameModes/gpm_cq/16/GamePlayObjects.con")->compare(0, 4, "rem ") == 0);
+    CHECK(files.size() == 53u);
+    for (size_t i = 0; i < files.size(); ++i)
+        CHECK(files[i].path.compare(0, 10, "GameModes/") != 0 && files[i].path != "StaticObjects.con");
+    const std::string* editorColormap = file("Editor/Colormaps/tx01x01.dds");
+    CHECK(editorColormap && editorColormap->size() == 128u + 512u * 512u * 4u && headerWord(*editorColormap, 8) == 0x1007u
+          && headerWord(*editorColormap, 128) == 0xFFCFCFC0u && headerWord(*editorColormap, 128 + 64 * 4) == 0xFFF0F0E9u);
+    CHECK(file("Editor/Detailmaps/tx00x01_1.dds") && *file("Editor/Detailmaps/tx00x01_1.dds") == "detail 1");
+    small.gameModes = { "gpm_cq", "gpm_other" };
+    std::vector<NewLevelFile> otherModes;
+    CHECK(buildNewLevel(small, content, lod, otherModes, error));
+    for (size_t i = 0; i < otherModes.size(); ++i)
+        if (otherModes[i].path == "Info/Small.desc")
+            CHECK(otherModes[i].bytes->find("<mode type=\"gpm_other\">") != std::string::npos
+                  && otherModes[i].bytes->find("gpm_sl") == std::string::npos);
     const std::string* primary = file("HeightmapPrimary.raw");
     CHECK(primary && primary->size() == 257u * 257u * 2u && (*primary)[0] == '\xA0' && (*primary)[1] == '\x0F'
           && primary->substr(0, 2) == primary->substr(primary->size() - 2));
@@ -3945,18 +3960,16 @@ void checkNewLevel()
     CHECK(heightdata && heightdata->find("heightmapcluster.setHeightmapSize 256\r\n") != std::string::npos
           && heightdata->find("heightmap.setScale 2/0.64/2\r\nheightmap.setBitResolution 8\r\n") != std::string::npos
           && heightdata->find("Levels/Small/HeightmapSecondary_L1U1.raw\r\n") != std::string::npos);
-    const std::string* sky = file("Sky.con");
+    const std::string* sky = file("sky.con");
     CHECK(sky && sky->find("Levels/Small/groundhemi 0.000000/0.000000/0.000000 256.000000 500.000000\r\n")
                      != std::string::npos);
-    CHECK(file("Colormaps/tx01x00.dds") && *file("Colormaps/tx01x00.dds") == "colormap"
-          && file("Detailmaps/tx00x01_2.dds") && *file("Detailmaps/tx00x01_2.dds") == "detail 2"
-          && file("SimpleShadowmapio.raw") && *file("SimpleShadowmapio.raw") == "shadow" && !file("Colormaps/tx02x00.dds"));
+    CHECK(file("Colormaps/Tx01x00.dds") && *file("Colormaps/Tx01x00.dds") == "colormap"
+          && file("Detailmaps/Tx00x01_2.dds") && *file("Detailmaps/Tx00x01_2.dds") == "detail 2"
+          && file("SimpleShadowmapio.raw") && *file("SimpleShadowmapio.raw") == "shadow" && !file("Colormaps/Tx02x00.dds"));
     const std::string* lightmap = file("Lightmaps/tx01x01.dds");
     CHECK(lightmap && lightmap->size() == 128u + 512u * 512u * 4u && headerWord(*lightmap, 8) == 0x1007u
           && headerWord(*lightmap, 80) == 0x41u && headerWord(*lightmap, 108) == 0x1002u
           && headerWord(*lightmap, 128) == 0xFFFFFFFFu);
-    const std::string* lowDetail = file("LowDetailmaps/tx00x00.dds");
-    CHECK(lowDetail && lowDetail->size() == 43832u && headerWord(*lowDetail, 8) == 0xA1007u);
     TerrainRawFile raw;
     const std::string* compiled = file("terraindata.raw");
     CHECK(compiled && raw.parse(*compiled, error));
@@ -3986,9 +3999,9 @@ void checkNewLevel()
         RemoveDirectoryA((other + ".tmp").c_str());
         for (size_t i = 0; i < files.size(); ++i)
             DeleteFileA((target + "/" + files[i].path).c_str());
-        static const char* const kFolders[] = { "Lightmaps/Objects", "Lightmaps", "LowDetailmaps", "Detailmaps",
-                                                "Colormaps", "Editor", "Info", "Hud/Minimap", "Hud",
-                                                "GameModes/gpm_cq/16", "GameModes/gpm_cq", "GameModes" };
+        static const char* const kFolders[] = { "Lightmaps/Objects", "Lightmaps", "Detailmaps", "Colormaps",
+                                                "Editor/Colormaps", "Editor/Detailmaps", "Editor", "Info",
+                                                "Hud/Minimap", "Hud" };
         for (size_t i = 0; i < sizeof(kFolders) / sizeof(kFolders[0]); ++i)
             RemoveDirectoryA((target + "/" + kFolders[i]).c_str());
         RemoveDirectoryA(target.c_str());
@@ -4043,17 +4056,9 @@ void checkNewLevel()
     for (size_t i = 0; i < files.size(); ++i)
     {
         const NewLevelFile& f = files[i];
-        std::string lowered = f.path;
-        std::transform(lowered.begin(), lowered.end(), lowered.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        ours.push_back(lowered);
+        ours.push_back(f.path);
         std::string theirs;
         const bool present = readWholeFile(std::string(golden) + "/" + f.path, theirs);
-        if (f.path.compare(0, 14, "LowDetailmaps/") == 0 || f.path.compare(0, 10, "GameModes/") == 0)
-        {
-            if (present)
-                differing += " " + f.path + " (the retail editor wrote none)";
-            continue;
-        }
         if (!present)
         {
             differing += " " + f.path + " (not in the retail level)";
@@ -4091,7 +4096,7 @@ void checkNewLevel()
         else
             differing += " " + f.path;
     }
-    // Every file of the retail level is ours too, except the editor maps (left to the editor's first terrain save).
+    // Every file of the retail level is ours too, by the same name.
     std::string missing;
     int retailFiles = 0;
     std::vector<std::string> folders(1, std::string());
@@ -4108,12 +4113,10 @@ void checkNewLevel()
             const std::string name = found.cFileName;
             if (name == "." || name == "..")
                 continue;
-            std::string path = folder + name;
-            std::transform(path.begin(), path.end(), path.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            const std::string path = folder + name;
             if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
             {
-                if (path != "editor/colormaps" && path != "editor/detailmaps")
-                    folders.push_back(path + "/");
+                folders.push_back(path + "/");
                 continue;
             }
             ++retailFiles;
@@ -4124,10 +4127,8 @@ void checkNewLevel()
     }
     if (!differing.empty() || !missing.empty())
         std::printf("[new level] differing:%s; missing:%s\n", differing.c_str(), missing.c_str());
-    CHECK(differing.empty() && missing.empty() && retailFiles == 281 && files.size() == 346u);
-    std::printf("[new level] the retail editor's new level built again: %d of its %d files (outside the editor maps) "
-                "the same; %u files with the low-detail maps and the gameplay layer\n", same, retailFiles,
-                static_cast<unsigned>(files.size()));
+    CHECK(differing.empty() && missing.empty() && retailFiles == 473 && files.size() == 473u);
+    std::printf("[new level] the retail editor's new level built again: %d of its %d files the same\n", same, retailFiles);
 }
 
 // A DDS image (DdsImage.h): 16-bit R5G6B5 by its masks, a DXT1 block, the A8R8G8B8 writer read back, the bilinear scale,

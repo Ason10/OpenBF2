@@ -47,8 +47,9 @@ struct LevelPackReport
     unsigned long long       serverBytes;
     std::vector<std::string> skipped;           // not packed, as relative paths
     bool                     modRules;          // the mod's archive_filters.ini, not Project Reality's rules
+    bool                     gameplayLayer;     // packed at least one; the game cannot start a level without
     LevelPackReport() : clientFiles(0), serverFiles(0), infoFiles(0), ownArchives(0), clientBytes(0), serverBytes(0),
-                        modRules(false) {}
+                        modRules(false), gameplayLayer(false) {}
 };
 
 // Packs the loose level folder `source` into the level folder `destination` (both absolute, each the

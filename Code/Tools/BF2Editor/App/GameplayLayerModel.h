@@ -20,6 +20,9 @@ namespace bf2editor
 
 class SavePlan;
 
+// The mod's filters: the retail editor's LayerInit.con beside the game, else stock bf2's.
+GameplayFilters modGameplayFilters(const std::string& mod);
+
 class GameplayLayerModel
 {
 public:

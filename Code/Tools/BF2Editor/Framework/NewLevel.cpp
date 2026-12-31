@@ -62,9 +62,9 @@ int clusterSector(float v, float size)
     return sector;
 }
 
-// An uncompressed A8R8G8B8 texture with one level in the header the retail editor's saves write (no pitch, no mip
-// count, the alpha cap), every texel `value`.
-std::string flatTexture(int width, int height, unsigned value)
+// `image` as an uncompressed A8R8G8B8 texture with one level in the header the retail editor's saves write (no pitch, no
+// mip count, the alpha cap).
+std::string editorTexture(const DdsImage& image)
 {
     unsigned char header[128];
     std::memset(header, 0, sizeof(header));
@@ -77,8 +77,8 @@ std::string flatTexture(int width, int height, unsigned value)
     };
     put(4, 124);
     put(8, 0x1007u);                                // caps, height, width, pixel format
-    put(12, static_cast<unsigned>(height));
-    put(16, static_cast<unsigned>(width));
+    put(12, static_cast<unsigned>(image.height));
+    put(16, static_cast<unsigned>(image.width));
     put(76, 32);
     put(80, 0x41u);                                 // RGB with alpha
     put(88, 32);
@@ -88,12 +88,48 @@ std::string flatTexture(int width, int height, unsigned value)
     put(104, 0xFF000000u);
     put(108, 0x1002u);                              // a texture with alpha
     std::string out(reinterpret_cast<const char*>(header), sizeof(header));
-    const char texel[4] = { static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16),
-                            static_cast<char>(value >> 24) };
-    out.reserve(out.size() + static_cast<size_t>(width) * height * 4);
-    for (int i = 0; i < width * height; ++i)
+    out.reserve(out.size() + image.pixels.size() * 4);
+    for (size_t i = 0; i < image.pixels.size(); ++i)
+    {
+        const unsigned v = image.pixels[i];
+        const char texel[4] = { static_cast<char>(v), static_cast<char>(v >> 8), static_cast<char>(v >> 16),
+                                static_cast<char>(v >> 24) };
         out.append(texel, 4);
+    }
     return out;
+}
+
+// Every texel `value`.
+std::string flatTexture(int width, int height, unsigned value)
+{
+    DdsImage image;
+    image.width = width;
+    image.height = height;
+    image.pixels.assign(static_cast<size_t>(width) * height, value);
+    return editorTexture(image);
+}
+
+// What the retail editor gives a patch without a colormap (the renderer's checkerboardFill), as its save writes it: cells
+// of an eighth of the texture and one texel, in D3DX's dither pattern as its file holds it.
+std::string checkerTexture(int size)
+{
+    static const float kColours[2][3] = { { 0.81f, 0.81f, 0.75f }, { 0.94f, 0.94f, 0.91f } };
+    static const float kDither[16] = { 0.97f, 0.6f, 0.8f, 0.4f, 0.6f, 0.1f, 0.6f, 0.1f,
+                                       0.8f,  0.1f, 0.8f, 0.4f, 0.6f, 0.1f, 0.6f, 0.1f };
+    const int cell = size / 8 + 1;
+    DdsImage image;
+    image.width = image.height = size;
+    image.pixels.reserve(static_cast<size_t>(size) * size);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x)
+        {
+            const float* const colour = kColours[((x + 1) / cell + (y + 1) / cell) & 1];
+            unsigned value = 0xFFu;
+            for (int k = 0; k < 3; ++k)
+                value = value << 8 | static_cast<unsigned>(colour[k] * 255.0f + kDither[y % 4 * 4 + x % 4]);
+            image.pixels.push_back(value);
+        }
+    return editorTexture(image);
 }
 
 std::string heightdataScript(const NewLevelSettings& s)
@@ -460,10 +496,9 @@ std::string mapDescription(const NewLevelSettings& s)
         "\t<music> common/sound/menu/music/load_MEC_music.ogg </music>",
         "\t<modes>",
     };
-    static const char* const kModes[] = { "gpm_cq", "gpm_sl", "gpm_coop", "sp1", "sp2", "sp3" };
-    for (size_t i = 0; i < sizeof(kModes) / sizeof(kModes[0]); ++i)
+    for (size_t i = 0; i < s.gameModes.size(); ++i)
     {
-        t.push_back(std::string("\t\t<mode type=\"") + kModes[i] + "\">");
+        t.push_back("\t\t<mode type=\"" + s.gameModes[i] + "\">");
         t.push_back("\t\t\t<maptype ai=\"1\" players=\"16\" type=\"doubleassault\" "
                     "locid=\"GAMEMODE_DESCRIPTION_doubleassault\">Game mode description.</maptype>");
         t.push_back("\t\t\t<maptype players=\"32\" type=\"headon\" locid=\"GAMEMODE_DESCRIPTION_headon\">Game mode "
@@ -614,13 +649,12 @@ bool buildNewLevel(const NewLevelSettings& s, const NewLevelContent& content, co
     add("Init.con", shared(initScript(s)));
     if (s.coop)
         add("init_sp.con", shared(coopScript(s)));
-    add("Sky.con", shared(skyScript(s)));
+    add("sky.con", shared(skyScript(s)));
     add("Water.con", shared(waterScript()));
     add("Editor/TerrainLight.con", shared(terrainLightScript()));
     add("Info/" + s.name + ".desc", shared(mapDescription(s)));
     add("Lightmaps/Objects/LightmapAtlas.tai",
         shared("# texture file, atlas file, atlas index, u offset, v offset, width, height\r\n"));
-    add("GameModes/gpm_cq/16/GamePlayObjects.con", shared("rem *** Generated by BF2Editor ***\r\n"));
 
     // The heightmaps, flat at the default height: the primary 16-bit with its material grid (material 0), the eight
     // surrounding maps 8-bit.
@@ -710,27 +744,26 @@ bool buildNewLevel(const NewLevelSettings& s, const NewLevelContent& content, co
         return false;
     add("terraindata.raw", shared(compiled.render()));
 
-    // The patch textures: the retail defaults copied, white lightmaps, black low-detail maps; the level's hemi map,
-    // HUD maps and shadow maps.
+    // The patch textures: the retail defaults copied, for the game and for the editor, and white lightmaps; the
+    // level's hemi map, HUD maps and shadow maps.
     const auto colormap = shared(content.colormap);
     const auto detail1 = shared(content.detailmap1);
     const auto detail2 = shared(content.detailmap2);
     const auto lightmap = shared(flatTexture(512, 512, 0xFFFFFFFFu));
-    DdsImage black;
-    black.width = black.height = 256;
-    black.pixels.assign(256 * 256, 0u);
-    const auto lowDetail = shared(encodeDxt1(black, true));
+    const auto editorColormap = shared(checkerTexture(static_cast<int>(templ.colormapSize)));
     for (int x = 0; x < count; ++x)
     {
         for (int z = 0; z < count; ++z)
         {
             char name[16];
-            std::snprintf(name, sizeof(name), "tx%02dx%02d", x, z);
-            add(std::string("Colormaps/") + name + ".dds", colormap);
-            add(std::string("Detailmaps/") + name + "_1.dds", detail1);
-            add(std::string("Detailmaps/") + name + "_2.dds", detail2);
-            add(std::string("Lightmaps/") + name + ".dds", lightmap);
-            add(std::string("LowDetailmaps/") + name + ".dds", lowDetail);
+            std::snprintf(name, sizeof(name), "x%02dx%02d", x, z);
+            add(std::string("Colormaps/T") + name + ".dds", colormap);
+            add(std::string("Detailmaps/T") + name + "_1.dds", detail1);
+            add(std::string("Detailmaps/T") + name + "_2.dds", detail2);
+            add(std::string("Lightmaps/t") + name + ".dds", lightmap);
+            add(std::string("Editor/Colormaps/t") + name + ".dds", editorColormap);
+            add(std::string("Editor/Detailmaps/t") + name + "_1.dds", detail1);
+            add(std::string("Editor/Detailmaps/t") + name + "_2.dds", detail2);
         }
     }
     add("groundhemi.dds", shared(flatTexture(8, 8, 0xFFFFFFFFu)));

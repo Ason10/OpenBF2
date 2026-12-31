@@ -1,20 +1,17 @@
 // A new level as the retail editor's terrain editor makes one ("Create new terrain" and the save it forces): flat
 // heightmaps at the default height - the primary 16-bit at a vertical scale of 0.0025, eight unmodified 8-bit
 // surrounding heightmaps at 0.64 -, the level's scripts in the retail writers' text, the retail default colormap and
-// detail maps copied for every patch, white terrain lightmaps, the HUD map and shadow map defaults, and the compiled
-// terrain. Built differently from retail: Sky.con keeps the casing Init.con runs it by (retail wrote sky.con), the map
-// description and the lightmap atlas index carry our own placeholder text, the patch textures keep the stock lowercase
-// names (retail wrote Tx..), the editor maps are left to the editor's first terrain save, and every patch gets its
-// low-detail map (black: no layer has a low-detail type), which the retail save's texture tool did not write. Added:
-// an empty conquest gameplay layer for 16 players (GameModes/gpm_cq/16/GamePlayObjects.con), without which the game's
-// level load - and this editor's, which goes through it - refuses the level; the retail editor opened its new level
-// through Init.con's editor branch instead and left the layers to its layer panel.
+// detail maps copied for every patch, the checkered editor colormaps, white terrain lightmaps, the HUD map and shadow map
+// defaults, and the compiled terrain. Built differently from retail: the map description and the lightmap atlas index
+// carry our own placeholder text. As in retail there is no gameplay layer: the layer panel makes the first one, and the
+// game cannot start the level before.
 // Engine-free: the caller supplies the default content and another level's terraindata.raw for the terrain LOD block.
 // Editor-only code.
 #ifndef BF2EDITOR_FRAMEWORK_NEWLEVEL_H
 #define BF2EDITOR_FRAMEWORK_NEWLEVEL_H
 
 #include "Framework/EditorConfig.h"
+#include "Framework/GameplayLayers.h"
 #include "Framework/TerrainRawFile.h"
 
 #include <memory>
@@ -35,6 +32,8 @@ struct NewLevelSettings
     // [CHOSEN, not recovered] A mod with shared faction scripts (Factions/faction_init.con, as Project Reality has):
     // Init.con runs them for the two teams in place of the retail names, flags and kits. Empty for the retail text.
     std::string factions[2];
+    // The map description's game modes: the mod's layer filters, else stock bf2's.
+    std::vector<std::string> gameModes = GameplayFilters::defaults().modes;
     bool        lockDistances = false;  // the mod has the shared script that caps lock distances to the view distance
     bool        coop = false;           // co-op on 64 players runs init_sp.con, with the factions' "_sp" variants
 

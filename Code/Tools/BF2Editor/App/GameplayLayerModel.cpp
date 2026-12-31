@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "App/GameplayLayerModel.h"
 
+#include "App/LooseContent.h"
 #include "Framework/EditorLog.h"
 #include "Framework/SavePlan.h"
 
@@ -104,16 +105,21 @@ int GameplayLayerModel::freeLayerId() const
     return -1;
 }
 
+GameplayFilters modGameplayFilters(const std::string& mod)
+{
+    std::string init;
+    GameplayFilters filters = GameplayFilters::defaults();
+    if (readWhole("bf2editor/mods/" + mod + "/LayerInit.con", init) && !filters.parse(init))
+        filters = GameplayFilters::defaults();
+    return filters;
+}
+
 bool GameplayLayerModel::open(const std::string& levelDirectory, const std::string& mod, const std::string& gameMode,
                               int layerSize, std::string& report)
 {
     close();
     m_levelDirectory = levelDirectory;
-    // The mod's filters: the retail editor's LayerInit.con beside the game, else stock bf2's.
-    std::string init;
-    m_filters = GameplayFilters::defaults();
-    if (readWhole("bf2editor/mods/" + mod + "/LayerInit.con", init) && !m_filters.parse(init))
-        m_filters = GameplayFilters::defaults();
+    m_filters = modGameplayFilters(mod);
     // The game-mode files on disk ("gamemodes" in stock levels).
     std::vector<GameplayBucket> buckets;
     const std::string modes = childOnDisk(levelDirectory, "GameModes");
@@ -185,7 +191,7 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
     importBuckets(buckets, m_filters, imported);
     m_notes = imported.notes;
     m_unmanaged = imported.unmanaged;
-    bool loadedKept = false;
+    bool loadedKept = onEmptyLayer();
     for (size_t i = 0; i < imported.managed.size(); ++i)
         loadedKept = loadedKept || (_stricmp(imported.managed[i].first.c_str(), gameMode.c_str()) == 0
                                     && imported.managed[i].second == sizeText);
