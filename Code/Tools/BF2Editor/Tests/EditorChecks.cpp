@@ -1892,9 +1892,13 @@ void checkUndergrowthData()
     UndergrowthType reed;
     reed.name = "reed";
     config.materials[1].types.push_back(reed);
-    CHECK(make(place));
+    // With neither: crossed quads with the default texture.
+    CHECK(UndergrowthData::texturesOf(config) == std::vector<std::string>({ "default", "green" }));
+    CHECK(!make(place) && missing == std::vector<std::string>(1, "the type reed of reeds needs default.dds"));
     const std::string empty = data.render();
-    CHECK(UndergrowthData::texturesOf(config) == std::vector<std::string>(1, "green"));
+    const size_t cross = 8 * 24 + 12 * 2;
+    CHECK(make([&](const std::string& texture, UndergrowthData::AtlasRect& rect) { return texture == "default" || place(texture, rect); })
+          && data.render().size() == empty.size() + cross);
     config.materials[1].types[0].mesh = "leaf";
     CHECK(UndergrowthData::texturesOf(config) == std::vector<std::string>({ "green", "leaf" }));
     config.materials[1].types[0].texture = "GREEN";
@@ -1903,9 +1907,15 @@ void checkUndergrowthData()
     CHECK(make(place) && data.render().size() == empty.size() + 9 + 3 * 24 + 6 * 2);
     const std::string leaf = data.render();
     const short corner[2] = { static_cast<short>(0.75f * 32767.0f), 32767 };
-    CHECK(leaf.find(real(1.0f) + real(0.0f) + real(-0.0f) + std::string(reinterpret_cast<const char*>(corner), 4)) != std::string::npos);
+    CHECK(leaf.find(real(1.0f) + real(0.0f) + real(0.0f) + std::string(reinterpret_cast<const char*>(corner), 4)) != std::string::npos);
     config.materials[1].types[0].mesh.clear();
-    CHECK(make(place) && data.render().size() == empty.size() + 5 + 8 * 24 + 12 * 2);
+    CHECK(make(place) && data.render().size() == empty.size() + 5 + cross);
+    // A point written with 0 and with -0 is one point.
+    const std::string whole = meshes;
+    meshes += "v -0.0 0 -0.0\nf 4/1/1 2/2/1 3/3/1\n";
+    config.materials[1].types[0].mesh = "leaf";
+    CHECK(make(place) && data.render().size() == empty.size() + 9 + 3 * 24 + 9 * 2);
+    meshes = whole;
     // A mesh file that is broken half way leaves nothing of itself.
     meshes += "f 1/1/1 2/2/1 9/9/1\n";
     config.materials[1].types[0].mesh = "leaf";

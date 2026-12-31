@@ -364,7 +364,7 @@ bool EditSession::removeUndergrowthMaterial(int id, std::string& result)
     return recordUndergrowthConfig(before, label, result);
 }
 
-// The type starts empty, with the engine's own values: it grows once it has a mesh or a texture.
+// The type starts with the engine's own values: until it has a mesh or a texture, two crossed quads with the default one.
 bool EditSession::addUndergrowthType(int id, const std::string& type, std::string& result)
 {
     if (!loadEditableUndergrowth(result) || !validGrowthName(type, result))

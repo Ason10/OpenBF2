@@ -34,10 +34,9 @@ public:
     typedef std::function<bool(const std::string& mesh, std::string& text)> ReadMesh;
 
     // The materials, types and values of `config`, every shape made again: from the mesh's .obj, or as two crossed quads
-    // without a mesh. A type with neither a mesh nor a texture has no vertices and grows nothing. Without its .obj a mesh
-    // is taken from `level`, the file as the level has it, moved from where the texture `was` to where it `is`. `missing`
-    // gets a line for each texture and mesh a type needs and nothing has, and that type no vertices; `bare` the line
-    // instead when the mesh had no vertices in the level already.
+    // without a mesh. Without its .obj a mesh is taken from `level`, the file as the level has it, moved from where the
+    // texture `was` to where it `is`. `missing` gets a line for each texture and mesh a type needs and nothing has, and that
+    // type no vertices; `bare` the line instead when the mesh had no vertices in the level already.
     void make(const UndergrowthConfig& config, const UndergrowthData& level, const FindTexture& was, const FindTexture& is,
               const ReadMesh& readMesh, std::vector<std::string>& missing, std::vector<std::string>& bare);
 
@@ -47,7 +46,7 @@ public:
     // The first material or type of the file that `config` does not have, for a message: make() would drop it. "" for none.
     std::string notIn(const UndergrowthConfig& config) const;
 
-    // The texture a type is drawn with: without one of its own, the texture named as its mesh. "" with neither.
+    // The texture a type is drawn with: without one of its own, the texture named as its mesh, or "default" with neither.
     static std::string textureOf(const UndergrowthType& type);
 
 private:

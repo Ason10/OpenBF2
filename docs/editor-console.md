@@ -400,10 +400,11 @@ EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z>
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
               | addMaterial <name> <id> | removeMaterial <id> | addType <id> <type> | removeType <id> <type>
               (Undergrowth.cfg, and Undergrowth.dat, which the game reads the plants from; applyConfig <id>
-              <before|after> is the replay). The view grows each of these edits at once. A new type is empty and
-              grows once it has a mesh or a texture: type keys mesh and texture take the name of a file in
-              bf2editor/Content/Terrain/Undergrowth (.obj, .dds) without its extension, or - for none; without a
-              mesh the type is two crossed quads of crossSize <width/height>. Each of these edits makes
+              <before|after> is the replay). The view grows each of these edits at once. A new type has no mesh and no
+              texture: type keys mesh and texture take the name of a file in bf2editor/Content/Terrain/Undergrowth
+              (.obj, .dds) without its extension, or - for none; without a
+              mesh the type is two crossed quads of crossSize <width/height>, and with neither they have the texture
+              default.dds, as in the game. Each of these edits makes
               UndergrowthAtlas and Undergrowth.dat again for all plants, from those files; one that is missing is
               taken from the level's own atlas or Undergrowth.dat. An edit that asks for a file neither has is
               refused. While a plant the level had already lacks one, the save leaves the atlas, Undergrowth.dat and

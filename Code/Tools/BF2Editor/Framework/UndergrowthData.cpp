@@ -91,7 +91,11 @@ void appendBlock(std::string& out, const std::string& bytes, size_t itemSize)
 std::string vertexBytes(const float position[3], float u, float v)
 {
     std::string out;
-    append(out, position, 12);
+    for (int i = 0; i < 3; ++i)
+    {
+        const float value = position[i] == 0.0f ? 0.0f : position[i];     // equal points are found by their bytes: no -0
+        append(out, &value, 4);
+    }
     const short coordinates[2] = { static_cast<short>(u * 32767.0f), static_cast<short>(v * 32767.0f) };
     append(out, coordinates, 4);
     out.resize(kVertexSize, '\0');
@@ -192,7 +196,7 @@ std::string UndergrowthData::render() const
 
 std::string UndergrowthData::textureOf(const UndergrowthType& type)
 {
-    return type.texture.empty() ? type.mesh : type.texture;
+    return !type.texture.empty() ? type.texture : !type.mesh.empty() ? type.mesh : "default";
 }
 
 void UndergrowthData::make(const UndergrowthConfig& config, const UndergrowthData& level, const FindTexture& was,
@@ -225,22 +229,19 @@ void UndergrowthData::make(const UndergrowthConfig& config, const UndergrowthDat
 
             const std::string texture = textureOf(source), needs = "the type " + source.name + " of " + from.name + " needs ";
             AtlasRect rect;
-            const bool placed = texture.empty() || is(texture, rect);
+            const bool placed = is(texture, rect);
             if (!placed)
                 missing.push_back(needs + texture + ".dds");
             std::string text, ignored;
-            bool shaped = false;
+            bool shaped = true;
             if (!source.mesh.empty())
             {
                 shaped = (readMesh(source.mesh, text) && bakeMesh(type, text, rect, ignored)) || level.shapeOf(source, was, rect, type);
                 if (!shaped)
                     (level.growsNothing(source) ? bare : missing).push_back(needs + source.mesh + ".obj");
             }
-            else if (!texture.empty())
-            {
+            else
                 bakeCross(type, rect);
-                shaped = true;
-            }
             if (!placed || !shaped)
             {
                 type.vertices.clear();
@@ -260,8 +261,7 @@ std::vector<std::string> UndergrowthData::texturesOf(const UndergrowthConfig& co
     std::vector<std::string> textures;
     for (size_t m = 0; m < config.materials.size(); ++m)
         for (size_t t = 0; t < config.materials[m].types.size(); ++t)
-            if (!textureOf(config.materials[m].types[t]).empty())
-                textures.push_back(textureOf(config.materials[m].types[t]));
+            textures.push_back(textureOf(config.materials[m].types[t]));
     std::stable_sort(textures.begin(), textures.end(),
                      [](const std::string& a, const std::string& b) { return _stricmp(a.c_str(), b.c_str()) < 0; });
     textures.erase(std::unique(textures.begin(), textures.end(), sameName), textures.end());
