@@ -1040,13 +1040,15 @@ void TerrainEditable::drawWaterOverVisiblePatches()
     for (int i = 0; i < m_patchCount * m_patchCount && m_waterObjectRingCursor < kWaterObjects; ++i)
     {
         QuadPatchEditable* const patch = m_editablePatches[i];
-        if (seaLevel < patch->minHeight || !patch->isVisible(frustum))
+        if (seaLevel < patch->minHeight)
             continue;
         const float x0 = static_cast<float>(patch->worldX) * m_primaryWorldScale.x;
         const float z0 = static_cast<float>(patch->worldZ) * m_primaryWorldScale.z;
         const float x1 = x0 + static_cast<float>(m_patchSize) * m_primaryWorldScale.x;
         const float z1 = z0 + static_cast<float>(m_patchSize) * m_primaryWorldScale.z;
         const float box[6] = { x0, seaLevel - 0.1f, z0, x1, seaLevel + 0.1f, z1 };
+        if (!terrainFrustumIntersectsBox(frustum, box))
+            continue;
         *reinterpret_cast<dx9rend::Ra::RaShader**>(static_cast<unsigned char*>(m_materialParameters) + 332) =
             pickWaterTechnique(box, camera);
         drawWaterCell(x0, z0, x1, z1, patch->lightmap);
