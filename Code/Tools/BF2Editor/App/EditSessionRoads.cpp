@@ -172,6 +172,10 @@ void EditSession::setActiveSpline(int id, int point)
 
 void EditSession::setActiveSplinePoints(int id, const std::vector<int>& points, int point)
 {
+    // As in the original, a road made active makes its template active.
+    RoadRecord road;
+    if (id != m_activeSpline && m_roads.roadRecord(m_roads.roadOnSpline(id), road))
+        m_activeRoadTemplate = road.templateName;
     m_activeSpline = id;
     m_activeSplinePoint = point;
     m_activeSplinePoints = points;
