@@ -349,10 +349,13 @@ EditorTerrain.compile   (writes the painted maps into the staging folder, then c
               blue those of type 2, as the renderer builds them; halved to 256, DXT1 with mips) and
               their colormaps (DXT1 with mips; the patch drawn from above from its editor colormap with its
               roads built final, as the retail save drew it). Every patch's low-detail map is rebuilt when a layer's
-              low-detail type changed; none while the types are unknown (see EditorGround). The level's
+              low-detail type changed or the level has no low-detail maps yet, as a new level; none while the
+              types are unknown (see EditorGround). The level's
               files are not changed; EditorLevel.save compiles and copies them in whenever the heights,
               the paint or the ground properties changed, with the heightmaps when the heights did.
-              Built differently: only the painted ground changes, in terraindata.raw and in the painted patches'
+              The first compile of a new level, whose terraindata.raw draws no ground, makes every patch and all
+              of its textures.
+              Built differently: after that only the painted ground changes, in terraindata.raw and in the painted patches'
               textures; the rest of a patch stays as the level's files have it (the retail save rewrote them
               all, and the surrounding sectors' low-detail maps, from editor maps a stock level does
               not have) and the textures come from the editor's own encoders, not nvdxt. Where a painted
@@ -394,7 +397,8 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
               none, 1 red, 2 blue of the low-detail map. Added: when no layer has a low-detail type
               (the compiled terrain holds none, and no stock level ships the file), the open recovers
               the types from the level's compiled detail and low-detail maps; when they do not explain
-              the maps closely the types stay unknown and the save keeps the level's low-detail maps)
+              the maps closely the types stay unknown and the save keeps the level's low-detail maps. A level
+              without low-detail maps keeps type 0 for every layer until one is set)
 
 EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z> | erase <x> <z>
               (the density map, Undergrowth.raw; applyChange <id> <before|after> is the replay) |

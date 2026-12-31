@@ -803,7 +803,7 @@ SavePart* EditSession::planRoadColormaps(SavePlan& plan)
     }
     std::vector<std::pair<std::string, std::string> > files;
     std::string note, warning;
-    if (!m_editableTerrain.compileColormaps(m_roads, files, note, warning))
+    if (!m_editableTerrain.compileColormaps(m_roads, false, files, note, warning))
     {
         part.refuse("colormaps under the changed roads NOT saved: " + note);
         return &part;

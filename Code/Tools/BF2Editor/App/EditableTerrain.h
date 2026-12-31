@@ -148,9 +148,9 @@ public:
     // retail save made them: each patch drawn from above from its editor colormap with the roads on it, built final. The
     // editor colormaps stay without roads. In a patch with a road the editor cannot draw (compiled, without an editable
     // road) the new paint goes into the level's own colormap beside the road; when that cannot be done it is kept, and
-    // `warning` says so [CHOSEN, not recovered]. A patch without an editor colormap keeps the game's (retail). `files` as
-    // compileTerrain's.
-    bool compileColormaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files,
+    // `warning` says so [CHOSEN, not recovered]. A patch without an editor colormap keeps the game's (retail). `every`: all
+    // patches, whole. `files` as compileTerrain's.
+    bool compileColormaps(RoadNetwork& roads, bool every, std::vector<std::pair<std::string, std::string> >& files,
                           std::string& result, std::string& warning);
     // After the compiled files were copied into the level: the painted patches start over, and the level's low-detail
     // maps hold the current types.

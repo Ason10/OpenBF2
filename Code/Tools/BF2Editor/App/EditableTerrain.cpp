@@ -1448,7 +1448,8 @@ std::string EditableTerrain::colormapBaseName() const
     return std::string();
 }
 
-bool EditableTerrain::compileColormaps(RoadNetwork& roads, std::vector<std::pair<std::string, std::string> >& files,
+bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
+                                       std::vector<std::pair<std::string, std::string> >& files,
                                        std::string& result, std::string& warning)
 {
     using namespace dice::hfe;
@@ -1468,12 +1469,13 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, std::vector<std::pair
     const std::vector<RoadArea> moved = roads.changedRoadAreas();
     for (int z = -patches / 2; z < patches - patches / 2; ++z)
         for (int x = -patches / 2; x < patches - patches / 2; ++x)
-            for (size_t a = 0; a < moved.size(); ++a)
-                if (touches(moved[a], std::make_pair(x, z)))
-                {
-                    changed.insert(std::make_pair(x, z));
-                    break;
-                }
+        {
+            bool draw = every;
+            for (size_t a = 0; a < moved.size() && !draw; ++a)
+                draw = touches(moved[a], std::make_pair(x, z));
+            if (draw)
+                changed.insert(std::make_pair(x, z));
+        }
     if (colormapBase.empty() || changed.empty())
         return true;
     if (lowered(colormapBase).compare(0, levelPath.size(), lowered(levelPath)) != 0)
@@ -1530,7 +1532,7 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, std::vector<std::pair
         const int gridX = patch.first - patches / 2, gridZ = patch.second - patches / 2;
         const auto encode = [](const DdsImage& image) { return encodeDxt1(image, true); };
         std::string game, texture;
-        if (m_colorReplaced.count(std::make_pair(gridX, gridZ)) || !readEngineFile(file + ".dds", game))
+        if (every || m_colorReplaced.count(std::make_pair(gridX, gridZ)) || !readEngineFile(file + ".dds", game))
             texture = encode(picture);
         else
         {
@@ -1629,6 +1631,11 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         return false;
     }
 
+    // A new level's file draws no ground: its first terrain save compiles every patch, as the retail editor's does.
+    bool first = true;
+    for (size_t p = 0; p < templ.patches.size() && first; ++p)
+        first = templ.patches[p].layers.empty();
+
     // The weights: the staged editor detail maps <detail base with /Editor><XXxZZ>_1 and _2; layer 3k + c is byte c of
     // map k's texels, as QuadPatchEditable::importLayer reads them. A patch without a map has no weight in its layers.
     std::string detailBase;
@@ -1687,7 +1694,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     primary->getSize(sizeX, sizeZ);
     source.heightmapSize = sizeX;
     source.weightSize = kEditorDetailmapSize;
-    source.heightBefore = [&saved](float x, float z) { return saved.savedHeight(x, z); };
+    if (!first)
+        source.heightBefore = [&saved](float x, float z) { return saved.savedHeight(x, z); };
     source.seaWaterLevelBefore = saved.savedSeaLevel();
     source.painted = [this, &templ](int patch) {
         return m_detailPainted.count(std::make_pair(templ.patches[patch].gridX, templ.patches[patch].gridZ)) != 0;
@@ -1785,7 +1793,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     }
     files.push_back(std::make_pair(rawPath, std::string("terraindata.raw")));
 
-    // The game textures of the painted patches, changed where the paint is; the others keep theirs. A detail map is
+    // The game textures of the painted patches (a new level's first save: of all), changed where the paint is; the
+    // others keep theirs. A detail map is
     // written when one of its three layers has triangles, R5G6B5 when the patch draws a layer above 2 and DXT1
     // otherwise, from the editor detail map halved by the box filter, without mips (the retail writer's nvdxt
     // settings). The colormaps are drawn by compileColormaps.
@@ -1795,8 +1804,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
             lowDetailBase = m_baseNames[i];
     // The low-detail maps: QuadPatchEditable::rebuildLowDetailMap over the editor detail maps, halved by the box filter
     // to the renderer's default -prescale 256 256 and written as DXT1 with the mip chain (the retail writer's nvdxt
-    // settings). Every patch's when a layer's low-detail type changed since the level's maps were built, else those of
-    // the detail-painted patches; none while the types are unknown, so the level's stay.
+    // settings). Every patch's when a layer's low-detail type changed since the level's maps were built or the level has
+    // none yet, else those of the detail-painted patches; none while the types are unknown, so the level's stay.
     int types[6];
     bool typesChanged = false;
     for (int layer = 0; layer < 6; ++layer)
@@ -1805,19 +1814,26 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         typesChanged = typesChanged || types[layer] != m_compiledLowDetailTypes[layer];
     }
     const bool lowDetail = m_lowDetailTypesKnown && !lowDetailBase.empty();
-    const bool lowDetailAll = lowDetail && typesChanged;
+    bool lowDetailMade = false;
+    for (size_t p = 0; p < compiled.patches.size() && !lowDetailMade; ++p)
+    {
+        char name[16];
+        std::snprintf(name, sizeof(name), "%02ix%02i", compiled.patches[p].gridX + half, compiled.patches[p].gridZ + half);
+        lowDetailMade = io::fileManager->fileExists(lowDetailBase + name + ".dds");
+    }
+    const bool lowDetailAll = lowDetail && (first || typesChanged || !lowDetailMade);
     // The game textures are copied into the level by their path under it: a base name elsewhere is refused.
     const auto inLevel = [&levelPath](const std::string& name) {
         return name.empty() || lowered(name).compare(0, levelPath.size(), lowered(levelPath)) == 0;
     };
     const bool insideLevel = inLevel(gameDetailBase) && inLevel(lowDetailBase);
-    if (!insideLevel && (!m_detailPainted.empty() || lowDetailAll))
+    if (!insideLevel && (first || !m_detailPainted.empty() || lowDetailAll))
     {
         result = "the terrain's texture base names lie outside " + levelPath + ": its game textures are not this level's";
         return false;
     }
     const size_t beforeColormaps = files.size();
-    if (!compileColormaps(roads, files, result, warning))
+    if (!compileColormaps(roads, first, files, result, warning))
         return false;
     const int colormaps = static_cast<int>(files.size() - beforeColormaps);
     int detailMaps = 0, lowDetailMaps = 0;
@@ -1826,7 +1842,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         const std::pair<int, int> place(compiled.patches[p].gridX, compiled.patches[p].gridZ);
         char name[16];
         std::snprintf(name, sizeof(name), "%02ix%02i", place.first + half, place.second + half);
-        if (m_detailPainted.count(place))
+        if (first || m_detailPainted.count(place))
         {
             int highest = -1;
             bool needed[2] = { false, false };
@@ -1850,12 +1866,20 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
                     result = "the editor detail map " + detailBase + suffix + " cannot be read";
                     return false;
                 }
-                std::string game;
-                readEngineFile(gameDetailBase + suffix, game);
-                loadBefore(static_cast<int>(p));
                 const bool wide = highest >= 3;
-                const std::string texture = encodePaint(game, halveBox(mapsBefore[k]), halveBox(editor),
-                    [wide](const DdsImage& image) { return wide ? encodeR5G6B5(image) : encodeDxt1(image, false); });
+                const auto encode = [wide](const DdsImage& image) {
+                    return wide ? encodeR5G6B5(image) : encodeDxt1(image, false);
+                };
+                std::string texture;
+                if (first)
+                    texture = encode(halveBox(editor));
+                else
+                {
+                    std::string game;
+                    readEngineFile(gameDetailBase + suffix, game);
+                    loadBefore(static_cast<int>(p));
+                    texture = encodePaint(game, halveBox(mapsBefore[k]), halveBox(editor), encode);
+                }
                 const std::string target = m_staging + "/" + gameDetailBase + suffix;
                 makeFolders(target);
                 if (!writeWhole(target, texture))
@@ -1918,7 +1942,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     size_t layers = 0;
     for (size_t p = 0; p < compiled.patches.size(); ++p)
         layers += compiled.patches[p].layers.size();
-    const char* const lowDetailNote = lowDetailAll ? " (every patch's: a layer's low-detail type changed)"
+    const char* const lowDetailNote = lowDetailAll ? typesChanged ? " (every patch's: a layer's low-detail type changed)"
+                                                                  : " (every patch's: the level had none)"
                                     : !lowDetail && !m_detailPainted.empty()
                                     ? " (the level's kept: the layers' low-detail types are unknown)" : "";
     char text[400];
@@ -2373,7 +2398,7 @@ void EditableTerrain::loadGround(const std::string& levelPath, const std::vector
 
 // [added] The compiled terrain holds no low-detail types, and no stock level ships its ground properties: the types are
 // recovered from the level's game detail and low-detail maps (Framework/TerrainLowDetail), and taken when they explain
-// the low-detail maps to within kLowDetailFit.
+// the low-detail maps to within kLowDetailFit. A level without low-detail maps, such as a new one, keeps the types it has.
 bool EditableTerrain::recoverLowDetailTypes(unsigned patchCount)
 {
     std::string detailBase, lowDetailBase;
@@ -2393,6 +2418,7 @@ bool EditableTerrain::recoverLowDetailTypes(unsigned patchCount)
     }
     std::deque<DdsImage> images;
     std::vector<LowDetailSample> samples;
+    bool anyMap = false;
     for (unsigned z = 0; z < patchCount; ++z)
     {
         for (unsigned x = 0; x < patchCount; ++x)
@@ -2401,7 +2427,10 @@ bool EditableTerrain::recoverLowDetailTypes(unsigned patchCount)
             std::snprintf(name, sizeof(name), "%02ux%02u", x, z);
             std::string data, error;
             DdsImage image;
-            if (!readEngineFile(lowDetailBase + name + ".dds", data) || !image.read(data, error))
+            if (!readEngineFile(lowDetailBase + name + ".dds", data))
+                continue;
+            anyMap = true;
+            if (!image.read(data, error))
                 continue;
             LowDetailSample sample;
             images.push_back(image);
@@ -2416,6 +2445,11 @@ bool EditableTerrain::recoverLowDetailTypes(unsigned patchCount)
             }
             samples.push_back(sample);
         }
+    }
+    if (!anyMap)
+    {
+        logLine(LogLevel::Info, "terrain: the level has no low-detail maps yet: the next terrain save makes every patch's");
+        return true;
     }
     int types[6] = { 0, 0, 0, 0, 0, 0 };
     float error = 0.0f;
