@@ -3231,6 +3231,13 @@ void checkNewLevelFactions(NewLevelSettings settings, const NewLevelContent& con
         }
         const std::vector<std::string> names = modFactions(mod);
         CHECK(names.size() == 2 && names[0] == "red" && names[1] == "blue");
+        int teams[2];
+        defaultFactions(names, teams);
+        CHECK(teams[0] == 0 && teams[1] == 1);
+        defaultFactions({ "red", "us", "blue", "ru" }, teams);
+        CHECK(teams[0] == 3 && teams[1] == 1);
+        defaultFactions({ "red", "blue", "ru" }, teams);
+        CHECK(teams[0] == 0 && teams[1] == 1);
         NewLevelSettings chosen = settings;
         CHECK(applyModFactions(mod, "blue", "red", chosen, error) && chosen.factions[0] == "blue"
               && chosen.factions[1] == "red" && !chosen.coop && !chosen.lockDistances);

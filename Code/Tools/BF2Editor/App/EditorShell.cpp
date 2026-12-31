@@ -1197,6 +1197,7 @@ void EditorShell::openNewLevel()
     m_openNewLevel = true;
     m_newLevelResult.clear();
     m_newLevelFactions = modFactions(m_starter->modFolder());
+    defaultFactions(m_newLevelFactions, m_newLevelTeams);
 }
 
 void EditorShell::drawLevelItems()
