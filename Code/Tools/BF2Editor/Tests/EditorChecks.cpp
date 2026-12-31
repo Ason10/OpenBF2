@@ -1785,23 +1785,25 @@ void checkUndergrowthConfig()
 }
 
 // Undergrowth.dat (Framework/UndergrowthData): read and written back alike; a changed plant value reaches the record and,
-// for the two values kept there, the vertices. A new type is baked from its mesh or as crossed quads, and refused without
-// a file or a place on the atlas; one that comes back has its old vertices. With BF2EDITOR_UNDERGROWTH_DATA set to a
-// levels folder, the file of every level in it is written back byte for byte.
+// for the two values kept there, the vertices. Every type is made from its mesh or as crossed quads; one without its mesh
+// file has the level's shape, moved with its texture, and one that nothing has is named. With BF2EDITOR_UNDERGROWTH_DATA
+// set to a levels folder, the file of every level in it is written back byte for byte.
 void checkUndergrowthData()
 {
     const auto number = [](unsigned int value) { return std::string(reinterpret_cast<const char*>(&value), 4); };
     const auto real = [](float value) { return std::string(reinterpret_cast<const char*>(&value), 4); };
     const auto text = [&](const std::string& value) { return number(static_cast<unsigned int>(value.size())) + value; };
     const auto vertex = [&](float y, unsigned char colorScale, float sway) {
-        return real(1.0f) + real(y) + real(2.0f) + number(7) + "\x11" + static_cast<char>(colorScale) + "\x12\x13" + real(sway);
+        const short place[2] = { 20000, 16000 };
+        return real(1.0f) + real(y) + real(2.0f) + std::string(reinterpret_cast<const char*>(place), 4) + "\x11"
+               + static_cast<char>(colorScale) + "\x12\x13" + real(sway);
     };
     const auto file = [&](float height, float density, unsigned char colorScale, float colour, float sway) {
         return number(2) + number(1) + text("grass") + number(3) + real(height) + number(1) + text("tuft") + text("blade")
-               + text("green") + real(1.0f) + real(1.0f) + real(0.5f) + real(0.75f) + real(0.0f) + real(90.0f) + real(density)
+               + text("green") + real(1.0f) + real(1.0f) + real(0.5f) + real(0.75f) + real(0.0f) + real(1.0f) + real(density)
                + real(0.25f) + real(colour) + real(sway) + std::string(1, '\0') + number(3) + vertex(-1.0f, colorScale, 0.0f)
                + vertex(0.0f, colorScale, sway / 2.0f) + vertex(1.0f, colorScale, sway) + number(3)
-               + std::string("\0\0\1\0\2\0", 6) + number(1) + number(0);
+               + std::string("\0\0\1\0\2\0", 6) + number(0);
     };
     const std::string stock = file(0.0f, 2.0f, 0, 1.0f, 0.5f);
     UndergrowthData data;
@@ -1821,11 +1823,17 @@ void checkUndergrowthData()
         content = meshes;
         return name == "leaf";
     };
-    CHECK(data.apply(config, place, mesh, error) && data.render() == stock);
-    // What a file read only in part does not have of the baked one, and a texture that is not on the atlas.
+    const UndergrowthData level = data;
+    std::vector<std::string> missing, shapeless;
+    const auto make = [&](const UndergrowthData::FindTexture& is) {
+        missing.clear();
+        data.make(config, level, place, is, mesh, missing, shapeless);
+        return missing.empty();
+    };
+    CHECK(make(place) && data.render() == stock);
+    // What a file read only in part does not have of the baked one.
     UndergrowthConfig part = config;
-    CHECK(data.notIn(part).empty() && data.textureNotOn(place).empty());
-    CHECK(data.textureNotOn([](const std::string&, UndergrowthData::AtlasRect&) { return false; }) == "green");
+    CHECK(data.notIn(part).empty());
     part.materials[0].name = "lawn";
     part.materials[0].types[0].texture = "red";
     CHECK(data.notIn(part).empty());
@@ -1837,51 +1845,82 @@ void checkUndergrowthData()
     config.materials[0].types[0].density = 4.0f;
     config.materials[0].types[0].terrainColorScale = 0.0f;
     config.materials[0].types[0].typeSwayScale = 1.0f;
-    CHECK(data.apply(config, place, mesh, error) && data.render() == file(0.5f, 4.0f, 255, 0.0f, 1.0f));
+    CHECK(make(place) && data.render() == file(0.5f, 4.0f, 255, 0.0f, 1.0f));
 
+    // A mesh and a texture nothing has; the type then has no vertices.
     const std::string before = data.render();
+    const size_t shape = 3 * 24 + 3 * 2;
     config.materials[0].types[0].mesh = "other";
-    CHECK(!data.apply(config, place, mesh, error) && data.render() == before);
+    CHECK(!make(place) && missing == std::vector<std::string>(1, "the type tuft of grass needs other.obj"));
+    CHECK(data.render().size() == before.size() - shape);
     config.materials[0].types[0].mesh = "blade";
     config.materials[0].types[0].texture = "red";
-    CHECK(!data.apply(config, place, mesh, error) && data.render() == before);
-    CHECK(data.missingTextures(config, place) == std::vector<std::string>(1, "red"));
+    CHECK(!make(place) && missing == std::vector<std::string>(1, "the type tuft of grass needs red.dds"));
+    CHECK(data.render().size() == before.size() - shape - 2);
 
-    // A material with no types, then a type with nothing, a mesh, and crossed quads instead of the mesh.
-    config.materials[0].types[0].texture = "green";
-    const UndergrowthConfig first = config;
-    UndergrowthMaterial reeds;
-    reeds.name = "reeds";
-    reeds.id = 4;
-    config.materials.push_back(reeds);
-    CHECK(data.apply(config, place, mesh, error) && data.render().size() == before.size() + 4 + 5 + 4 + 4 + 4);
-    UndergrowthType reed;
-    reed.name = "reed";
-    config.materials[1].types.push_back(reed);
-    CHECK(data.apply(config, place, mesh, error));
-    const std::string empty = data.render();
-    config.materials[1].types[0].mesh = "leaf";
-    config.materials[1].types[0].texture = "green";
-    CHECK(data.apply(config, place, mesh, error) && data.render().size() == empty.size() + 9 + 3 * 24 + 6 * 2);
-    const std::string leaf = data.render();
-    const short corner[2] = { static_cast<short>(0.75f * 32767.0f), 32767 };
-    CHECK(leaf.find(real(1.0f) + real(0.0f) + real(-0.0f) + std::string(reinterpret_cast<const char*>(corner), 4)) != std::string::npos);
-    config.materials[1].types[0].mesh.clear();
-    CHECK(data.apply(config, place, mesh, error) && data.render().size() == empty.size() + 5 + 8 * 24 + 12 * 2);
-    meshes = "f 1/1/1 2/2/1 3/3/1\n";
-    config.materials[1].types[0].mesh = "leaf";
-    CHECK(data.apply(config, place, mesh, error) && data.render() == leaf);
-    CHECK(data.apply(first, place, mesh, error) && data.render() == before);
-    // The atlas packed again: the coordinates follow the texture.
+    // The level's shape is drawn from the texture's new place, or from another texture; not when its coordinates lay
+    // outside the texture's place, which tells nothing.
     const auto moved = [](const std::string&, UndergrowthData::AtlasRect& rect) {
         rect.u = 0.25f;
         rect.width = 0.5f;
         return true;
     };
-    data.moveTextures(place, moved);
-    CHECK(data.render() != before);
-    data.moveTextures(moved, place);
-    CHECK(data.render() == before);
+    const auto coordinates = [&]() {
+        short first[2];
+        const std::string bytes = data.render();
+        std::memcpy(first, &bytes[bytes.size() - 4 - 6 - 4 - 3 * 24 + 12], 4);
+        return std::make_pair(first[0], first[1]);
+    };
+    const float inside = (20000 / 32767.0f - 0.5f) / 0.25f;
+    const auto there = std::make_pair(static_cast<short>(std::lround((0.25f + inside * 0.5f) * 32767.0f)), static_cast<short>(16000));
+    CHECK(make(moved) && coordinates() == there);
+    config.materials[0].types[0].texture = "green";
+    CHECK(make(moved) && coordinates() == there);
+    missing.clear();
+    data.make(config, level, [](const std::string&, UndergrowthData::AtlasRect& rect) { rect.width = 0.5f; return true; }, moved, mesh,
+              missing, shapeless);
+    CHECK(missing == std::vector<std::string>(1, "the type tuft of grass needs blade.obj"));
+    CHECK(make(place) && data.render() == before);
+
+    // A material with no types, then a type with nothing, a mesh, and crossed quads instead of the mesh.
+    const UndergrowthConfig first = config;
+    UndergrowthMaterial reeds;
+    reeds.name = "reeds";
+    reeds.id = 4;
+    config.materials.push_back(reeds);
+    CHECK(make(place) && data.render().size() == before.size() + 4 + 5 + 4 + 4 + 4);
+    UndergrowthType reed;
+    reed.name = "reed";
+    config.materials[1].types.push_back(reed);
+    CHECK(make(place));
+    const std::string empty = data.render();
+    CHECK(UndergrowthData::texturesOf(config) == std::vector<std::string>(1, "green"));
+    config.materials[1].types[0].mesh = "leaf";
+    CHECK(UndergrowthData::texturesOf(config) == std::vector<std::string>({ "green", "leaf" }));
+    config.materials[1].types[0].texture = "GREEN";
+    CHECK(UndergrowthData::texturesOf(config).size() == 1);
+    config.materials[1].types[0].texture = "green";
+    CHECK(make(place) && data.render().size() == empty.size() + 9 + 3 * 24 + 6 * 2);
+    const std::string leaf = data.render();
+    const short corner[2] = { static_cast<short>(0.75f * 32767.0f), 32767 };
+    CHECK(leaf.find(real(1.0f) + real(0.0f) + real(-0.0f) + std::string(reinterpret_cast<const char*>(corner), 4)) != std::string::npos);
+    config.materials[1].types[0].mesh.clear();
+    CHECK(make(place) && data.render().size() == empty.size() + 5 + 8 * 24 + 12 * 2);
+    // A mesh file that is broken half way leaves nothing of itself.
+    meshes += "f 1/1/1 2/2/1 9/9/1\n";
+    config.materials[1].types[0].mesh = "leaf";
+    CHECK(!make(place) && missing == std::vector<std::string>(1, "the type reed of reeds needs leaf.obj"));
+    CHECK(data.render().size() == empty.size() + 9);
+    config = first;
+    CHECK(make(place) && data.render() == before);
+    // A type that has no vertices in the level's file, and no mesh file, stays so.
+    UndergrowthData bare;
+    data.make(config, UndergrowthData(), place, place, mesh, missing, shapeless);
+    CHECK(shapeless.empty() && bare.parse(data.render(), error));
+    missing.clear();
+    data.make(config, bare, place, place, mesh, missing, shapeless);
+    CHECK(missing.empty() && shapeless == std::vector<std::string>(1, "the type tuft of grass needs blade.obj")
+          && data.render() == bare.render());
     CHECK(!data.parse(stock.substr(0, stock.size() - 1), error) && !data.loaded());
     CHECK(!data.parse(stock + "x", error) && !data.parse(number(1) + number(0), error) && !data.parse("", error));
 
@@ -1909,8 +1948,8 @@ void checkUndergrowthData()
     CHECK(files > 0 && same == files);
 }
 
-// The undergrowth's atlas (Framework/UndergrowthAtlas): textures added one by one stay the same blocks on the new page,
-// each where the index says, and a texture that cannot be on it is refused.
+// The undergrowth's atlas (Framework/UndergrowthAtlas): a page made from textures' files and an older page keeps each
+// texture's blocks where the index says, has no others, and leaves out one that nothing has.
 void checkUndergrowthAtlas()
 {
     const auto picture = [](int width, int height, unsigned colour) {
@@ -1921,20 +1960,42 @@ void checkUndergrowthAtlas()
             image.pixels.push_back((static_cast<unsigned>(i % width) * 255u / static_cast<unsigned>(width) << 24) | colour);
         return image;
     };
+    std::map<std::string, std::string> files;
+    files["grass"] = picture(64, 32, 0x20FF40u).write();
+    files["reed"] = encodeDxt1(picture(128, 64, 0xFF0000u), true);
+    files["star"] = picture(48, 96, 0x0000FFu).write();
+    files["odd"] = picture(50, 32, 0u).write();
+    files["broken"] = "";
+    const UndergrowthAtlas::ReadTexture fromFile = [&](const std::string& name, std::string& dds) {
+        const std::map<std::string, std::string>::const_iterator found = files.find(name);
+        dds = found == files.end() ? std::string() : found->second;
+        return found != files.end();
+    };
     UndergrowthAtlas atlas;
     std::string error, index;
-    CHECK(atlas.add("grass", picture(64, 32, 0x20FF40u).write(), error) && atlas.find("GRASS") && !atlas.find("reed"));
-    std::string grass, again, reed;
-    CHECK(cutAtlasTexture(atlas.page(), *atlas.find("grass"), grass, error));
-    CHECK(atlas.add("reed", encodeDxt1(picture(128, 64, 0xFF0000u), true), error) && atlas.find("grass") && atlas.find("reed"));
-    CHECK(cutAtlasTexture(atlas.page(), *atlas.find("grass"), again, error) && cutAtlasTexture(atlas.page(), *atlas.find("reed"), reed, error));
+    CHECK(atlas.make({ "grass" }, { fromFile }, error) && atlas.find("GRASS") && !atlas.find("reed"));
+    std::string grass, again, reed, star;
+    CHECK(atlas.cut("grass", grass) && !atlas.cut("reed", reed));
+    // The older page stands in for a file that is gone or cannot be read; a file goes before it.
+    const UndergrowthAtlas older = atlas;
+    const UndergrowthAtlas::ReadTexture fromOlder = [&](const std::string& name, std::string& dds) { return older.cut(name, dds); };
+    files["grass"] = "";
+    CHECK(atlas.make({ "broken", "grass", "none", "odd", "reed", "star" }, { fromFile, fromOlder }, error));
+    CHECK(atlas.find("grass") && atlas.find("reed") && atlas.find("star") && !atlas.find("broken") && !atlas.find("none")
+          && !atlas.find("odd"));
+    CHECK(atlas.cut("grass", again) && atlas.cut("reed", reed) && atlas.cut("star", star));
     CHECK(again.substr(128, 64 * 32) == grass.substr(128, 64 * 32));
     DdsImage shown;
     CHECK(shown.read(again, error) && shown.width == 64 && shown.height == 32 && (shown.pixels[63] >> 24) > 240
           && (shown.pixels[0] >> 24) < 8);
     CHECK(shown.read(reed, error) && shown.width == 128 && shown.pixels[0] == 0xFFFF0000u);
+    CHECK(shown.read(star, error) && shown.width == 48 && shown.height == 96);
+    files["grass"] = picture(32, 32, 0xFFFFFFu).write();
+    CHECK(atlas.make({ "grass", "reed" }, { fromFile, fromOlder }, error) && !atlas.find("star"));
+    CHECK(atlas.cut("grass", again) && shown.read(again, error) && shown.width == 32);
     const std::string page = atlas.page();
-    CHECK(!atlas.add("odd", picture(48, 32, 0u).write(), error) && !atlas.add("none", "", error) && atlas.page() == page);
+    files["huge"] = picture(2048, 2048, 0u).write();
+    CHECK(!atlas.make({ "grass", "huge" }, { fromFile }, error) && atlas.page() == page && atlas.find("reed"));
     index = atlas.index("Levels/test", "UndergrowthAtlas0.dds");
     UndergrowthAtlas read;
     CHECK(read.parse(index, page, error) && read.find("reed") && read.index("Levels/test", "UndergrowthAtlas0.dds") == index);

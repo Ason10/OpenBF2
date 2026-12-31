@@ -847,9 +847,10 @@ public:
     float undergrowthScale() const { return m_terrain.spacing(); }
     bool undergrowthChanged() const;
     void planUndergrowth(SavePlan& plan);
-    // Edits of Undergrowth.cfg, undoable by text snapshots. Each also bakes what the plants need: a mesh from its .obj,
-    // and the atlas packed again when a type takes a texture it does not have. Refused, with nothing changed, when a
-    // mesh or texture cannot be read.
+    // Edits of Undergrowth.cfg, undoable by text snapshots. Each makes what the game draws the plants from again as a
+    // whole, as the retail editor did: the atlas with the textures in use, and every shape. A texture or mesh is read
+    // from its file, or else taken from what the level had when it was opened. An edit that asks for one neither has is
+    // refused. A level that lacked one before can be edited, but its plants are only saved once nothing is missing.
     bool addUndergrowthMaterial(int id, const std::string& name, std::string& result);
     bool removeUndergrowthMaterial(int id, std::string& result);
     bool addUndergrowthType(int id, const std::string& type, std::string& result);
@@ -1599,7 +1600,7 @@ private:
     bool loadUndergrowth(std::string& error);
     void growUndergrowth();
     bool loadEditableUndergrowth(std::string& error);
-    bool bakeUndergrowth(std::string& error);
+    bool remakeUndergrowth(bool refuseMissing, std::string& error);
     UndergrowthMap                m_undergrowth;
     UndergrowthConfig             m_undergrowthConfig;
     std::string                   m_undergrowthSaved;       // the map as read or last saved
@@ -1614,12 +1615,17 @@ private:
     std::map<int, UndergrowthChange> m_undergrowthChanges;
     int                           m_nextUndergrowthChange;
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved
-    UndergrowthData               m_undergrowthData;            // not loaded: a level without Undergrowth.dat
+    UndergrowthData               m_undergrowthLevelData;       // as the level had it; not loaded without Undergrowth.dat
+    UndergrowthAtlas              m_undergrowthLevelAtlas;
+    UndergrowthData               m_undergrowthData;            // as edited
     UndergrowthAtlas              m_undergrowthAtlas;
+    std::vector<std::string>      m_undergrowthTextures;        // the ones m_undergrowthAtlas was made for
+    std::vector<std::string>      m_undergrowthMissing;         // what the plants need and neither a file nor the level has
+    std::vector<std::string>      m_undergrowthBare;            // the meshes the level's own file already had no shape for
+    bool                          m_undergrowthMade = false;
     int                           m_undergrowthAtlasEdits = 0;  // how often it was packed again
     int                           m_undergrowthAtlasSaved = 0;
     std::string                   m_undergrowthConfigFault;     // why the plants cannot be edited, "" when they can
-    std::string                   m_undergrowthAtlasFault;      // the same for a new texture
     std::string                   m_undergrowthStaging;         // the renderer reads the edited files from here
     std::map<int, std::pair<std::string, std::string> > m_undergrowthConfigEdits;     // the text before, after
     bool recordUndergrowthConfig(const std::string& before, const std::string& label, std::string& result);

@@ -47,9 +47,10 @@ std::string textureName(const std::string& path)
     return file.substr(0, file.find_last_of('.'));
 }
 
-bool powerOfTwo(int value)
+// A side that is whole DXT blocks.
+bool wholeBlocks(int side)
 {
-    return value >= 4 && (value & (value - 1)) == 0;
+    return side >= 4 && side % 4 == 0;
 }
 
 bool readTile(const std::string& dds, Tile& tile, std::string& error)
@@ -57,9 +58,9 @@ bool readTile(const std::string& dds, Tile& tile, std::string& error)
     DdsImage top;
     if (!top.read(dds, error))
         return false;
-    if (!powerOfTwo(top.width) || !powerOfTwo(top.height))
+    if (!wholeBlocks(top.width) || !wholeBlocks(top.height))
     {
-        error = "its sides are not powers of two of at least 4";
+        error = "its sides are not multiples of 4";
         return false;
     }
     const std::string fourCC = dds.substr(84, 4);
@@ -68,7 +69,7 @@ bool readTile(const std::string& dds, Tile& tile, std::string& error)
     size_t at = kHeaderSize;
     const unsigned levels = blockBytes ? std::max(1u, readU32(dds, 28)) : 1u;
     int width = top.width, height = top.height;
-    for (unsigned i = 0; i < levels && width >= 4 && height >= 4; ++i, width /= 2, height /= 2)
+    for (unsigned i = 0; i < levels && wholeBlocks(width) && wholeBlocks(height); ++i, width /= 2, height /= 2)
     {
         const size_t size = static_cast<size_t>(width / 4) * (height / 4) * blockBytes;
         DdsImage level = top;
@@ -86,7 +87,7 @@ bool readTile(const std::string& dds, Tile& tile, std::string& error)
         tile.blocks.push_back(fourCC == "DXT5" ? dds.substr(at, size) : encodeDxt5Level(level));
         at += size;
     }
-    while (tile.levels.back().width > 4 && tile.levels.back().height > 4)
+    while (tile.levels.back().width % 8 == 0 && tile.levels.back().height % 8 == 0)
     {
         tile.levels.push_back(halveBox(tile.levels.back()));
         tile.blocks.push_back(encodeDxt5Level(tile.levels.back()));
@@ -198,37 +199,34 @@ const AtlasEntry* UndergrowthAtlas::find(const std::string& name) const
     return 0;
 }
 
-bool UndergrowthAtlas::add(const std::string& name, const std::string& dds, std::string& error)
+bool UndergrowthAtlas::cut(const std::string& name, std::string& dds) const
 {
-    std::vector<Tile> tiles(m_entries.size() + 1);
-    for (size_t i = 0; i < m_entries.size(); ++i)
-    {
-        std::string cut;
-        tiles[i].entry = m_entries[i];
-        if (m_entries[i].page != 0)
+    const AtlasEntry* const entry = find(name);
+    std::string ignored;
+    return entry && cutAtlasTexture(m_page, *entry, dds, ignored);
+}
+
+bool UndergrowthAtlas::make(const std::vector<std::string>& names, const std::vector<ReadTexture>& sources, std::string& error)
+{
+    std::vector<Tile> tiles;
+    for (size_t i = 0; i < names.size(); ++i)
+        for (size_t s = 0; s < sources.size(); ++s)
         {
-            error = "the undergrowth atlas has more than one page";
-            return false;
+            std::string dds, ignored;
+            Tile tile;
+            if (!sources[s](names[i], dds) || !readTile(dds, tile, ignored))
+                continue;
+            tile.entry.texture = kSourceFolder + names[i] + ".dds";
+            tiles.push_back(tile);
+            break;
         }
-        if (!cutAtlasTexture(m_page, m_entries[i], cut, error) || !readTile(cut, tiles[i], error))
-        {
-            error = "the undergrowth atlas: " + m_entries[i].texture + ": " + error;
-            return false;
-        }
-    }
-    tiles.back().entry.texture = kSourceFolder + name + ".dds";
-    if (!readTile(dds, tiles.back(), error))
-    {
-        error = name + ".dds: " + error;
-        return false;
-    }
     std::vector<Tile*> order;
     for (size_t i = 0; i < tiles.size(); ++i)
         order.push_back(&tiles[i]);
     int width = 0, height = 0;
     if (!pack(order, width, height))
     {
-        error = "the undergrowth's textures do not fit on one page of 2048 by 2048 with " + name;
+        error = "the undergrowth's textures do not fit on one page of 2048 by 2048";
         return false;
     }
     m_page = drawPage(order, width, height);

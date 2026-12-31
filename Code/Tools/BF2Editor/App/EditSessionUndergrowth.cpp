@@ -18,6 +18,7 @@
 #include "App/StagingFolder.h"
 
 #include <windows.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -52,6 +53,12 @@ UndergrowthData::FindTexture texturesOf(const UndergrowthAtlas& atlas)
         rect.height = entry->rect[3];
         return true;
     };
+}
+
+bool readSource(const std::string& file, std::string& bytes)
+{
+    std::string error;
+    return readLevelFile(kSourceFolder + file, bytes, error);
 }
 
 } // namespace
@@ -91,30 +98,23 @@ bool EditSession::loadUndergrowth(std::string& error)
         fault = "Undergrowth.cfg: " + fault;
     std::string data, why;
     const bool hasData = readLevelFile(folder + "Undergrowth.dat", data, why);
-    if (hasData && !m_undergrowthData.parse(data, why))
+    if (hasData && !m_undergrowthLevelData.parse(data, why))
         why = "Undergrowth.dat: " + why;
     if (!why.empty())
         logLine(LogLevel::Warning, "undergrowth: %s", why.c_str());
     if (fault.empty() && !hasConfig && hasData)
         fault = "the level has an Undergrowth.dat but no Undergrowth.cfg";
-    else if (fault.empty() && !m_undergrowthData.notIn(m_undergrowthConfig).empty())
-        fault = "Undergrowth.cfg does not have " + m_undergrowthData.notIn(m_undergrowthConfig) + ", which Undergrowth.dat has";
+    else if (fault.empty() && !m_undergrowthLevelData.notIn(m_undergrowthConfig).empty())
+        fault = "Undergrowth.cfg does not have " + m_undergrowthLevelData.notIn(m_undergrowthConfig) + ", which Undergrowth.dat has";
     if (!fault.empty())
         logLine(LogLevel::Warning, "undergrowth: the plants cannot be edited: %s", fault.c_str());
 
     std::string index, page;
-    std::string& atlasFault = m_undergrowthAtlasFault;
-    const bool hasIndex = readLevelFile(folder + "UndergrowthAtlas.tai", index, atlasFault);
-    const bool hasPage = atlasFault.empty() && readLevelFile(folder + kPageFile, page, atlasFault);
-    if (atlasFault.empty() && hasIndex != hasPage)
-        atlasFault = std::string("the level has no ") + (hasIndex ? kPageFile : "UndergrowthAtlas.tai");
-    else if (hasIndex && hasPage && !m_undergrowthAtlas.parse(index, page, atlasFault))
-        atlasFault = "UndergrowthAtlas.tai: " + atlasFault;
-    if (atlasFault.empty() && !m_undergrowthData.textureNotOn(texturesOf(m_undergrowthAtlas)).empty())
-        atlasFault = "the atlas does not have " + m_undergrowthData.textureNotOn(texturesOf(m_undergrowthAtlas))
-                     + ", which Undergrowth.dat uses";
-    if (!atlasFault.empty())
-        logLine(LogLevel::Warning, "undergrowth: no texture can be added: %s", atlasFault.c_str());
+    if (readLevelFile(folder + "UndergrowthAtlas.tai", index, why) && readLevelFile(folder + kPageFile, page, why))
+        m_undergrowthLevelAtlas.parse(index, page, why);
+    if (!why.empty())
+        logLine(LogLevel::Warning, "undergrowth: the level's atlas: %s", why.c_str());
+    m_undergrowthData = m_undergrowthLevelData;
     m_undergrowthSaved = raw;
     m_undergrowthConfigSaved = m_undergrowthConfig.render();
     m_undergrowthLoaded = true;
@@ -136,36 +136,44 @@ bool EditSession::loadEditableUndergrowth(std::string& error)
     return false;
 }
 
-// Brings the baked meshes and the atlas to what Undergrowth.cfg says. False with `error`, and nothing changed, when a
-// mesh or texture is missing. The atlas keeps every texture it had, so an undone edit finds its own there.
-bool EditSession::bakeUndergrowth(std::string& error)
+// Makes the atlas and every shape again for what Undergrowth.cfg says. False with `error`, and nothing changed, when the
+// textures do not fit on the page or, with `refuseMissing`, when a plant now needs a file that was not missing before.
+bool EditSession::remakeUndergrowth(bool refuseMissing, std::string& error)
 {
-    UndergrowthData data = m_undergrowthData;
     UndergrowthAtlas atlas = m_undergrowthAtlas;
-    const std::vector<std::string> missing = data.missingTextures(m_undergrowthConfig, texturesOf(atlas));
-    if (!missing.empty() && !m_undergrowthAtlasFault.empty())
+    const std::vector<std::string> textures = UndergrowthData::texturesOf(m_undergrowthConfig);
+    // A missing texture can have been added to the folder since.
+    const bool pack = !m_undergrowthMade || textures != m_undergrowthTextures || !m_undergrowthMissing.empty();
+    if (pack)
     {
-        error = "the texture " + missing[0] + " cannot be added: " + m_undergrowthAtlasFault;
-        return false;
-    }
-    for (size_t i = 0; i < missing.size(); ++i)
-    {
-        std::string dds;
-        if (!ObjectLibrary::readTextFile(kSourceFolder + missing[i] + ".dds", dds, error) || !atlas.add(missing[i], dds, error))
+        const UndergrowthAtlas::ReadTexture fromFile = [](const std::string& name, std::string& dds) {
+            return readSource(name + ".dds", dds);
+        };
+        const UndergrowthAtlas::ReadTexture fromLevel = [this](const std::string& name, std::string& dds) {
+            return m_undergrowthLevelAtlas.cut(name, dds);
+        };
+        if (!atlas.make(textures, { fromFile, fromLevel }, error))
             return false;
     }
-    if (!missing.empty())
-        data.moveTextures(texturesOf(m_undergrowthAtlas), texturesOf(atlas));
-    const auto readMesh = [](const std::string& mesh, std::string& text) {
-        std::string ignored;
-        return ObjectLibrary::readTextFile(kSourceFolder + mesh + ".obj", text, ignored);
-    };
-    if (!data.apply(m_undergrowthConfig, texturesOf(atlas), readMesh, error))
-        return false;
+    UndergrowthData data;
+    std::vector<std::string> missing, bare;
+    data.make(m_undergrowthConfig, m_undergrowthLevelData, texturesOf(m_undergrowthLevelAtlas), texturesOf(atlas),
+              [](const std::string& mesh, std::string& text) { return readSource(mesh + ".obj", text); }, missing,
+              bare);
+    for (size_t i = 0; refuseMissing && i < missing.size(); ++i)
+        if (std::find(m_undergrowthMissing.begin(), m_undergrowthMissing.end(), missing[i]) == m_undergrowthMissing.end())
+        {
+            error = missing[i] + ", which is neither in " + kSourceFolder + " nor in the level";
+            return false;
+        }
     m_undergrowthData = data;
-    if (!missing.empty())
+    m_undergrowthMissing = missing;
+    m_undergrowthBare = bare;
+    m_undergrowthMade = true;
+    if (pack)
     {
         m_undergrowthAtlas = atlas;
+        m_undergrowthTextures = textures;
         ++m_undergrowthAtlasEdits;
     }
     return true;
@@ -242,10 +250,23 @@ bool EditSession::recordUndergrowthConfig(const std::string& before, const std::
         result = "Undergrowth.cfg has that already";
         return true;
     }
-    std::string error;
-    if (m_undergrowthData.loaded() && !bakeUndergrowth(error))
+    std::string error, ignored;
+    // What the level lacked before its first edit does not refuse the edit.
+    if (!m_undergrowthMade)
     {
-        std::string ignored;
+        m_undergrowthConfig.parse(before, ignored);
+        const bool made = remakeUndergrowth(false, error);
+        m_undergrowthConfig.parse(after, ignored);
+        if (!made)
+            logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
+        for (size_t i = 0; i < m_undergrowthMissing.size(); ++i)
+            logLine(LogLevel::Warning, "undergrowth: %s, which is missing", m_undergrowthMissing[i].c_str());
+        for (size_t i = 0; i < m_undergrowthBare.size(); ++i)
+            logLine(LogLevel::Warning, "undergrowth: %s, which is missing; the plant had no shape before either",
+                    m_undergrowthBare[i].c_str());
+    }
+    if (!remakeUndergrowth(true, error))
+    {
         m_undergrowthConfig.parse(before, ignored);
         result = error;
         return false;
@@ -463,7 +484,7 @@ bool EditSession::applyUndergrowthConfig(int id, const std::string& state, std::
     const std::string before = m_undergrowthConfig.render();
     if (!m_undergrowthConfig.parse(state == "after" ? found->second.second : found->second.first, error))
         return false;
-    if (m_undergrowthData.loaded() && !bakeUndergrowth(error))
+    if (!remakeUndergrowth(false, error))
     {
         std::string ignored;
         m_undergrowthConfig.parse(before, ignored);
@@ -630,39 +651,42 @@ bool EditSession::applyUndergrowthChange(int id, const std::string& state, std::
 
 void EditSession::planUndergrowth(SavePlan& plan)
 {
-    if (!undergrowthChanged())
-        return;
-    SavePart& part = plan.part("undergrowth");
-    std::string answer;
     if (undergrowthConfigChanged())
     {
-        const std::string configPath = m_document->levelDirectory() + "Undergrowth.cfg";
-        const std::string text = m_undergrowthConfig.render();
-        part.add(configPath, text);
-        part.onWritten([this, text]() { m_undergrowthConfigSaved = text; });
-        answer = "saved " + configPath;
-        if (m_undergrowthData.loaded())
-            part.add(m_document->levelDirectory() + "Undergrowth.dat", m_undergrowthData.render());
-        else
-            answer += " but not Undergrowth.dat, which the game reads the plants from: the level has none that can be read";
+        // The atlas, the shapes and the settings belong together: all of them are saved, or none.
+        SavePart& part = plan.part("undergrowth plants");
         std::string levelDirectory, levelPath, error;
-        if (m_undergrowthAtlasEdits != m_undergrowthAtlasSaved && lightingLevel(levelDirectory, levelPath, error))
+        if (!m_undergrowthMissing.empty())
+            error = m_undergrowthMissing[0] + ", which is neither in " + kSourceFolder + " nor in the level";
+        if (!error.empty() || !lightingLevel(levelDirectory, levelPath, error))
+            part.refuse("the undergrowth's plants NOT saved: " + error);
+        else
         {
+            const std::string text = m_undergrowthConfig.render();
             const int edits = m_undergrowthAtlasEdits;
-            part.add(m_document->levelDirectory() + "UndergrowthAtlas.tai", m_undergrowthAtlas.index(levelPath, kPageFile));
-            part.add(m_document->levelDirectory() + kPageFile, m_undergrowthAtlas.page());
-            part.onWritten([this, edits]() { m_undergrowthAtlasSaved = edits; });
+            part.add(levelDirectory + "Undergrowth.cfg", text);
+            part.add(levelDirectory + "Undergrowth.dat", m_undergrowthData.render());
+            if (edits != m_undergrowthAtlasSaved)
+            {
+                part.add(levelDirectory + "UndergrowthAtlas.tai", m_undergrowthAtlas.index(levelPath, kPageFile));
+                part.add(levelDirectory + kPageFile, m_undergrowthAtlas.page());
+            }
+            part.onWritten([this, text, edits]() {
+                m_undergrowthConfigSaved = text;
+                m_undergrowthAtlasSaved = edits;
+            });
+            part.onReport([levelDirectory](const SavePart&) { return "saved " + levelDirectory + "Undergrowth.cfg"; });
         }
     }
     if (m_undergrowth.bytes() != m_undergrowthSaved)
     {
+        SavePart& part = plan.part("undergrowth");
         const std::string path = m_document->levelDirectory() + "Undergrowth.raw";
         const std::string bytes = m_undergrowth.bytes();
         part.add(path, bytes);
         part.onWritten([this, bytes]() { m_undergrowthSaved = bytes; });
-        answer += (answer.empty() ? "" : "; ") + std::string("saved ") + path;
+        part.onReport([path](const SavePart&) { return "saved " + path; });
     }
-    part.onReport([answer](const SavePart&) { return answer; });
 }
 
 } // namespace bf2editor
