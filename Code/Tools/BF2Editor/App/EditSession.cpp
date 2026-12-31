@@ -3755,6 +3755,13 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
             error = line + " answered: " + answer;
             return false;
         }
+        // A texture the renderer does not find leaves the one it has.
+        const std::string shown = spec->kind == SettingKind::Word ? engineLine(spec->command) : fileValue;
+        if (_stricmp(shown.c_str(), fileValue.c_str()) != 0)
+        {
+            error = "there is no texture " + fileValue + ": " + spec->label + " stays " + shown;
+            return false;
+        }
     }
     file->setValue(spec->command, spec->index, spec->branch, fileValue);
     // The editor-branch twin, where the file has one, keeps the same value.
@@ -3808,6 +3815,13 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
     entry.doScript = "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + value + "\"\n";
     entry.undoScript = had ? "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + old + "\"\n"
                            : "EditorLevelSettings.unset " + std::string(spec->key) + "\n";
+    // Undone, the line is gone from the file, and the view goes back to the value it had without it.
+    if (!had && spec->live && !spec->index[0])
+    {
+        const ConsoleLineResult now = runConsoleLine(spec->command);
+        if (!now.failed && !now.output.empty())
+            entry.undoScript += std::string(spec->command) + " " + now.output + "\n";
+    }
     if (!m_history.execute(entry, result))
         return false;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());

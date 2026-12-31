@@ -104,13 +104,14 @@ const SettingSpec kSettings[] = {
     { "sky.flareTexture", "Fog and sky", "Flare texture", "Sky.con", "Skydome.flareTexture", "", LSF::Always, 0, SettingKind::Word, 0, false },
     { "sky.flareDirection", "Fog and sky", "Flare direction", "Sky.con", "Skydome.flareDirection", "", LSF::Always, 0, SettingKind::Numbers, 3, true },
     // Water.con
-    { "water.color", "Water", "Water colour", "Water.con", "renderer.waterColor", "", LSF::Always, 0, SettingKind::Color, 0, false },
-    { "water.specular", "Water", "Specular colour and strength", "Water.con", "renderer.waterSpecularColor", "", LSF::Always, 0, SettingKind::Numbers, 4, false },
-    { "water.specularPower", "Water", "Specular power", "Water.con", "renderer.waterSpecularPower", "", LSF::Always, 0, SettingKind::Number, 0, false },
+    { "water.color", "Water", "Water colour", "Water.con", "renderer.waterColor", "", LSF::Always, 0, SettingKind::Color, 0, true },
+    { "water.specular", "Water", "Specular colour and strength", "Water.con", "renderer.waterSpecularColor", "", LSF::Always, 0, SettingKind::Numbers, 4, true },
+    { "water.specularPower", "Water", "Specular power", "Water.con", "renderer.waterSpecularPower", "", LSF::Always, 0, SettingKind::Number, 0, true },
     { "water.fogColor", "Water", "Water fog colour", "Water.con", "renderer.waterFogColor", "", LSF::Always, 0, SettingKind::Color255, 0, true },
-    { "water.fogRange", "Water", "Water fog start / end / base / density", "Water.con", "renderer.waterFogStartEndAndBase", "", LSF::Always, 0, SettingKind::Numbers, 4, false },
-    { "water.scroll", "Water", "Scroll", "Water.con", "renderer.waterScroll", "", LSF::Always, 0, SettingKind::Numbers, 2, false },
-    { "water.animSpeed", "Water", "Animation speed", "Water.con", "renderer.waterAnimSpeed", "", LSF::Always, 0, SettingKind::Number, 0, false },
+    { "water.fogRange", "Water", "Water fog start / end / base / density", "Water.con", "renderer.waterFogStartEndAndBase", "", LSF::Always, 0, SettingKind::Numbers, 4, true },
+    { "water.scroll", "Water", "Scroll", "Water.con", "renderer.waterScroll", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
+    { "water.animSpeed", "Water", "Animation speed", "Water.con", "renderer.waterAnimSpeed", "", LSF::Always, 0, SettingKind::Number, 0, true },
+    { "water.normalMap", "Water", "Normal map", "Water.con", "renderer.waterNormalMap", "", LSF::Always, 0, SettingKind::Word, 0, true },
     { "water.sunIntensity", "Water", "Sun intensity on the terrain's water", "Water.con", "terrain.waterSunIntensity", "", LSF::Always, 0, SettingKind::Number, 0, true },
 };
 

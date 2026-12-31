@@ -682,6 +682,22 @@ namespace { bool g_drawFog = true; }
 
 bool postProductionGetDrawFog()        { return g_drawFog; }
 void postProductionSetDrawFog(bool on) { g_drawFog = on; }
+// The original editor's renderer.waterFogStartEndAndBase sets its one water fog range (EditorRendDX9.dll 100C7620);
+// 1.50 has two, at the surface (+0x6C) and in the deep (+0x5C). [INFERRED] both take it, as both colours do above.
+void postProductionSetWaterFogRange(const float range[4])
+{
+    void* const o = g_PostProductionFrameWorkOwner;
+    for (int i = 0; i < 4; ++i)
+        F(o, 0x6C + 4 * i) = F(o, 0x5C + 4 * i) = range[i];
+}
+
+void postProductionGetWaterFogRange(float range[4])
+{
+    void* const o = g_PostProductionFrameWorkOwner;
+    for (int i = 0; i < 4; ++i)
+        range[i] = F(o, 0x6C + 4 * i);
+}
+
 #endif
 
 // Updates shader and device fog from camera depth below the water plane.

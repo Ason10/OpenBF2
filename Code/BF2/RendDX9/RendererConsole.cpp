@@ -10,6 +10,10 @@
 #include "../Core/ConsoleObjects.h"
 #include "../../RendDX9Abi/PluginEntry.h"
 #include "../Core/IBase.h"
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "../Geom/Terrain.h"
+#include "../IO/File/FileManager.h"
+#endif
 #include "../Core/Types.h"
 #include "../Math/Vec3.h"
 #include "RendDX9Base.h"
@@ -92,6 +96,102 @@ void setWaterFogColor(const Vec3& v)
     postProductionSetWaterFogColor255(&v.x);
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The original editor's renderer.water... commands, which a level's Water.con holds; 1.50's renderer binds only
+// waterFogColor. They reach the terrain, and answer zeros without one, as in EditorRendDX9.dll.
+using geom::terrain;
+
+Vec4 getWaterFogRange()
+{
+    Vec4 v;
+    postProductionGetWaterFogRange(&v.x);
+    return v;
+}
+
+void setWaterFogRange(const Vec4& v) { postProductionSetWaterFogRange(&v.x); }
+
+Vec3 getWaterColor()
+{
+    Vec3 v;
+    const float* const record = terrain() ? terrain()->m_waterRecord : 0;
+    v.x = record ? record[0] : 0.0f;
+    v.y = record ? record[1] : 0.0f;
+    v.z = record ? record[2] : 0.0f;
+    return v;
+}
+
+void setWaterColor(const Vec3& v)
+{
+    if (!terrain())
+        return;
+    terrain()->m_waterRecord[0] = v.x;
+    terrain()->m_waterRecord[1] = v.y;
+    terrain()->m_waterRecord[2] = v.z;
+}
+
+Vec4 getWaterSpecularColor()
+{
+    Vec4 v = { 0.0f, 0.0f, 0.0f, 0.0f };
+    if (terrain())
+        terrain()->getWaterSpecularColor(&v);
+    return v;
+}
+
+void setWaterSpecularColor(const Vec4& v)
+{
+    if (terrain())
+        terrain()->setWaterSpecularColor(v.x, v.y, v.z, v.w);
+}
+
+float getWaterSpecularPower() { return terrain() ? terrain()->getWaterSpecularPower() : 0.0f; }
+
+void setWaterSpecularPower(float power)
+{
+    if (terrain())
+        terrain()->setWaterSpecularPower(power);
+}
+
+float getWaterAnimSpeed() { return terrain() ? terrain()->getWaterAnimSpeed() : 0.0f; }
+
+void setWaterAnimSpeed(float speed)
+{
+    if (terrain())
+        terrain()->setWaterAnimSpeed(speed);
+}
+
+Vec2 getWaterScroll()
+{
+    Vec2 v = { 0.0f, 0.0f };
+    if (terrain())
+        terrain()->getWaterScroll(&v);
+    return v;
+}
+
+void setWaterScroll(const Vec2& v)
+{
+    if (terrain())
+        terrain()->setWaterScroll(v.x, v.y);
+}
+
+std::string getWaterNormalMap()
+{
+    return terrain() ? std::string(terrain()->getWaterNormalMap().c_str()) : std::string();
+}
+
+// setupWater reads the texture only when none is held, so the old one goes first. A name without a file is left alone:
+// the water would be drawn without its texture.
+void setWaterNormalMap(const std::string& name)
+{
+    if (!terrain() || name == getWaterNormalMap())
+        return;
+    const std::string path = "common/textures/" + name + (terrain()->m_water3D ? ".dds" : ".txt");
+    if (!::dice::hfe::fileManager->fileExists(renddx9abi::HostString(path)))
+        return;
+    terrain()->releaseWater();
+    terrain()->setWaterNormalMap(vc71::string(name.c_str()));
+}
+#endif
+
 Vec3 getTVColor()
 {
     Vec3 value;
@@ -169,6 +269,18 @@ BF2_CONSOLE_PROPERTY_FN(drawParticles, bool, g_Renderer != 0,
                         getDrawPart<DrawParticles>(), setDrawPart<DrawParticles>, kRendererConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawFog, bool, g_Renderer != 0,
                         postProductionGetDrawFog(), postProductionSetDrawFog, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterFogStartEndAndBase, Vec4, g_PostProductionFrameWorkOwner != 0,
+                        getWaterFogRange(), setWaterFogRange, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterColor, Vec3, g_Renderer != 0, getWaterColor(), setWaterColor, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterSpecularColor, Vec4, g_Renderer != 0,
+                        getWaterSpecularColor(), setWaterSpecularColor, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterSpecularPower, float, g_Renderer != 0,
+                        getWaterSpecularPower(), setWaterSpecularPower, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterAnimSpeed, float, g_Renderer != 0,
+                        getWaterAnimSpeed(), setWaterAnimSpeed, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterScroll, Vec2, g_Renderer != 0, getWaterScroll(), setWaterScroll, kRendererConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(waterNormalMap, std::string, g_Renderer != 0,
+                        getWaterNormalMap(), setWaterNormalMap, kRendererConsoleTag)
 #endif
 
 BF2_CONSOLE_OBJECT("renderer", 1, 0)
