@@ -360,6 +360,8 @@ extern OldConsole* g_executingConsole;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 // Told of a method just before it runs with that many arguments; 0 for nobody. The editor's: App/ModObjects.
 extern void (*editorBeforeExecute)(ConsoleObject& method, int arguments);
+// Told of a command no object answers to, as the line spells it; 0 for nobody. The editor's: App/EditorLevel.
+extern void (*editorUnknownCommand)(const std::string& command);
 #endif
 
 } // namespace io

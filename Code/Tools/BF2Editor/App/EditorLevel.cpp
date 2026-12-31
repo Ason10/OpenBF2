@@ -50,6 +50,30 @@ const unsigned int kPreLoad = 2;            // CEPreLoad: GameLogicInit.con, Ren
 const unsigned int kPostLoad = 3;           // CEPostLoad: nametags, animations, sounds, env maps
 const unsigned int kResourcesLoaded = 7;    // CEResourcesLoaded: load stats end, water meshes
 
+// The commands of the level's files that no object answers to, or not one of the active kind, by their lower-case name.
+// A level's scripts drop such a line without a word.
+std::map<std::string, std::string> g_unknownCommands;
+
+void noteUnknownCommand(const std::string& command)
+{
+    std::string key = command;
+    for (size_t i = 0; i < key.size(); ++i)
+        key[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[i])));
+    g_unknownCommands.insert(std::make_pair(key, command));
+}
+
+void reportUnknownCommands(const std::string& level)
+{
+    io::editorUnknownCommand = 0;
+    std::string names;
+    for (std::map<std::string, std::string>::const_iterator c = g_unknownCommands.begin(); c != g_unknownCommands.end(); ++c)
+        names += (names.empty() ? "" : ", ") + c->second;
+    if (!names.empty())
+        logLine(LogLevel::Warning, "level: %s has lines the editor could not run, with these %u commands: %s",
+                level.c_str(), static_cast<unsigned>(g_unknownCommands.size()), names.c_str());
+    g_unknownCommands.clear();
+}
+
 bool readEngineText(const std::string& path, std::string& text)
 {
     if (!io::fileManager)
@@ -456,12 +480,14 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     QueryPerformanceCounter(&start);
 
     searchLevelFolder(path);
+    io::editorUnknownCommand = &noteUnknownCommand;
     eventManager->postEvent(ECCore, kPreLoad, const_cast<char*>(name.c_str()), 0.0f);
     if (!gameLogic->load(path))
     {
         // GameServer::loadPath's failure arm: unload what came in, end the load stats. A load that
         // aborted (ECCore 14) leaves the GameLogic refusing every later load, so it is replaced.
         logLine(LogLevel::Error, "level: GameLogic::load refused %s", path.c_str());
+        reportUnknownCommands(name);
         undoLevelChanges();
         gameLogic->unload();
         forgetLevelFolder();
@@ -497,6 +523,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d, %u MB of memory left", name.c_str(),
             static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize,
             memoryLeft());
+    reportUnknownCommands(name);
     return true;
 }
 

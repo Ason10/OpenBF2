@@ -806,6 +806,10 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
 
                 if (!binding)
                 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                    if (editorUnknownCommand)
+                        editorUnknownCommand(token);
+#endif
                     result = "Unknown object or method!";          // 0x8440E79's null path
                     return 0;
                 }
@@ -2092,6 +2096,7 @@ static std::list<std::string> s_batchLines;
 OldConsole* g_executingConsole = 0;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 void (*editorBeforeExecute)(ConsoleObject& method, int arguments) = 0;
+void (*editorUnknownCommand)(const std::string& command) = 0;
 #endif
 
 OldConsole* mainConsole = &g_mainConsole;      // ds:0x898CBE4, .data relocation
