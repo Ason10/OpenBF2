@@ -613,6 +613,7 @@ void RoadNetwork::close()
     m_activeRoad.clear();
     m_loadedRoads.clear();
     m_pendingRebuild.clear();
+    m_previewedFinal.clear();
     m_refusals.clear();
     m_refusedRows = 0;
     m_open = m_changed = m_hadFiles = m_loading = false;
@@ -1223,6 +1224,31 @@ bool RoadNetwork::applySpline(int id, const SplineRecord* record, std::string& e
     rebuildRoadOn(id);
     m_changed = true;
     return true;
+}
+
+void RoadNetwork::previewSpline(const SplineRecord& record)
+{
+    const std::map<int, Spline>::iterator it = m_splines.find(record.id);
+    if (it == m_splines.end())
+        return;
+    writeSplineState(it->second.object, record);
+    const std::string name = roadOnSpline(record.id);
+    if (!name.empty() && !ghost(name))
+    {
+        m_previewedFinal.insert(name);
+        std::string ignored;
+        setGhost(name, true, ignored);
+    }
+    else
+        rebuildRoadOn(record.id);
+}
+
+void RoadNetwork::endSplinePreview()
+{
+    std::string ignored;
+    for (std::set<std::string, NoCase>::const_iterator it = m_previewedFinal.begin(); it != m_previewedFinal.end(); ++it)
+        setGhost(*it, false, ignored);
+    m_previewedFinal.clear();
 }
 
 bool RoadNetwork::applyTemplate(const std::string& name, const RoadTemplateRecord* record, std::string& error)

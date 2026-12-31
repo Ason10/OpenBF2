@@ -778,8 +778,6 @@ void ViewportTools::drawSplines(EditSession& session, const float viewProjection
             continue;
         const size_t n = spline.points.size();
         const bool isActive = ids[s] == active;
-        if (isActive && m_splineShifted)
-            session.moveSplinePoints(spline, selectedPoints, m_splineShift);
         const std::string road = roads.roadOnSpline(ids[s]);
         const ImU32 colour = isActive ? IM_COL32(255, 200, 40, 255)
                                       : !road.empty() ? IM_COL32(120, 200, 255, 220) : IM_COL32(210, 210, 210, 200);
@@ -850,9 +848,15 @@ void ViewportTools::handleSplines(EditSession& session, const float view[16], co
     SplineRecord current;
     const int point = session.activeSplinePoint();
     const bool pointKnown = roads.isOpen() && roads.splineRecord(active, current) && point >= 0
-                         && static_cast<size_t>(point) < current.points.size();
+                         && static_cast<size_t>(point) < current.points.size()
+                         && (!m_splineShifted || active == m_splineStart.id);
     if (!pointKnown)
     {
+        if (m_splineShifted)
+        {
+            roads.previewSpline(m_splineStart);
+            roads.endSplinePreview();
+        }
         m_splineDrag = false;
         m_pointDragging = false;
         m_splineShifted = false;
@@ -862,23 +866,35 @@ void ViewportTools::handleSplines(EditSession& session, const float view[16], co
         m_splineBox = false;
         return;
     }
+    if (m_splineShifted)
+        current = m_splineStart;
     char line[256];
     // The selected points moved together: one undoable edit when the button comes up.
     const auto finishShift = [&]() {
         if (m_splineShifted)
         {
+            roads.previewSpline(m_splineStart);
             std::string points;
             for (size_t i = 0; i < selected.size(); ++i)
                 points += (i ? "," : "") + std::to_string(selected[i]);
             std::snprintf(line, sizeof(line), " %.3f/%.3f/%.3f", m_splineShift[0], m_splineShift[1], m_splineShift[2]);
             session.runCommand("EditorRoad.splineMoveBy " + std::to_string(active) + " " + points + line, "road tool");
+            roads.endSplinePreview();
         }
         m_splineShifted = false;
     };
     const auto shiftTo = [&](const float target[3]) {
-        m_splineShifted = true;
+        float shift[3];
         for (int k = 0; k < 3; ++k)
-            m_splineShift[k] = target[k] - current.points[static_cast<size_t>(point)].position[k];
+            shift[k] = target[k] - current.points[static_cast<size_t>(point)].position[k];
+        if (m_splineShifted && std::equal(shift, shift + 3, m_splineShift))
+            return;
+        m_splineShifted = true;
+        m_splineStart = current;
+        std::copy(shift, shift + 3, m_splineShift);
+        SplineRecord moved = current;
+        session.moveSplinePoints(moved, selected, shift);
+        roads.previewSpline(moved);
     };
     if (m_splineDrag)
     {
@@ -2220,6 +2236,9 @@ void ViewportTools::handleDrop(EditSession& session, const float viewProjection[
 
 void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& camera)
 {
+    // The spline under the drag is in no state to undo or save.
+    if (m_splineShifted)
+        return;
     // Every key comes from the shortcut table (App/ShortcutKeys; Help > Keyboard shortcuts changes
     // them). A plain key is the camera's while the right button looks around.
     const bool looking = camera.isLooking();

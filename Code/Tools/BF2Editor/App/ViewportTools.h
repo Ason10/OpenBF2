@@ -7,6 +7,7 @@
 #define BF2EDITOR_APP_VIEWPORTTOOLS_H
 
 #include "Framework/EditorConfig.h"
+#include "Framework/RoadFiles.h"
 
 #include "Math/Mat4.h"
 
@@ -210,6 +211,7 @@ private:
     // The active spline's selected points on the move, by the gizmo or by a drag over the ground, and how far.
     bool                  m_splineShifted = false;
     float                 m_splineShift[3] = { 0.0f, 0.0f, 0.0f };
+    SplineRecord          m_splineStart;        // the spline before the drag, whose road follows the drag
     bool                  m_splineBox = false;
     // The selected spline point dragged over the ground by the road tool: whether it moved, where it would go.
     bool                  m_splineDrag = false;

@@ -82,6 +82,11 @@ public:
     // a road is built on is not removed, nor a road given a spline or template that does not exist. The edit commands
     // and the undo history's replays go through these.
     bool applySpline(int id, const SplineRecord* record, std::string& error);
+    // A spline and its road drawn as `record` has it, with no change noted: a drag shows itself this way, and gives the
+    // spline its first state back before the edit is made. A final road is drawn as its ghost until endSplinePreview,
+    // as a long one takes seconds to build.
+    void previewSpline(const SplineRecord& record);
+    void endSplinePreview();
     bool applyRoad(const std::string& name, const RoadRecord* record, std::string& error);
     bool applyTemplate(const std::string& name, const RoadTemplateRecord* record, std::string& error);
 
@@ -199,6 +204,7 @@ private:
     bool                                  m_loading = false;      // rows of the open: templates read are unchanged
     std::string                           m_currentSource;        // the file the open is running
     std::set<std::string, NoCase>         m_pendingRebuild;       // roads the open rebuilds once, after its rows
+    std::set<std::string, NoCase>         m_previewedFinal;       // final roads drawn as ghosts by a drag
 };
 
 } // namespace bf2editor
