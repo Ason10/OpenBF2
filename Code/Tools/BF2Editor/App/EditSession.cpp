@@ -3818,9 +3818,12 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
     // Undone, the line is gone from the file, and the view goes back to the value it had without it.
     if (!had && spec->live && !spec->index[0])
     {
-        const ConsoleLineResult now = runConsoleLine(spec->command);
-        if (!now.failed && !now.output.empty())
-            entry.undoScript += std::string(spec->command) + " " + now.output + "\n";
+        for (const char* command : { spec->command, spec->alsoSets })
+        {
+            const ConsoleLineResult now = command ? runConsoleLine(command) : ConsoleLineResult();
+            if (!now.failed && !now.output.empty())
+                entry.undoScript += std::string(command) + " " + now.output + "\n";
+        }
     }
     if (!m_history.execute(entry, result))
         return false;

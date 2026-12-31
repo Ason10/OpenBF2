@@ -698,6 +698,20 @@ void postProductionGetWaterFogRange(float range[4])
         range[i] = F(o, 0x6C + 4 * i);
 }
 
+void postProductionSetDeepWaterFogRange(const float range[4])
+{
+    void* const o = g_PostProductionFrameWorkOwner;
+    for (int i = 0; i < 4; ++i)
+        F(o, 0x5C + 4 * i) = range[i];
+}
+
+void postProductionGetDeepWaterFogRange(float range[4])
+{
+    void* const o = g_PostProductionFrameWorkOwner;
+    for (int i = 0; i < 4; ++i)
+        range[i] = F(o, 0x5C + 4 * i);
+}
+
 #endif
 
 // Updates shader and device fog from camera depth below the water plane.

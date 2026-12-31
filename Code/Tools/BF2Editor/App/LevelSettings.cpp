@@ -108,7 +108,7 @@ const SettingSpec kSettings[] = {
     { "water.specular", "Water", "Specular colour and strength", "Water.con", "renderer.waterSpecularColor", "", LSF::Always, 0, SettingKind::Numbers, 4, true },
     { "water.specularPower", "Water", "Specular power", "Water.con", "renderer.waterSpecularPower", "", LSF::Always, 0, SettingKind::Number, 0, true },
     { "water.fogColor", "Water", "Water fog colour", "Water.con", "renderer.waterFogColor", "", LSF::Always, 0, SettingKind::Color255, 0, true },
-    { "water.fogRange", "Water", "Water fog start / end / base / density", "Water.con", "renderer.waterFogStartEndAndBase", "", LSF::Always, 0, SettingKind::Numbers, 4, true },
+    { "water.fogRange", "Water", "Water fog start / end / base / density", "Water.con", "renderer.waterFogStartEndAndBase", "", LSF::Always, 0, SettingKind::Numbers, 4, true, "renderer.deepWaterFogRange" },
     { "water.scroll", "Water", "Scroll", "Water.con", "renderer.waterScroll", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
     { "water.animSpeed", "Water", "Animation speed", "Water.con", "renderer.waterAnimSpeed", "", LSF::Always, 0, SettingKind::Number, 0, true },
     { "water.normalMap", "Water", "Normal map", "Water.con", "renderer.waterNormalMap", "", LSF::Always, 0, SettingKind::Word, 0, true },

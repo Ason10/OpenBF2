@@ -450,6 +450,8 @@ void  postProductionGetWaterFogColor255(float rgb[3]);
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 void  postProductionSetWaterFogRange(const float range[4]);
 void  postProductionGetWaterFogRange(float range[4]);
+void  postProductionSetDeepWaterFogRange(const float range[4]);
+void  postProductionGetDeepWaterFogRange(float range[4]);
 #endif
 void  postProductionUpdateFog(float underwaterDepth);
 // BF2Render.cpp - sub_100F7B00 / sub_100F7AD0: the camera's depth below the water plane (0 when
