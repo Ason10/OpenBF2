@@ -239,8 +239,15 @@ bool textureSlot(const char* id, const std::string& texture, std::string& picked
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(id);
     ImGui::SameLine();
-    if (TexturePalette::image(texture, 64.0f))
-        ImGui::SameLine();
+    if (!TexturePalette::image(texture, 64.0f))
+    {
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const ImVec2 corner(at.x + 64.0f, at.y + 64.0f);
+        ImGui::Dummy(ImVec2(64.0f, 64.0f));
+        ImGui::GetWindowDrawList()->AddRectFilled(at, corner, ImGui::GetColorU32(ImGuiCol_FrameBg));
+        ImGui::GetWindowDrawList()->AddRect(at, corner, ImGui::GetColorU32(ImGuiCol_Border));
+    }
+    ImGui::SameLine();
     ImGui::BeginGroup();
     ImGui::TextUnformatted(shortName(texture).c_str());
     const std::string folder = texture.empty() ? std::string("objects\\roads\\textures\\x") : texture;
@@ -1563,13 +1570,15 @@ void ClassicLayout::roadSection(EditSession& session)
     ImGui::SetItemTooltip("Moves unused road meshes into the level's Roads/Unused; nothing is deleted.");
 
     RoadTemplateRecord record;
-    if (roads.templateRecord(active, record))
-        for (int i = 0; i < 2; ++i)
-        {
-            std::string picked;
-            if (textureSlot(i == 0 ? "1" : "2", record.textures[i], picked))
-                run("EditorRoad.templateSet " + active + " texture" + std::to_string(i) + " \"" + picked + "\"", "roads");
-        }
+    // As in the original, the two boxes are always there, empty without a template.
+    ImGui::BeginDisabled(!roads.templateRecord(active, record));
+    for (int i = 0; i < 2; ++i)
+    {
+        std::string picked;
+        if (textureSlot(i == 0 ? "1" : "2", record.textures[i], picked))
+            run("EditorRoad.templateSet " + active + " texture" + std::to_string(i) + " \"" + picked + "\"", "roads");
+    }
+    ImGui::EndDisabled();
 
     caption("Spline");
     if (ImGui::Button("New Spline", ImVec2(half, 0.0f)))
