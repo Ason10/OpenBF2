@@ -1077,6 +1077,9 @@ public:
     // Whether the view draws the splines (EditorRoad.showSplines; the retail ToggleSpline).
     bool splinesShown() const { return m_splinesShown; }
     void setSplinesShown(bool shown) { m_splinesShown = shown; }
+    // The roads (one, or "*" for all) whose spline has too few points to build a road from, a line each (the retail
+    // Refresh's message); empty for none.
+    std::string roadsWithoutPoints(const std::string& road) const;
     // The spline EditorRoad.splineCopy took for the next paste, -1 for none.
     int copiedSpline() const { return m_roads.hasSpline(m_copiedSpline) ? m_copiedSpline : -1; }
     // The spline EditorRoad.splineMark marked for a merge and its marked point, -1 for none (the retail spline manager's

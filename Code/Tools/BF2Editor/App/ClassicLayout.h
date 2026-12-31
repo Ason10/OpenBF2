@@ -173,7 +173,7 @@ private:
     void askRoad(RoadAsk ask);
     void roadDialog(EditSession& session);
     // Runs the line, or shows why it cannot be run when "why" says so.
-    void runRoad(const std::string& line, const std::string& why);
+    void runRoad(const std::string& line, const std::string& why, const std::string& built = std::string());
     void drawTweaker();
     // App/ClassicTweaker.cpp
     void drawTweak(EditSession& session);

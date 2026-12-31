@@ -81,22 +81,6 @@ std::string pointsLabel(const std::vector<int>& points)
     return points.size() == 1 ? "point " + number(points[0]) : number(static_cast<int>(points.size())) + " points";
 }
 
-// False, and says which, when a road's spline has too few points to build it from (the retail Refresh's message).
-bool roadsHavePoints(const RoadNetwork& roads, const std::vector<std::string>& names, std::string& result)
-{
-    std::string without;
-    for (const std::string& name : names)
-    {
-        RoadRecord road;
-        SplineRecord spline;
-        if (roads.roadRecord(name, road) && roads.splineRecord(road.splineId, spline) && spline.points.size() < 4)
-            without += (without.empty() ? "" : "\n") + ("The spline for road: " + name + " has less than 4 control points");
-    }
-    if (!without.empty())
-        result = without;
-    return without.empty();
-}
-
 bool toFloat(const std::string& text, float& value)
 {
     if (text.empty())
@@ -160,6 +144,19 @@ bool roadNameAllowed(const std::string& name, std::string& result)
 }
 
 } // namespace
+
+std::string EditSession::roadsWithoutPoints(const std::string& road) const
+{
+    std::string without;
+    for (const std::string& name : road == "*" ? m_roads.roadNames() : std::vector<std::string>(1, road))
+    {
+        RoadRecord record;
+        SplineRecord spline;
+        if (m_roads.roadRecord(name, record) && m_roads.splineRecord(record.splineId, spline) && spline.points.size() < 4)
+            without += (without.empty() ? "" : "\n") + ("The spline for road: " + name + " has less than 4 control points");
+    }
+    return without;
+}
 
 bool EditSession::openRoads(const std::string& levelName, std::string& report)
 {
@@ -469,7 +466,9 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
             if (!m_roads.setGhost(names[i], mode == "ghost", result))
                 return false;
         logLine(LogLevel::Info, "roads: %u built %s", static_cast<unsigned>(names.size()), mode.c_str());
-        return mode == "ghost" || roadsHavePoints(m_roads, names, result);
+        if (mode == "final")
+            result = roadsWithoutPoints(arg(0));
+        return true;
     }
     if (m == "apply")
     {
@@ -571,7 +570,10 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         std::snprintf(text, sizeof(text), "%d roads rebuilt from their templates", m_roads.refreshRoads());
         result = text;
         logLine(LogLevel::Info, "roads: %s", result.c_str());
-        return roadsHavePoints(m_roads, m_roads.roadNames(), result);
+        const std::string without = roadsWithoutPoints("*");
+        if (!without.empty())
+            result += "\n" + without;
+        return true;
     }
     if (m == "cleanfolder")
     {

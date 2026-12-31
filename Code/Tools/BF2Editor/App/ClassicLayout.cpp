@@ -1557,14 +1557,14 @@ void ClassicLayout::roadSection(EditSession& session)
     // As in the original, the button turns a road built final back into its ghost.
     const bool builtFinal = !road.empty() && !roads.ghost(road);
     if (fullButton(builtFinal ? "Build Ghost Road" : "Build Final Road"))
-        runRoad("EditorRoad.build " + road + (builtFinal ? " ghost" : " final"), noRoad);
+        runRoad("EditorRoad.build " + road + (builtFinal ? " ghost" : " final"), noRoad, builtFinal ? "" : road);
     if (fullButton("Build All Final Roads"))
-        runRoad("EditorRoad.build * final", "");
+        runRoad("EditorRoad.build * final", "", "*");
     if (fullButton("Apply Spline"))
         runRoad("EditorRoad.apply " + road, noRoad);
     ImGui::SetItemTooltip("Sets the ground under the road to the road's surface (undoable).");
     if (fullButton("Refresh"))
-        runRoad("EditorRoad.refresh", "");
+        runRoad("EditorRoad.refresh", "", "*");
     if (fullButton("Clean Road Folder"))
         run("EditorRoad.cleanFolder 1", "roads");
     ImGui::SetItemTooltip("Moves unused road meshes into the level's Roads/Unused; nothing is deleted.");
@@ -1614,15 +1614,16 @@ void ClassicLayout::askRoad(RoadAsk ask)
     std::snprintf(m_roadInput, sizeof(m_roadInput), "%s", name.c_str());
 }
 
-void ClassicLayout::runRoad(const std::string& line, const std::string& why)
+void ClassicLayout::runRoad(const std::string& line, const std::string& why, const std::string& built)
 {
     m_roadWhy = why;
     if (why.empty())
     {
         const ConsoleLineResult result = runConsoleLine(line);
-        if (!result.failed)
+        m_roadWhy = result.failed ? plainReason(result.output)
+                  : built.empty() ? std::string() : session()->roadsWithoutPoints(built);
+        if (m_roadWhy.empty() && !result.failed)
             return;
-        m_roadWhy = plainReason(result.output);
     }
     logLine(LogLevel::Warning, "roads: %s", m_roadWhy.c_str());
     askRoad(RoadAsk::Message);
