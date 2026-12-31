@@ -1074,7 +1074,12 @@ void ViewportTools::handleSplineBox(EditSession& session, const float viewProjec
     }
     m_splineBox = false;
     if (!box)
+    {
+        // A plain click beside every spline.
+        if (!io.KeyShift)
+            session.setActiveSpline(-1, -1);
         return;
+    }
     // One spline has selected points: the active one when the box holds any of its points, else the one with the most.
     const int active = session.activeSpline();
     const std::vector<int> ids = session.roads().splineIds();
@@ -2290,9 +2295,12 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
     {
         session.selection().clear();
         std::string ignored;
-        if (session.activeCombatPoint() >= 0)
+        if (session.combatAreaToolActive())
+            session.selectCombatArea(std::string(), -1, ignored);
+        else if (session.activeCombatPoint() >= 0)
             session.selectCombatArea(session.activeCombatArea(), -1, ignored);
         session.selectSound(std::string(), ignored);
+        session.setActiveSpline(-1, -1);
     }
     // With the road tool on, Delete takes the active spline (handleSplines), never the selected objects.
     if (pressed("edit.delete") && !session.roadToolActive())
