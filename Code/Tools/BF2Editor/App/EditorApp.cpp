@@ -11,6 +11,7 @@
 #include "App/HudEditor.h"
 #include "App/ImGuiHost.h"
 #include "App/LevelDocument.h"
+#include "App/ModObjects.h"
 #include "App/PlayTest.h"
 #include "App/PropertyPickers.h"
 #include "App/SceneOverlay.h"
@@ -458,7 +459,24 @@ int EditorApp::runInteractive()
     ScriptRun script;
     int result = ExitOk;
     while (runLevel(level, script, result))
+    {
         m_window.setTitle("BF2Editor - opening " + m_options.level);
+        level.close();
+        const unsigned int kEnoughMemory = 700;         // MB [CHOSEN]: large PR levels opened with 1050 left
+        const unsigned int left = memoryLeft();
+        logLine(LogLevel::Info, "level: %u MB of memory left for %s", left, m_options.level.c_str());
+        if (left >= kEnoughMemory)
+            continue;
+        if (!m_options.windowHidden)
+        {
+            startAgain(m_options.gameMode, m_options.layerSize, std::string());
+            break;
+        }
+        logLine(LogLevel::Error, "level: %s does not open: that is too little, and a hidden run does not start the editor "
+                                 "again", m_options.level.c_str());
+        result = ExitEngineFailed;
+        break;
+    }
     return result;
 }
 

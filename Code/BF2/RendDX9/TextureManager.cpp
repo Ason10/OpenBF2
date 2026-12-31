@@ -1644,6 +1644,15 @@ void postLoadProgress(int current, const char* label)
 
 } // anonymous namespace
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The sweep's first pass alone, for a level that closes and none that loads.
+void textureManagerReleaseUnused()
+{
+    if (g_textureManager)
+        static_cast<TextureManager*>(g_textureManager)->sweepPass1();
+}
+#endif
+
 void textureManagerSweep()
 {
     if (!resourceManagerIsReady())

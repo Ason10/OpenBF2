@@ -49,7 +49,7 @@ struct Call
 {
     std::string objectTemplate;
     std::string method;
-    std::string script;             // the object as a script, before the call
+    std::string script;             // the object as a script, before the call and the trial write of a property
     std::string file;
 };
 Call g_call;
@@ -117,10 +117,11 @@ void beforeExecute(ConsoleObject& method, int arguments)
     const bool property = method.isSetGet();
     if (property ? arguments == 0 : std::string(method.getReturnType()) != "void")
         return;
+    if (property && g_changed.count(std::make_pair(active->getName(), &method)) != 0)
+        return;
+    const std::string script = scriptOf(active->getName());
     if (property)
     {
-        if (!g_changed.insert(std::make_pair(active->getName(), &method)).second)
-            return;
         // Only a property that reads back what is written can be undone.
         Change change = { active->getName(), &method, valueOf(method) };
         std::string written = change.value;
@@ -128,6 +129,7 @@ void beforeExecute(ConsoleObject& method, int arguments)
         if (valueOf(method) == change.value)
         {
             g_changes.push_back(change);
+            g_changed.insert(std::make_pair(active->getName(), &method));
             return;
         }
     }
@@ -135,7 +137,7 @@ void beforeExecute(ConsoleObject& method, int arguments)
         return;
     g_call.objectTemplate = active->getName();
     g_call.method = name;
-    g_call.script = scriptOf(g_call.objectTemplate);
+    g_call.script = script;
     g_call.file = io::mainConsole->getWorkingFile();
 }
 

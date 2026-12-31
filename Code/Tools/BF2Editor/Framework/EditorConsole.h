@@ -58,8 +58,8 @@ public:
     // The saved level packed for the game into <mod folder>/Levels/<name>/ (Framework/LevelPacker); refused
     // while there are unsaved changes and into the editor's own mod folder.
     virtual bool packLevel(const std::string& modFolder, std::string& result) = 0;
-    // The saved level copied under a new name (Framework/LevelCopier); with `open`, the editor starts
-    // again on the copy. Refused while there are unsaved changes.
+    // The saved level copied under a new name (Framework/LevelCopier); with `open`, the copy is opened. Refused
+    // while there are unsaved changes.
     virtual bool saveLevelAs(const std::string& name, bool open, std::string& result) = 0;
     // A new level beside the open one (Framework/NewLevel): `terrain` is "size/scale/height/lowResSize" or "default"
     // (the retail dialog's 1024/2/25/256); with `open`, it is opened.

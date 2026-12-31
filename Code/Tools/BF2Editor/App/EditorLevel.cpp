@@ -4,6 +4,7 @@
 
 #include "App/EditorGame.h"
 #include "App/ModObjects.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 
 #include "Core/ClassManager.h"
@@ -391,6 +392,7 @@ bool EditorLevel::open(const std::string& name, const std::string& gameMode, int
         // GameServer::loadPath's failure arm: unload what came in, end the load stats. A load that
         // aborted (ECCore 14) leaves the GameLogic refusing every later load, so it is replaced.
         logLine(LogLevel::Error, "level: GameLogic::load refused %s", path.c_str());
+        undoLevelChanges();
         gameLogic->unload();
         loadStat->unregisterLoadCallback();
         loadStat->resetLoadStats();
@@ -551,6 +553,9 @@ void EditorLevel::close()
     for (size_t i = 0; i < m_held.size(); ++i)
         m_held[i]->release();
     m_held.clear();
+    const ConsoleLineResult released = runConsoleLine("GeometryTemplate.releaseUnused");
+    if (released.failed || !released.output.empty())
+        logLine(LogLevel::Error, "level: its meshes and textures stay loaded: %s", released.output.c_str());
     m_open = false;
     m_name.clear();
     m_layerSize = 0;

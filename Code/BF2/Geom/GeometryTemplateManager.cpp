@@ -36,6 +36,9 @@
 namespace dice {
 namespace hfe {
 namespace dx9rend { bool readLevelLoadBoolSetting(const char*, bool); }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace dx9rend { void textureManagerReleaseUnused(); }
+#endif
 namespace geom {
 
 const unsigned int IID_IGeometryTemplate = 0x17701FFFu;
@@ -880,6 +883,17 @@ void keepRegisteredTemplates()
 }
 
 BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(keepRegistered, keepRegisteredTemplates, templateManager() != 0,
+                                   kGeometryTemplateConsoleTag)
+
+// [CHOSEN, not recovered] The meshes and textures of a closed level go at once, not while the next one loads.
+void releaseUnusedResources()
+{
+    templateManager()->resetTemplateUse();
+    unloadUnusedMeshes(*templateManager()->getTemplateRegistry());
+    dx9rend::textureManagerReleaseUnused();
+}
+
+BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(releaseUnused, releaseUnusedResources, templateManager() != 0,
                                    kGeometryTemplateConsoleTag)
 #endif
 

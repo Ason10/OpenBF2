@@ -7,9 +7,10 @@
 // Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp, Animation/BoneAnimation/AnimationManager.cpp,
 // Geom/GeometryTemplateManager.cpp and Geom/ParticleSystem/ParticleSystemManager.cpp keep them [CHOSEN, not recovered].
 //
-// A level's scripts may also change the mod's objects (camouflage, lock distances). Such a property gets its value back
-// when the level closes. What has no value to put back, a method like addTemplate, needs the editor started again for the
-// next level: lastingLevelChange(). IO/Console/Console.cpp's region reports the calls. Editor-only code (D3).
+// The ObjectTemplate lines of a level's scripts may also change the mod's objects (camouflage, lock distances). Such a
+// property gets its value back when the level closes. What has no value to put back, a method like addTemplate, needs the
+// editor started again for the next level: lastingLevelChange(). IO/Console/Console.cpp's region reports the calls.
+// Editor-only code (D3).
 #ifndef BF2EDITOR_APP_MODOBJECTS_H
 #define BF2EDITOR_APP_MODOBJECTS_H
 

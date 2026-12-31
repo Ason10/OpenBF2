@@ -2903,9 +2903,6 @@ std::string EditSession::restartReason(const std::string& level) const
         return "the HUD scripts were changed";
     if (!lastingLevelChange().empty())
         return "the level's scripts changed the mod's " + lastingLevelChange();
-    const unsigned int kEnoughMemory = 1000;        // MB [CHOSEN]: a large level takes about 900 more than a small one
-    if (memoryLeft() < kEnoughMemory)
-        return "little memory is left";
     const IModInfo* const mod = static_cast<const IModInfo*>(classManager->getSingleton("ModInfo"));
     if (!level.empty() && !mod->getMap(level))
         return "the level is newer than this run";
