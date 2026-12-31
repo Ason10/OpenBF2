@@ -258,10 +258,17 @@ unsigned char Heightmap::getMaterialFromGrid(int x, int z) const
         const unsigned char material =
             m_materialData[m_materialScale * gz * m_materialScale * m_sizeX + m_materialScale * gx];
         MaterialManager* const materials = static_cast<MaterialManager*>(materialManager);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // [CHOSEN, not recovered] the editor builds the grid from the layers and roads as they are chosen: a water material
+        // among them is read back like any other, where stopping would lose the unsaved work.
+        if (materials->getMaterialPtr(0u) && !materials->getMaterialPtr(material))
+            abort();
+#else
         if ((materials->getMaterialPtr(0u) && !materials->getMaterialPtr(material)) ||
             (materials->getMaterialPtr(material) &&
              materials->getMaterialPtr(material)->getHasWaterPhysics()))
             abort();
+#endif
         return material;
     }
     return 0;
