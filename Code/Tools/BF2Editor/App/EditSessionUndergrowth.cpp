@@ -17,6 +17,7 @@
 #include "Framework/SourceControl.h"
 #include "App/StagingFolder.h"
 
+#include <windows.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -31,6 +32,13 @@ const char kSourceFolder[] = "bf2editor/Content/Terrain/Undergrowth/";
 const char kPageFile[] = "UndergrowthAtlas0.dds";
 // The renderer counts the materials 0 to 15 of a cell, and 0 is no undergrowth.
 const int kLastUndergrowthMaterial = 15;
+
+// A file of the level that is there; false with "" in `error` when the level has none.
+bool readLevelFile(const std::string& path, std::string& bytes, std::string& error)
+{
+    error.clear();
+    return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES && ObjectLibrary::readTextFile(path, bytes, error);
+}
 
 UndergrowthData::FindTexture texturesOf(const UndergrowthAtlas& atlas)
 {
@@ -75,16 +83,38 @@ bool EditSession::loadUndergrowth(std::string& error)
         logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
         return false;
     }
-    std::string why;
-    if (ObjectLibrary::readTextFile(folder + "Undergrowth.cfg", config, why) && !m_undergrowthConfig.parse(config, why))
-        logLine(LogLevel::Warning, "undergrowth: Undergrowth.cfg: %s", why.c_str());
-    std::string data;
-    if (ObjectLibrary::readTextFile(folder + "Undergrowth.dat", data, why) && !m_undergrowthData.parse(data, why))
+    // A level can have none of the other files yet. One that is broken, or missing beside the others, must not be taken
+    // for an empty one: the next save would write the rest without what it held.
+    std::string& fault = m_undergrowthConfigFault;
+    const bool hasConfig = readLevelFile(folder + "Undergrowth.cfg", config, fault);
+    if (hasConfig && !m_undergrowthConfig.parse(config, fault))
+        fault = "Undergrowth.cfg: " + fault;
+    std::string data, why;
+    const bool hasData = readLevelFile(folder + "Undergrowth.dat", data, why);
+    if (hasData && !m_undergrowthData.parse(data, why))
+        why = "Undergrowth.dat: " + why;
+    if (!why.empty())
         logLine(LogLevel::Warning, "undergrowth: %s", why.c_str());
+    if (fault.empty() && !hasConfig && hasData)
+        fault = "the level has an Undergrowth.dat but no Undergrowth.cfg";
+    else if (fault.empty() && !m_undergrowthData.notIn(m_undergrowthConfig).empty())
+        fault = "Undergrowth.cfg does not have " + m_undergrowthData.notIn(m_undergrowthConfig) + ", which Undergrowth.dat has";
+    if (!fault.empty())
+        logLine(LogLevel::Warning, "undergrowth: the plants cannot be edited: %s", fault.c_str());
+
     std::string index, page;
-    if (ObjectLibrary::readTextFile(folder + "UndergrowthAtlas.tai", index, why)
-        && ObjectLibrary::readTextFile(folder + kPageFile, page, why) && !m_undergrowthAtlas.parse(index, page, why))
-        logLine(LogLevel::Warning, "undergrowth: UndergrowthAtlas.tai: %s", why.c_str());
+    std::string& atlasFault = m_undergrowthAtlasFault;
+    const bool hasIndex = readLevelFile(folder + "UndergrowthAtlas.tai", index, atlasFault);
+    const bool hasPage = atlasFault.empty() && readLevelFile(folder + kPageFile, page, atlasFault);
+    if (atlasFault.empty() && hasIndex != hasPage)
+        atlasFault = std::string("the level has no ") + (hasIndex ? kPageFile : "UndergrowthAtlas.tai");
+    else if (hasIndex && hasPage && !m_undergrowthAtlas.parse(index, page, atlasFault))
+        atlasFault = "UndergrowthAtlas.tai: " + atlasFault;
+    if (atlasFault.empty() && !m_undergrowthData.textureNotOn(texturesOf(m_undergrowthAtlas)).empty())
+        atlasFault = "the atlas does not have " + m_undergrowthData.textureNotOn(texturesOf(m_undergrowthAtlas))
+                     + ", which Undergrowth.dat uses";
+    if (!atlasFault.empty())
+        logLine(LogLevel::Warning, "undergrowth: no texture can be added: %s", atlasFault.c_str());
     m_undergrowthSaved = raw;
     m_undergrowthConfigSaved = m_undergrowthConfig.render();
     m_undergrowthLoaded = true;
@@ -95,6 +125,17 @@ bool EditSession::loadUndergrowth(std::string& error)
     return true;
 }
 
+// For the edits of Undergrowth.cfg; painting needs the map alone.
+bool EditSession::loadEditableUndergrowth(std::string& error)
+{
+    if (!loadUndergrowth(error))
+        return false;
+    if (m_undergrowthConfigFault.empty())
+        return true;
+    error = "the plants cannot be edited: " + m_undergrowthConfigFault;
+    return false;
+}
+
 // Brings the baked meshes and the atlas to what Undergrowth.cfg says. False with `error`, and nothing changed, when a
 // mesh or texture is missing. The atlas keeps every texture it had, so an undone edit finds its own there.
 bool EditSession::bakeUndergrowth(std::string& error)
@@ -102,6 +143,11 @@ bool EditSession::bakeUndergrowth(std::string& error)
     UndergrowthData data = m_undergrowthData;
     UndergrowthAtlas atlas = m_undergrowthAtlas;
     const std::vector<std::string> missing = data.missingTextures(m_undergrowthConfig, texturesOf(atlas));
+    if (!missing.empty() && !m_undergrowthAtlasFault.empty())
+    {
+        error = "the texture " + missing[0] + " cannot be added: " + m_undergrowthAtlasFault;
+        return false;
+    }
     for (size_t i = 0; i < missing.size(); ++i)
     {
         std::string dds;
@@ -222,7 +268,7 @@ bool EditSession::recordUndergrowthConfig(const std::string& before, const std::
 
 bool EditSession::setUndergrowthSetting(const std::string& key, float value, std::string& result)
 {
-    if (!loadUndergrowth(result))
+    if (!loadEditableUndergrowth(result))
         return false;
     const std::string before = m_undergrowthConfig.render();
     for (size_t i = 0; i < m_undergrowthConfig.settings.size(); ++i)
@@ -241,7 +287,7 @@ bool EditSession::setUndergrowthSetting(const std::string& key, float value, std
 
 bool EditSession::setUndergrowthMaterialHeight(int id, float value, std::string& result)
 {
-    if (!loadUndergrowth(result))
+    if (!loadEditableUndergrowth(result))
         return false;
     UndergrowthMaterial* material = m_undergrowthConfig.materialById(id);
     if (!material)
@@ -258,7 +304,7 @@ bool EditSession::setUndergrowthMaterialHeight(int id, float value, std::string&
 
 bool EditSession::addUndergrowthMaterial(int id, const std::string& name, std::string& result)
 {
-    if (!loadUndergrowth(result) || !validGrowthName(name, result))
+    if (!loadEditableUndergrowth(result) || !validGrowthName(name, result))
         return false;
     if (id < 1 || id > kLastUndergrowthMaterial || m_undergrowthConfig.materialById(id))
     {
@@ -282,7 +328,7 @@ bool EditSession::addUndergrowthMaterial(int id, const std::string& name, std::s
 // The places painted with it keep its number: nothing grows there until a material has that number again.
 bool EditSession::removeUndergrowthMaterial(int id, std::string& result)
 {
-    if (!loadUndergrowth(result))
+    if (!loadEditableUndergrowth(result))
         return false;
     std::vector<UndergrowthMaterial>& materials = m_undergrowthConfig.materials;
     const UndergrowthMaterial* const material = m_undergrowthConfig.materialById(id);
@@ -300,7 +346,7 @@ bool EditSession::removeUndergrowthMaterial(int id, std::string& result)
 // The type starts empty, with the engine's own values: it grows once it has a mesh or a texture.
 bool EditSession::addUndergrowthType(int id, const std::string& type, std::string& result)
 {
-    if (!loadUndergrowth(result) || !validGrowthName(type, result))
+    if (!loadEditableUndergrowth(result) || !validGrowthName(type, result))
         return false;
     UndergrowthMaterial* const material = m_undergrowthConfig.materialById(id);
     if (!material)
@@ -325,7 +371,7 @@ bool EditSession::addUndergrowthType(int id, const std::string& type, std::strin
 
 bool EditSession::removeUndergrowthType(int id, const std::string& type, std::string& result)
 {
-    if (!loadUndergrowth(result))
+    if (!loadEditableUndergrowth(result))
         return false;
     UndergrowthMaterial* const material = m_undergrowthConfig.materialById(id);
     for (size_t i = 0; material && i < material->types.size(); ++i)
@@ -342,7 +388,7 @@ bool EditSession::removeUndergrowthType(int id, const std::string& type, std::st
 bool EditSession::setUndergrowthTypeProperty(int id, const std::string& typeName, const std::string& key,
                                              const std::string& value, std::string& result)
 {
-    if (!loadUndergrowth(result))
+    if (!loadEditableUndergrowth(result))
         return false;
     UndergrowthMaterial* material = m_undergrowthConfig.materialById(id);
     UndergrowthType* type = 0;

@@ -405,7 +405,8 @@ EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z>
               bf2editor/Content/Terrain/Undergrowth (.obj, .dds) without its extension, or - for none; without a
               mesh the type is two crossed quads of crossSize <width/height>. A texture the level's
               UndergrowthAtlas does not have is added, the atlas packed again and saved with the level. A
-              removed material's painted places keep its number.
+              removed material's painted places keep its number. Refused while Undergrowth.cfg cannot be read whole or
+              lacks something Undergrowth.dat has; a new texture also while the level's UndergrowthAtlas cannot be read
 
 EditorOvergrowth.info | set <setting> <value> | addMaterial <name> <id> | removeMaterial <id> |
               addType <id> <type> <geometry> | removeType <id> <type> | type <id> <type> <key> <value>

@@ -300,6 +300,35 @@ std::vector<std::string> UndergrowthData::missingTextures(const UndergrowthConfi
     return missing;
 }
 
+std::string UndergrowthData::notIn(const UndergrowthConfig& config) const
+{
+    for (size_t m = 0; m < m_materials.size(); ++m)
+    {
+        const Material& material = m_materials[m];
+        const auto found = std::find_if(config.materials.begin(), config.materials.end(),
+                                        [&](const UndergrowthMaterial& a) { return a.id == material.id; });
+        if (found == config.materials.end())
+            return "the material " + material.name;
+        for (size_t t = 0; t < material.types.size(); ++t)
+            if (std::none_of(found->types.begin(), found->types.end(),
+                             [&](const UndergrowthType& a) { return sameName(a.name, material.types[t].name); }))
+                return "the type " + material.types[t].name + " of " + material.name;
+    }
+    return std::string();
+}
+
+std::string UndergrowthData::textureNotOn(const FindTexture& findTexture) const
+{
+    for (size_t i = 0; i < m_baked.size(); ++i)
+    {
+        const std::string& texture = m_baked[i].texture.empty() ? m_baked[i].mesh : m_baked[i].texture;
+        AtlasRect rect;
+        if (!m_baked[i].vertices.empty() && !findTexture(texture, rect))
+            return texture;
+    }
+    return std::string();
+}
+
 void UndergrowthData::moveTextures(const FindTexture& from, const FindTexture& to)
 {
     for (size_t m = 0; m < m_materials.size(); ++m)

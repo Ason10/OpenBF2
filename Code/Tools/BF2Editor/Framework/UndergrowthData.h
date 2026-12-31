@@ -44,6 +44,11 @@ public:
     // The baked meshes' texture coordinates moved from where the atlas had each texture to where it has it now.
     void moveTextures(const FindTexture& from, const FindTexture& to);
 
+    // The first material or type of the file that `config` does not have, for a message: apply() would drop it. "" for none.
+    std::string notIn(const UndergrowthConfig& config) const;
+    // A texture the baked meshes are drawn with that the atlas does not have; "" when it has them all.
+    std::string textureNotOn(const FindTexture& findTexture) const;
+
     // The texture a type is drawn with: without one of its own, the texture named as its mesh. "" with neither.
     static std::string textureOf(const UndergrowthType& type);
 

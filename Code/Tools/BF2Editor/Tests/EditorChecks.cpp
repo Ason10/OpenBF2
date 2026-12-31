@@ -1822,6 +1822,17 @@ void checkUndergrowthData()
         return name == "leaf";
     };
     CHECK(data.apply(config, place, mesh, error) && data.render() == stock);
+    // What a file read only in part does not have of the baked one, and a texture that is not on the atlas.
+    UndergrowthConfig part = config;
+    CHECK(data.notIn(part).empty() && data.textureNotOn(place).empty());
+    CHECK(data.textureNotOn([](const std::string&, UndergrowthData::AtlasRect&) { return false; }) == "green");
+    part.materials[0].name = "lawn";
+    part.materials[0].types[0].texture = "red";
+    CHECK(data.notIn(part).empty());
+    part.materials[0].types.clear();
+    CHECK(data.notIn(part) == "the type tuft of grass");
+    part.materials.clear();
+    CHECK(data.notIn(part) == "the material grass" && UndergrowthData().notIn(part).empty());
     config.materials[0].generalHeight = 0.5f;
     config.materials[0].types[0].density = 4.0f;
     config.materials[0].types[0].terrainColorScale = 0.0f;
