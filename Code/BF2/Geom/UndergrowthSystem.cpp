@@ -429,7 +429,9 @@ float UndergrowthSystem::getViewDistanceScale() const { return m_viewDistanceSca
 
 // Base editor hooks intentionally do nothing; the editor subclass supplies behavior.
 void UndergrowthSystem::editorHook50() {}
-void UndergrowthSystem::editorHook54() {}
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
+void UndergrowthSystem::editorHook54() {}                 // the editor's body: UndergrowthSystemLoad.cpp
+#endif
 void UndergrowthSystem::editorHook58(int) {}
 void UndergrowthSystem::editorPaint(float, float, float, int) {}
 void UndergrowthSystem::editorHook60() {}

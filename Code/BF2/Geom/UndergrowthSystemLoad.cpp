@@ -8,6 +8,9 @@
 
 #include "UndergrowthSystem.h"
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "ITerrainEditable.h"
+#endif
 #include "MeshTemplate.h"                 // MeshBounds, meshBoundsExpand / meshBoundsFinalize
 #include "Terrain.h"                      // geom::Terrain - the "Terrain" singleton (ITerrain 820004)
 #include "../IO/Tokenizer.h"
@@ -28,6 +31,7 @@
 #include "../Core/SettingsRepostitory.h"  // settings->stringGet, typed (the XpLightManager precedent)
 #endif
 
+#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -690,6 +694,9 @@ void UndergrowthSystem::load(const vc71::string& levelPathArgument)
         ::dice::hfe::fileManager->readFile(renddx9abi::makeHostString(
             concat(levelPath, "Undergrowth.raw")), m_densityMap, bytes, bytesRead);   // +0x2C
     }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    editorHook54();                                                          // a changed map, shown by technique 4
+#endif
 
     // the cell grid: every terrain patch cut PatchSubdivide x PatchSubdivide
     Terrain* const terrain = static_cast<Terrain*>(static_cast<IBase*>(classManagerGetSingletonAs(
@@ -1276,6 +1283,85 @@ void UndergrowthSystem::computeCellTypeFractions(UndergrowthCell* cell)
     for (int i = 0; i < 16; ++i)
         cell->typeFractions[i] = static_cast<float>(histogram[i]) / static_cast<float>(texels);
 }
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace {
+
+// EditorRendDX9.dll 105727C8, the sixteen colours of the undergrowth view.
+const unsigned int kUndergrowthViewColours[16] =
+{
+    0xFF000000u, 0xFF0000FFu, 0xFF00FFFFu, 0xFF00FF00u, 0xFFFFFF00u, 0xFFFF0000u, 0xFFFF00FFu, 0xFFFFFFFFu,
+    0xFF000077u, 0xFF007777u, 0xFF007700u, 0xFF777700u, 0xFF770000u, 0xFF770077u, 0xFF777777u, 0xFF333333u,
+};
+
+// EditorRendDX9.dll 102B3240: the material ids into the technique-4 overlay of every patch the rectangle touches.
+void showMaterialRect(const unsigned char* densityMap, int width, int x0, int x1, int z0, int z1)
+{
+    Terrain* const terrain = static_cast<Terrain*>(static_cast<IBase*>(classManagerGetSingletonAs(
+        renddx9abi::HostString("Terrain"), 820004u)));
+    ITerrainEditable* const editable =
+        terrain ? static_cast<ITerrainEditable*>(terrain->queryInterface(kIID_ITerrainEditable)) : 0;
+    if (!densityMap || !editable || editable->getShaderTechnique() != 4)
+        return;
+    const int patchSize = terrain->getPatchSize();
+    const int patchCount = terrain->getPatchCount();
+    for (int patchZ = z0 / patchSize; patchZ <= z1 / patchSize && patchZ < patchCount; ++patchZ)
+    {
+        for (int patchX = x0 / patchSize; patchX <= x1 / patchSize && patchX < patchCount; ++patchX)
+        {
+            IDirect3DSurface9* const surface = dx9rend::textureGetLevelSurface(static_cast<dx9rend::EngineTexture*>(
+                editable->getPatchUndergrowthOverlay(patchZ * patchCount + patchX)), 0, 0x7FFFFFFFu);
+            D3DLOCKED_RECT locked;
+            if (SUCCEEDED(surface->LockRect(&locked, 0, 0)))
+            {
+                for (int z = 0; z < patchSize; ++z)
+                {
+                    unsigned int* const texels = reinterpret_cast<unsigned int*>(
+                        static_cast<unsigned char*>(locked.pBits) + z * locked.Pitch);
+                    const unsigned char* const ids = densityMap + (patchZ * patchSize + z) * width + patchX * patchSize;
+                    for (int x = 0; x < patchSize; ++x)
+                        texels[x] = ids[x] <= 15 ? kUndergrowthViewColours[ids[x]] : ids[x] * 0x010101u;
+                }
+                surface->UnlockRect();
+            }
+            surface->Release();
+        }
+    }
+}
+
+} // namespace
+
+// EditorRendDX9.dll 102B3820, the whole map.
+void UndergrowthSystem::editorHook54()
+{
+    showMaterialRect(m_densityMap, m_densityWidth, 0, m_densityWidth - 2, 0, m_densityHeight - 2);
+}
+
+// The cells are those of the editor's own map (UndergrowthMap::paintDisc), which a save writes: the cells whose middle
+// lies in the disc.
+void UndergrowthSystem::showPaintedDisc(float x, float z, float radius, unsigned char material)
+{
+    if (!m_densityMap)
+        return;
+    const float scaleX = m_invHeightmapScale.x, scaleZ = m_invHeightmapScale.z;
+    const int halfX = m_densityWidth / 2, halfZ = m_densityHeight / 2;
+    const int x0 = (std::max)(static_cast<int>(std::floor((x - radius) * scaleX)) + halfX, 0);
+    const int x1 = (std::min)(static_cast<int>(std::floor((x + radius) * scaleX)) + halfX, m_densityWidth - 2);
+    const int z0 = (std::max)(static_cast<int>(std::floor((z - radius) * scaleZ)) + halfZ, 0);
+    const int z1 = (std::min)(static_cast<int>(std::floor((z + radius) * scaleZ)) + halfZ, m_densityHeight - 2);
+    if (x0 > x1 || z0 > z1)
+        return;
+    for (int row = z0; row <= z1; ++row)
+        for (int column = x0; column <= x1; ++column)
+        {
+            const float dx = (static_cast<float>(column - halfX) + 0.5f) / scaleX - x;
+            const float dz = (static_cast<float>(row - halfZ) + 0.5f) / scaleZ - z;
+            if (dx * dx + dz * dz <= radius * radius)
+                m_densityMap[row * m_densityWidth + column] = material;
+        }
+    showMaterialRect(m_densityMap, m_densityWidth, x0, x1, z0, z1);
+}
+#endif
 
 } // namespace geom
 } // namespace hfe

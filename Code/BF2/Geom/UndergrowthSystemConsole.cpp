@@ -39,6 +39,13 @@ void undergrowthLoad(const std::string& levelPath)
 
 void undergrowthReload() { undergrowth()->reload(); }                                // +0x18
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void undergrowthPaint(float x, float z, float radius, int material)
+{
+    undergrowth()->showPaintedDisc(x, z, radius, static_cast<unsigned char>(material));
+}
+#endif
+
 void setEnabled(bool value) { undergrowth()->setEnabled(value); }                    // +0x30
 void setDynamicShadowsEnable(bool value) { undergrowth()->setDynamicShadowsEnable(value); } // +0x38
 void setSimpleShaderEnable(bool value) { undergrowth()->setSimpleShaderEnable(value); }     // +0x40
@@ -65,6 +72,10 @@ BF2_CONSOLE_METHOD_1_STATIC_ACTIVE(load, undergrowthLoad, undergrowth() != 0, st
                                    kUndergrowthConsoleTag)
 BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(reload, undergrowthReload, undergrowth() != 0,
                                    kUndergrowthConsoleTag)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(paint, undergrowthPaint, undergrowth() != 0, float, float, float, int,
+                                   kUndergrowthConsoleTag)
+#endif
 BF2_CONSOLE_PROPERTY_FN(enabled, bool, undergrowth() != 0,
                         undergrowth()->getEnabled(), setEnabled, kUndergrowthConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(dynamicShadowsEnable, bool, undergrowth() != 0,
