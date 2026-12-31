@@ -27,6 +27,8 @@ public:
     // post-load event, and the objects the level's Overgrowth/OvergrowthCollision.con made are removed.
     bool open(const std::string& name, const std::string& gameMode, int maxPlayers);
     void close();
+    // What to tell the user about an open level whose game mode files were not found; empty for any other.
+    const std::string& layersLost() const { return m_layersLost; }
     // Keeps a reference until the level is closed and its objects are gone.
     void holdUntilClosed(dice::hfe::IBase* object);
 
@@ -76,6 +78,7 @@ private:
     bool        m_open;
     std::string m_name;
     std::string m_gameMode;
+    std::string m_layersLost;
     int         m_maxPlayers;
     int         m_layerSize;
     std::vector<dice::hfe::IBase*> m_held;

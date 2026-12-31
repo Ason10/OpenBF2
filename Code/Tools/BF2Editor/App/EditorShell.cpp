@@ -306,6 +306,7 @@ void EditorShell::draw(const ShellStatus& status)
     if (m_showOptions)
         drawOptions();
     drawPackPopup();
+    drawLevelWarning();
     drawLightPresetPopup();
     if (m_showLightSetups && m_session)
         drawLightSetups();
@@ -1632,6 +1633,29 @@ void EditorShell::drawPackPopup()
     ImGui::SameLine();
     if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void EditorShell::drawLevelWarning()
+{
+    const char* const title = "Game mode files not found";
+    if (m_levelWarning.empty())
+        return;
+    if (!ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f, viewport->Pos.y + viewport->Size.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(title, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushTextWrapPos(480.0f);
+    ImGui::TextUnformatted(m_levelWarning.c_str());
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        m_levelWarning.clear();
+        ImGui::CloseCurrentPopup();
+    }
     ImGui::EndPopup();
 }
 

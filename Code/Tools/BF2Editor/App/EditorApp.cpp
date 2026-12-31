@@ -573,6 +573,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         if (level.open(m_options.level, m_options.gameMode, m_options.layerSize))
         {
             status.level = level.name() + " (" + level.gameMode() + ")";
+            shell.warnAboutLevel(level.layersLost());
             shell.resources().addRoot("Levels/" + level.name());
             // Default start: 30 m above the ground at the camera's own spot (south of the map centre),
             // facing north and a little down. Stock levels fog out close (Strike_at_Karkand's fog ends at

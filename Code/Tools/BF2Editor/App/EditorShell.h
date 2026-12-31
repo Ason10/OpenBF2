@@ -105,6 +105,8 @@ public:
     // GameLogic.MaximumLevelViewDistance instead of Options.
     bool levelViewDistance() const { return m_levelViewDistance; }
     void setLevelViewDistance(bool level) { m_levelViewDistance = level; }
+    // Shown over the view until it is answered.
+    void warnAboutLevel(const std::string& text) { m_levelWarning = text; }
     // View > Wireframe: the world drawn as lines.
     bool wireframe() const { return m_wireframe; }
     void setWireframe(bool on) { m_wireframe = on; }
@@ -198,6 +200,7 @@ private:
     void drawOptions();
     // File > Pack the level for the game: the mod folder, then EditorLevel.pack.
     void drawPackPopup();
+    void drawLevelWarning();
     // File > Save level as: the new name, then EditorLevel.saveAs.
     void drawSaveAsPopup();
     // File > New level: the retail Create new terrain dialog's values, then EditorLevel.create.
@@ -250,6 +253,7 @@ private:
     char m_lightPresetName[80];
     std::string m_lightPresetResult;
     bool m_openPack;
+    std::string m_levelWarning;
     std::string m_packResult;
     bool m_openSaveAs;
     char m_saveAsName[80];

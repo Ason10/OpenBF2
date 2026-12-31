@@ -453,8 +453,13 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     }
     if (!ensureGameObjects())
         return false;
+    m_layersLost.clear();
     if (layers.empty())
     {
+        // Before the empty layer is searched: its own file would be found here.
+        std::list<io::FileInfo> files;
+        io::fileManager->findFiles(path + "GameModes/", true, files);
+        const bool hadLayers = !files.empty() || io::fileManager->fileExists(path + "Editor/GamePlayObjects.con");
         std::string error;
         if (!searchEmptyLayer(path, gameMode, error))
         {
@@ -462,8 +467,12 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
                     error.c_str());
             return false;
         }
-        logLine(LogLevel::Info, "level: %s has no gameplay layer yet; the game cannot start it before a layer is added",
-                name.c_str());
+        if (hadLayers)
+            m_layersLost = name + " had gameplay layers, but none of its game mode files (GameModes/<mode>/<size>/GamePlayObjects.con) "
+                                  "was found. Look for a missing or renamed folder before you add a layer: a save would write new "
+                                  "files beside the old ones.";
+        logLine(LogLevel::Warning, "level: %s", m_layersLost.empty()
+                ? (name + " has no gameplay layer yet: the game cannot start it before one is added").c_str() : m_layersLost.c_str());
     }
     else
         logLine(LogLevel::Info, "level: %s layers for %s: %s", gameMode.c_str(), name.c_str(), layers.c_str());

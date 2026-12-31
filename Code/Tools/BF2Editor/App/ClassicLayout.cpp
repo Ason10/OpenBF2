@@ -8,6 +8,7 @@
 #include "App/EditorShell.h"
 #include "App/FreeCamera.h"
 #include "App/LevelDocument.h"
+#include "App/LooseContent.h"
 #include "App/PropertyPickers.h"
 #include "App/RetailIcons.h"
 #include "App/ShortcutKeys.h"
@@ -1307,6 +1308,8 @@ void ClassicLayout::layerSection(EditSession& session)
         for (size_t i = 0; i < rows.size(); ++i)
             layers.push_back(rows[i].layer);
     }
+    if (onEmptyLayer() && model.layers().empty())
+        ImGui::TextWrapped("No gameplay layer yet: the game cannot start this level.");
     ImGui::PushStyleColor(ImGuiCol_TableRowBg, IM_COL32_WHITE);
     ImGui::PushStyleColor(ImGuiCol_TableRowBgAlt, IM_COL32(239, 239, 239, 255));
     ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(186, 183, 191, 255));
