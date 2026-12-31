@@ -17,6 +17,7 @@
 #include <vector>
 
 namespace dice { namespace hfe { namespace geom { class ITerrainEditable; } } }
+namespace dice { namespace hfe { namespace world { class IHeightmap; } } }
 
 namespace bf2editor
 {
