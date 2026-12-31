@@ -367,7 +367,8 @@ void TerrainPanel::draw(EditSession& session, bool* open)
         ImGui::Checkbox("Lower", &brush.lower);
         ImGui::SetItemTooltip("Vertices may move down.");
         ImGui::SetNextItemWidth(fieldWidth);
-        ImGui::InputFloat("Height", &brush.height, 1.0f, 10.0f, "%.3f");
+        if (ImGui::InputFloat("Height", &brush.height, 1.0f, 10.0f, "%.3f"))
+            brush.height = std::min(std::max(brush.height, 0.0f), session.terrain().highest());
         ImGui::SetItemTooltip("Metres. Platform builds to it; Level shows the height it levels to.");
     }
 

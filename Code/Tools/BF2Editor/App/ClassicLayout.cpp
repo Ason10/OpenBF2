@@ -1711,7 +1711,8 @@ void ClassicLayout::terrainSections(EditSession& session)
             brush.lower = !brush.lower;
         caption("Height");
         ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputFloat("##height", &brush.height, 1.0f, 0.0f, "%.3f");
+        if (ImGui::InputFloat("##height", &brush.height, 1.0f, 0.0f, "%.3f"))
+            brush.height = std::min(std::max(brush.height, 0.0f), session.terrain().highest());
         caption("Minimap");
         if (choiceButton("Show", m_shell.m_showMinimap, -1.0f))
             m_shell.m_showMinimap = !m_shell.m_showMinimap;

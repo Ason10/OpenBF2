@@ -98,6 +98,8 @@ public:
     // The primary tile's vertex spacing (scale.x): a brush of size n reaches n times this. 0 without a
     // cluster.
     float spacing() const;
+    // The greatest height the primary tile's samples can hold, in metres.
+    float highest() const;
     // The primary tile's vertical scale (scale.y): heights are its raw samples times this. 0 without a cluster.
     float verticalScale() const;
 

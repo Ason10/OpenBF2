@@ -179,6 +179,13 @@ bool TerrainEditing::heightAt(float x, float z, float& height) const
     return true;
 }
 
+float TerrainEditing::highest() const
+{
+    IHeightmapCluster* const c = cluster();
+    IHeightmap* const tile = c ? c->getPrimaryHeightmap() : 0;
+    return tile ? static_cast<float>((1 << tile->getBitResolution()) - 1) * tile->getScale().y : 0.0f;
+}
+
 float TerrainEditing::spacing() const
 {
     IHeightmapCluster* c = cluster();
