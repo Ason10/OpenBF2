@@ -376,10 +376,11 @@ bool TestHarness::mouseToAxis(int axis, float pixels, std::string& result)
         result = "nothing is selected";
         return false;
     }
-    // The world axis through the object's origin, as projected: the direction the gizmo draws it.
+    // The axis through the object's origin, as projected: the direction the gizmo draws it.
     const float origin[3] = { m.m[12], m.m[13], m.m[14] };
     float tip[3] = { origin[0], origin[1], origin[2] };
-    tip[axis] += 1.0f;
+    for (int k = 0; k < 3; ++k)
+        tip[k] += m_session.gizmoSpace() == GizmoSpace::Local ? m.m[axis * 4 + k] : (k == axis ? 1.0f : 0.0f);
     float x0, y0, x1, y1;
     const int width = m_session.viewWidth(), height = m_session.viewHeight();
     if (!m_camera.worldToPixel(origin, width, height, x0, y0) || !m_camera.worldToPixel(tip, width, height, x1, y1))

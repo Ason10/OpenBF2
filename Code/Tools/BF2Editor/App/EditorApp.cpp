@@ -624,7 +624,13 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
     const int savedMode = settings.getInt("gizmo.mode", static_cast<int>(session.gizmoMode()));
     if (savedMode >= 0 && savedMode <= 2)
         session.setMode(static_cast<GizmoMode>(savedMode));
-    session.setSpace(settings.getInt("gizmo.space", 0) == 1 ? GizmoSpace::Local : GizmoSpace::World);
+    // Each layout keeps its own axes. The original's move and rotate marks always turn with the object.
+    const auto spaceKey = [&shell] { return shell.classicLayout() ? "classic.gizmoSpace" : "gizmo.space"; };
+    const auto loadSpace = [&] {
+        const bool local = settings.getInt(spaceKey(), shell.classicLayout() ? 1 : 0) == 1;
+        session.setSpace(local ? GizmoSpace::Local : GizmoSpace::World);
+    };
+    loadSpace();
     tools.setSnap(settings.getBool("gizmo.snap", tools.snap()), settings.getFloat("gizmo.moveSnap", tools.moveSnap()),
                   settings.getFloat("gizmo.rotateSnap", tools.rotateSnap()));
     // WP6: the level's object files, opened once the level has loaded. Without them the level can still
@@ -864,8 +870,13 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             frozen.release();
         const bool oneFrame = level.isOpen() && shell.renderPaused() && shell.takeOneFrame();
         const bool frozenFrame = level.isOpen() && shell.renderPaused() && !oneFrame && frozen.texture() && deviceObjectsLive;
+        const char* const usedSpaceKey = spaceKey();
         if (shell.takeLayoutChange())
+        {
             imgui.useLayoutFile(layoutFile());
+            settings.setInt(usedSpaceKey, static_cast<int>(session.gizmoSpace()));
+            loadSpace();
+        }
         imgui.beginFrame();
         if (frozenFrame)
             ImGui::GetBackgroundDrawList()->AddImage(
@@ -1089,7 +1100,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         settings.setFloat("camera.speed", camera.speed());
         settings.setBool("window.maximized", m_window.isMaximized());
         settings.setInt("gizmo.mode", static_cast<int>(session.gizmoMode()));
-        settings.setInt("gizmo.space", static_cast<int>(session.gizmoSpace()));
+        settings.setInt(spaceKey(), static_cast<int>(session.gizmoSpace()));
         settings.setBool("gizmo.snap", tools.snap());
         settings.setFloat("gizmo.moveSnap", tools.moveSnap());
         settings.setFloat("gizmo.rotateSnap", tools.rotateSnap());
