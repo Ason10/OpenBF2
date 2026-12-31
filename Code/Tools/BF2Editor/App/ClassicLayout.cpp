@@ -1101,7 +1101,7 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
 {
     typedef RetailIcons::Small Icon;
     RoadNetwork& roads = session.roads();
-    // A road picked in the view is shown in its place in the tree.
+    // A road picked in the view is shown in its place in the tree, and its template in view.
     const bool show = m_showRoad;
     m_showRoad = false;
     if (show)
@@ -1133,6 +1133,7 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
                 {
                     session.setActiveSpline(road.splineId, -1);
                     m_target = Target::Road;
+                    m_seenSpline = road.splineId;    // not picked in the view: the tree stays where it is
                 }
                 if (list.visible() && ImGui::BeginPopupContextItem(road.name.c_str()))
                 {
@@ -1148,6 +1149,8 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
         }
         list.close();
     }
+    if (show)
+        list.openNext();
     if (list.branch("Road Templates", "Road Templates", Icon::Dot))
     {
         const std::vector<std::string> names = roads.templateNames();
@@ -1158,9 +1161,11 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
                 run("EditorRoad.activeTemplate " + names[i], "roads");
                 m_target = target;
             };
-            const bool open = list.branch(names[i].c_str(), names[i], Icon::Documents, active && m_target == Target::RoadTemplate);
+            const bool open = list.branch(names[i].c_str(), names[i], Icon::Documents, active && m_target != Target::RoadTexture);
             if (list.clicked())
                 choose(Target::RoadTemplate);
+            if (show && active)
+                list.scrollHere();
             if (!open)
                 continue;
             for (int k = 0; k < 2; ++k)
