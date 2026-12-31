@@ -289,10 +289,13 @@ private:
         size_t              at;
         std::string         text;
         std::vector<size_t> records;    // the new records it writes, in order
-        Insertion() : at(static_cast<size_t>(-1)) {}
+        bool                opensSection;   // follows its section's banner line directly
+        Insertion() : at(static_cast<size_t>(-1)), opensSection(false) {}
     };
     static bool insertionBefore(const Insertion& a, const Insertion& b);
     void planNewBlocks(std::vector<Insertion>& inserts, std::vector<Insertion>& tail) const;
+    // Where a class's first template and first record go in a gameplay file's own section for it; false without one.
+    bool sectionLines(const std::string& className, size_t& templates, size_t& records) const;
     void writeInsertion(const Insertion& insertion, std::string& out, std::vector<size_t>* order) const;
     size_t lineAfter(size_t line) const;
     std::vector<TemplateBlock>                                 m_templates;

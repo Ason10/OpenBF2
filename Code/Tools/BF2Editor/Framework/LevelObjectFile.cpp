@@ -2,6 +2,8 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/LevelObjectFile.h"
 
+#include "Framework/GameplayLayers.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -1404,7 +1406,7 @@ void LevelObjectFile::writeInsertion(const Insertion& insertion, std::string& ou
 {
     // Each block is written with the blank line after it, so one before it is needed only where the
     // file has none.
-    if (!endsWithBlankLine(out))
+    if (!insertion.opensSection && !endsWithBlankLine(out))
         out += m_crlf ? "\r\n" : "\n";
     out += insertion.text;
     if (order)
@@ -1418,6 +1420,25 @@ size_t LevelObjectFile::lineAfter(size_t line) const
     if (next < m_lines.size() && trimmed(m_lines[next].text).empty())
         ++next;
     return next;
+}
+
+bool LevelObjectFile::sectionLines(const std::string& className, size_t& templates, size_t& records) const
+{
+    const char* const banner = gameplaySectionBanner(className);
+    const auto lineFrom = [&](size_t from, const std::string& text) {
+        while (from < m_lines.size() && lowered(trimmed(m_lines[from].text)) != text)
+            ++from;
+        return from;
+    };
+    const size_t start = banner ? lineFrom(0, lowered(banner)) : m_lines.size();
+    if (lowered(className) == "spawnpoint")
+        templates = records = lineFrom(start, lowered(gameplaySectionBanner("ControlPoint")));
+    else
+    {
+        templates = lineFrom(start, "if v_arg1 == host");
+        records = lineFrom(templates, "endif");
+    }
+    return records < m_lines.size();
 }
 
 void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector<Insertion>& tail) const
@@ -1499,6 +1520,12 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
             at = blockEnd(m_templates[l->second.lastBlock]);
         Insertion insertion;
         insertion.at = at == npos ? npos : lineAfter(at);
+        size_t sectionTemplates = npos, sectionRecords = npos;
+        if (at == npos && sectionLines(block.className, sectionTemplates, sectionRecords))
+        {
+            insertion.at = sectionTemplates;
+            insertion.opensSection = true;
+        }
         // The banner as the class's last block has it.
         std::string bannerPrefix;
         if (l != layout.end() && l->second.lastBlock != npos && m_templates[l->second.lastBlock].createLine > 0)
@@ -1509,16 +1536,17 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
                 bannerPrefix = previous.substr(0, colon);
         }
         renderNewTemplate(block, insertion.text, bannerPrefix);
-        if (l != layout.end() && l->second.pairs)
+        const bool pairs = l != layout.end() && l->second.pairs;
+        if (pairs || (insertion.opensSection && sectionRecords == sectionTemplates))
         {
-            const Record& neighbour = m_records[l->second.lastRecord];
-            const std::string indent = indentOf(m_lines[neighbour.createLine].text);
+            const Record* const neighbour = pairs ? &m_records[l->second.lastRecord] : 0;
+            const std::string indent = neighbour ? indentOf(m_lines[neighbour->createLine].text) : std::string();
             for (size_t r = 0; r < m_records.size(); ++r)
             {
                 const Record& record = m_records[r];
                 if (record.isNew && !record.deleted && lowered(record.current.templateName) == lowered(block.name))
                 {
-                    renderNewRecord(record, indent, insertion.text, neighbour.firstLine != neighbour.createLine);
+                    renderNewRecord(record, indent, insertion.text, !neighbour || neighbour->firstLine != neighbour->createLine);
                     insertion.records.push_back(r);
                     placed[r] = true;
                 }
@@ -1555,7 +1583,18 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
             if (own != templateAnchor.end() && (own->second == npos || own->second > at))
                 at = npos;
         }
-        if (at != npos)
+        size_t sectionTemplates, sectionRecords;
+        if ((l == layout.end() || l->second.lastRecord == npos) && block
+            && sectionLines(block->className, sectionTemplates, sectionRecords))
+        {
+            Insertion insertion;
+            insertion.at = sectionRecords;
+            insertion.opensSection = true;
+            renderNewRecord(record, "   ", insertion.text);
+            insertion.records.push_back(r);
+            inserts.push_back(insertion);
+        }
+        else if (at != npos)
         {
             Insertion insertion;
             insertion.at = at;
