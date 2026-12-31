@@ -670,11 +670,11 @@ bool EditableTerrain::setTechnique(int technique, std::string& error)
         return false;
     }
     // 8 (the material map) rebuilds the heightmap's materials from the layers' (the grid a stock level's layers lack):
-    // refused. Above 8 the shipped code has no bound.
-    if (technique < 0 || technique > 7)
+    // refused. Above 9 the shipped code has no bound.
+    if (technique < 0 || technique == 8 || technique > 9)
     {
         error = "the terrain technique is 0 (colormap and lightmap), 1 (grid), 2 (topographic grid), 3 (detail layers), "
-                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow) or 7 (base pass)";
+                "4 (undergrowth overlay), 5 (overgrowth), 6 (overgrowth shadow), 7 (base pass) or 9 (hemi map)";
         return false;
     }
     // 5 and 6 export the level's overgrowth maps into the overlays; the shipped switch dereferences the overgrowth

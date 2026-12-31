@@ -291,7 +291,8 @@ EditorTerrain.info | height <x> <z> | brush <mode|size|strength|raise|lower|heig
 
 EditorTerrain.view | technique <n>   (the editable terrain's look: 0 colormap and lightmap, 1 grid,
               2 topographic grid, 3 detail layers, 4 undergrowth overlay, 5 overgrowth materials,
-              6 overgrowth shadow, 7 base pass; 5 and 6 need a level with overgrowth)
+              6 overgrowth shadow, 7 base pass, 9 hemi map: the ground picture that colours the
+              light on objects (nothing without one); 5 and 6 need a level with overgrowth)
 
 EditorTerrain.brush mode overgrowth | brush overgrowth <material|shadow> | brush material <1..15> |
               brush shadow <0..255>   (the overgrowth brush: a stroke paints the level's overgrowth

@@ -236,21 +236,23 @@ void TerrainPanel::draw(EditSession& session, bool* open)
     if (editable.active())
     {
         static const char* const kLooks[] = { "Colormap and lightmap", "Grid", "Topographic grid", "Detail layers",
-                                              "Undergrowth overlay", "Overgrowth", "Overgrowth shadow", "Base pass" };
+                                              "Undergrowth overlay", "Overgrowth", "Overgrowth shadow", "Base pass",
+                                              "", "Hemi map" };
         const int current = editable.technique();
         ImGui::SetNextItemWidth(200.0f);
-        const bool open = ImGui::BeginCombo("Ground drawn as", current >= 0 && current < 8 ? kLooks[current] : "?");
+        const bool open = ImGui::BeginCombo("Ground drawn as", current >= 0 && current < 10 ? kLooks[current] : "?");
         if (!open)
             noteTestItem("Ground drawn as");    // the closed box, for a scripted click (ImGui reports no label for it)
         if (open)
         {
-            for (int t = 0; t < 8; ++t)
+            for (int t = 0; t < 10; ++t)
                 if (kLooks[t][0] && ImGui::Selectable(kLooks[t], t == current) && t != current)
                     session.runCommand("EditorTerrain.technique " + std::to_string(t), "terrain");
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("The renderer's TerrainEditable follows every height edit (Terrain.con's editor branch). "
-                              "Overgrowth, its shadow and the material map stop at the renderer's frontiers.");
+                              "Overgrowth, its shadow and the material map stop at the renderer's frontiers. The hemi map is the "
+                              "picture of the ground that colours the light on objects.");
     }
     else
         ImGui::TextDisabled("Ground: the compiled terrain (it does not follow height edits).");
