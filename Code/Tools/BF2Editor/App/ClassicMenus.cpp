@@ -174,7 +174,7 @@ void ClassicLayout::editMenu()
     {
         if (ImGui::MenuItem("Redo", keys("edit.redo").c_str(), false, s && s->history().nextRedo()))
             s->runRedo();
-        if (ImGui::MenuItem("Delete", keys("edit.delete").c_str(), false, selected))
+        if (ImGui::MenuItem("Delete", keys("edit.delete").c_str(), false, s && s->canDelete()))
             s->runDelete();
         ImGui::EndMenu();
     }

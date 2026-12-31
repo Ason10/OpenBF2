@@ -1258,6 +1258,9 @@ public:
     // in front of the camera when the view looks at nothing.
     void setViewCentre(float x, float y) { m_viewCentre[0] = x; m_viewCentre[1] = y; }
     void pointAtViewCentre(float out[3]) const;
+    // Delete, by key or menu: what the active tool edits (the active spline, combat area or its point), else the selected
+    // objects, else the active sound.
+    bool canDelete() const;
     void runDelete();
     void runDuplicate();
     void runCommand(const std::string& line, const char* what);     // a console line, its answer logged

@@ -621,7 +621,7 @@ void SessionPanels::editMenu(EditSession& session, const std::string& resourceTe
     ImGui::SetItemTooltip("After the terrain's vertical scale changed, each object rises or sinks with the ground under it.");
     ImGui::SetItemTooltip("Two objects of one template: each Paste then adds one more at the step from the first to "
                           "the second, from the last one made.");
-    if (ImGui::MenuItem("Delete", shortcuts().display("edit.delete").c_str(), false, selected))
+    if (ImGui::MenuItem("Delete", shortcuts().display("edit.delete").c_str(), false, session.canDelete()))
         session.runDelete();
     if (ImGui::MenuItem("Duplicate", shortcuts().display("edit.duplicate").c_str(), false, selected))
         session.runDuplicate();

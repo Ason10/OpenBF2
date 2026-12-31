@@ -2350,25 +2350,7 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
     }
     // With the road tool on, Delete takes the active spline (handleSplines), never the selected objects.
     if (pressed("edit.delete") && !session.roadToolActive())
-    {
-        // A selected combat area point goes before any object: clicking the point cleared the objects.
-        if (session.combatAreaToolActive())
-        {
-            if (!session.activeCombatArea().empty())
-                session.runCommand("EditorCombatArea.delete " + session.activeCombatArea(), "combat area tool");
-        }
-        else if (session.activeCombatPoint() >= 0 && !session.activeCombatArea().empty())
-        {
-            char line[200];
-            std::snprintf(line, sizeof(line), "EditorCombatArea.removePoint %s %d", session.activeCombatArea().c_str(),
-                          session.activeCombatPoint());
-            session.runCommand(line, "combat area");
-        }
-        else if (selected)
-            session.runDelete();
-        else if (!session.activeSound().empty())
-            session.runCommand("EditorSound.delete " + session.activeSound(), "sound");
-    }
+        session.runDelete();
     if (pressed("selection.snapToGround") && !session.selection().empty())
         session.runSnapToGround();
     if (pressed("selection.frame"))

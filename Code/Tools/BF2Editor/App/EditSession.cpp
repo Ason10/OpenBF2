@@ -1938,11 +1938,35 @@ void EditSession::pointAtViewCentre(float out[3]) const
         out[i] = origin[i] + direction[i] * distance;
 }
 
+bool EditSession::canDelete() const
+{
+    if (roadToolActive())
+        return activeSpline() >= 0;
+    if (combatAreaToolActive())
+        return !activeCombatArea().empty();
+    return !m_selection.empty() || !activeSound().empty() || (activeCombatPoint() >= 0 && !activeCombatArea().empty());
+}
+
 void EditSession::runDelete()
 {
-    const ConsoleLineResult r = runConsoleLine("EditorSelection.delete");
-    if (r.failed)
-        logLine(LogLevel::Warning, "delete: %s", r.output.c_str());
+    if (!canDelete())
+        return;
+    if (roadToolActive())
+        runCommand("EditorRoad.splineDelete " + std::to_string(activeSpline()), "road tool");
+    else if (combatAreaToolActive())
+        runCommand("EditorCombatArea.delete " + activeCombatArea(), "combat area tool");
+    // A selected combat area point goes before any object: clicking the point cleared the objects.
+    else if (activeCombatPoint() >= 0 && !activeCombatArea().empty())
+        runCommand("EditorCombatArea.removePoint " + activeCombatArea() + " " + std::to_string(activeCombatPoint()),
+                   "combat area");
+    else if (!m_selection.empty())
+    {
+        const ConsoleLineResult r = runConsoleLine("EditorSelection.delete");
+        if (r.failed)
+            logLine(LogLevel::Warning, "delete: %s", r.output.c_str());
+    }
+    else
+        runCommand("EditorSound.delete " + activeSound(), "sound");
 }
 
 void EditSession::runDuplicate()
