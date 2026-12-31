@@ -32,6 +32,9 @@ bool isKeyboardKey(ImGuiKey key)
 
 bool g_suspended = false;
 
+std::string g_announced;
+double g_announcedUntil = 0.0;
+
 bool knownKey(const std::string& name);
 
 } // namespace
@@ -101,6 +104,17 @@ bool shortcutDown(const char* id)
         return false;
     const ImGuiKey key = static_cast<ImGuiKey>(imguiKeyOf(chord.key));
     return key != ImGuiKey_None && ImGui::IsKeyDown(key);
+}
+
+void announceSwitch(const std::string& what, const std::string& state, const std::string& keys)
+{
+    g_announced = what + ": " + state + " (" + keys + ")";
+    g_announcedUntil = ImGui::GetTime() + 5.0;
+}
+
+std::string announcedSwitch()
+{
+    return ImGui::GetTime() < g_announcedUntil ? g_announced : std::string();
 }
 
 bool chordPressed(KeyChord& out)

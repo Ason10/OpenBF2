@@ -2243,12 +2243,17 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
         session.runCommand("EditorView.overlay captureRoute " + std::to_string(session.nextCaptureRoute()), "overlay");
     if (pressed("camera.resetSpeed"))
         session.runCommand("EditorCamera.resetSpeed", "camera");
-    if (pressed("camera.free"))
-        session.runCommand("EditorCamera.mode 0", "camera");
-    if (pressed("camera.topDown"))
-        session.runCommand("EditorCamera.mode 1", "camera");
-    if (pressed("camera.orbit"))
-        session.runCommand("EditorCamera.mode 2", "camera");
+    const struct { const char* id; const char* name; } cameras[] = {
+        { "camera.free", "Free" }, { "camera.topDown", "Top-down" }, { "camera.orbit", "Orbit" },
+    };
+    for (int i = 0; i < 3; ++i)
+    {
+        if (!pressed(cameras[i].id))
+            continue;
+        session.runCommand("EditorCamera.mode " + std::to_string(i), "camera");
+        if (static_cast<int>(camera.mode()) == i)
+            announceSwitch("Camera", cameras[i].name, shortcuts().display(cameras[i].id));
+    }
     if (pressed("edit.copy") && selected)
         session.runCommand("EditorClipboard.copy", "copy");
     if (pressed("edit.cut") && selected)
@@ -2276,7 +2281,11 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
         session.runCommand(session.undergrowthToolActive() ? "EditorUndergrowth.tool 0" : "EditorUndergrowth.tool 1",
                            "undergrowth");
     if (pressed("gizmo.space"))
-        session.setSpace(session.gizmoSpace() == GizmoSpace::World ? GizmoSpace::Local : GizmoSpace::World);
+    {
+        const bool local = session.gizmoSpace() == GizmoSpace::World;
+        session.setSpace(local ? GizmoSpace::Local : GizmoSpace::World);
+        announceSwitch("Axes", local ? "Object" : "World", shortcuts().display("gizmo.space"));
+    }
     if (pressed("selection.clear"))
     {
         session.selection().clear();

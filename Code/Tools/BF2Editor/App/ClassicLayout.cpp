@@ -10,6 +10,7 @@
 #include "App/LevelDocument.h"
 #include "App/PropertyPickers.h"
 #include "App/RetailIcons.h"
+#include "App/ShortcutKeys.h"
 #include "App/TerrainPanel.h"
 #include "App/TestHarness.h"
 #include "App/TexturePalette.h"
@@ -625,7 +626,10 @@ void ClassicLayout::handleKeys()
     if (pressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiMod_Alt | ImGuiKey_S))
         s->runSave();
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_P))
+    {
         m_shell.setUpdatePaused(!m_shell.updatePaused());
+        announceSwitch("Updates", m_shell.updatePaused() ? "Paused" : "Running", "Ctrl+P");
+    }
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_G))
         listShortcuts();
     if (pressed(ImGuiMod_Ctrl | ImGuiKey_F))
@@ -723,8 +727,17 @@ void ClassicLayout::drawStatusBar(const ShellStatus& status)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 2.0f));
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::BeginViewportSideBar("##ClassicStatusBar", ImGui::GetMainViewport(), ImGuiDir_Down,
-                                    ImGui::GetTextLineHeight() + 6.0f, flags)
-        && ImGui::BeginTable("status", 9, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
+                                    ImGui::GetTextLineHeight() + 6.0f, flags))
+    {
+        // Before the table, whose first column is too narrow for it in a small window.
+        const std::string announced = announcedSwitch();
+        if (!announced.empty())
+        {
+            ImGui::TextUnformatted(announced.c_str());
+            ImGui::SameLine();
+        }
+    }
+    if (ImGui::BeginTable("status", 9, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
     {
         ImGui::TableSetupColumn("hint", ImGuiTableColumnFlags_WidthStretch);
         const float widths[] = { 70.0f, 160.0f, 80.0f, 90.0f, 200.0f, 90.0f, 130.0f, 120.0f };

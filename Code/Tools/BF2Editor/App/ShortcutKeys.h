@@ -35,6 +35,10 @@ bool shortcutPressed(const char* id, bool anywhere = false, bool repeat = false)
 // A held action's key is down (the camera's movement).
 bool shortcutDown(const char* id);
 
+// The new state of what a key switched, for the original layout's status bar: "Axes: Object (X)" for five seconds.
+void announceSwitch(const std::string& what, const std::string& state, const std::string& keys);
+std::string announcedSwitch();      // "" once the time is over
+
 // The chord just pressed, for the Keyboard shortcuts window's capture: a named key other than a
 // modifier, with the modifiers held; false when none went down this frame.
 bool chordPressed(KeyChord& out);
