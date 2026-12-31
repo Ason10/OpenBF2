@@ -411,6 +411,11 @@ public:
     // with engineFree (0x10151FB0 -> sub_1005F360).
     static void operator delete(void* memory);
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // The disc of material ids an undergrowth stroke paints, shown at once by the undergrowth view (technique 4).
+    void showPaintedDisc(float x, float z, float radius, unsigned char material);
+#endif
+
     // Console direct fields (no slot exists for any of them - the rows read and write the members).
     unsigned int testValue() const { return m_test; }
     void         setTestValue(unsigned int value) { m_test = value; }

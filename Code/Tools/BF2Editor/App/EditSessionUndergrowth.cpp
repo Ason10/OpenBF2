@@ -596,8 +596,13 @@ bool EditSession::undergrowthStrokeTick(float x, float z, std::string& error)
         error = "no undergrowth stroke under way";
         return false;
     }
-    m_undergrowth.paintDisc(x, z, m_undergrowthRadius, undergrowthScale(),
-                            m_undergrowthStrokeErase ? 0 : static_cast<unsigned char>(m_undergrowthMaterial));
+    const int material = m_undergrowthStrokeErase ? 0 : m_undergrowthMaterial;
+    if (!m_undergrowth.paintDisc(x, z, m_undergrowthRadius, undergrowthScale(), static_cast<unsigned char>(material)))
+        return true;
+    // Shown at once by the undergrowth view.
+    char line[96];
+    std::snprintf(line, sizeof(line), "undergrowth.paint %f %f %f %d", x, z, m_undergrowthRadius, material);
+    runConsoleLine(line);
     return true;
 }
 
