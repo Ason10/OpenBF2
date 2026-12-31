@@ -1249,6 +1249,18 @@ std::string undergrowthErase(float x, float z)
     return answered(g_commands->undergrowthDab(x, z, true, r), r);
 }
 
+std::string undergrowthImportDetailLayers()
+{
+    std::string r;
+    return answered(g_commands->importUndergrowthDetailLayers(r), r);
+}
+
+std::string undergrowthGenerateAll()
+{
+    std::string r;
+    return answered(g_commands->generateUndergrowth(r), r);
+}
+
 std::string undergrowthSetting(const std::string& key, float value)
 {
     std::string r;
@@ -2745,6 +2757,8 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(material, undergrowthMaterial, std::string, g_co
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(radius, undergrowthRadius, std::string, g_commands != 0, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(paint, undergrowthPaint, std::string, g_commands != 0, float, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(erase, undergrowthErase, std::string, g_commands != 0, float, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(importDetailLayers, undergrowthImportDetailLayers, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(generateAll, undergrowthGenerateAll, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyChange, undergrowthApply, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(setting, undergrowthSetting, std::string, g_commands != 0, std::string, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(materialHeight, undergrowthMaterialHeight, std::string, g_commands != 0, int, float, kEditorConsoleTag)

@@ -107,6 +107,25 @@ bool consoleRenderColormap(int index)
         && te->m_editablePatches[index]->burnColormap(::renddx9abi::toVc71String(te->getColormapBaseName()), false);
 }
 
+// [CHOSEN, not recovered] The number of the strongest detail layer, 0 to 5, over each square of a row of the terrain, one
+// digit a square; empty without the editable terrain.
+std::string consoleStrongestDetailLayers(int row)
+{
+    TerrainEditable* const te = static_cast<TerrainEditable*>(
+        static_cast<ITerrainEditable*>(terrain()->queryInterface(kIID_ITerrainEditable)));
+    std::string layers;
+    if (!te || row < 0 || row >= te->m_patchCount * te->getPatchSize())
+        return layers;
+    const int size = te->getPatchSize();
+    for (int patch = 0; patch < te->m_patchCount; ++patch)
+    {
+        PatchDetailLayers* const merged = te->getPatchMergedDetailLayers(row / size * te->m_patchCount + patch);
+        for (int x = 0; x < size; ++x)
+            layers += static_cast<char>('0' + merged->dominantLayer(x, row % size));
+    }
+    return layers;
+}
+
 // drawWater - the retail editor's bool property for the terrain's water gate, on by default. 1.50 binds none.
 bool getDrawWater() { return terrain()->m_flag35A != 0; }
 void setDrawWater(bool on) { terrain()->m_flag35A = on ? 1 : 0; }
@@ -129,6 +148,8 @@ BF2_CONSOLE_PROPERTY_FN(drawPrimaryLightmaps, bool, terrain() != 0,
 BF2_CONSOLE_PROPERTY_FN(drawSurroundingLightmaps, bool, terrain() != 0,
                         getDrawSurroundingLightmaps(), setDrawSurroundingLightmaps, kTerrainConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(renderColormap, consoleRenderColormap, bool, terrain() != 0, int, kTerrainConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(strongestDetailLayers, consoleStrongestDetailLayers, std::string, terrain() != 0, int,
+                                kTerrainConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawWater, bool, terrain() != 0, getDrawWater(), setDrawWater, kTerrainConsoleTag)
 #endif
 

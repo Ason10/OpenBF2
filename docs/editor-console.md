@@ -399,6 +399,8 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
 
 EditorUndergrowth.info | tool <0|1> | material <id> | radius <m> | paint <x> <z> | erase <x> <z>
               (the density map, Undergrowth.raw; applyChange <id> <before|after> is the replay) |
+              importDetailLayers (each cell takes the material with the number of the ground's strongest detail layer
+              there; a material above 6 stays) | generateAll (the plants grown again) |
               setting <key> <value> | materialHeight <id> <value> | type <id> <type> <key> <value>
               | addMaterial <name> <id> | removeMaterial <id> | addType <id> <type> | removeType <id> <type>
               (Undergrowth.cfg, and Undergrowth.dat, which the game reads the plants from; applyConfig <id>

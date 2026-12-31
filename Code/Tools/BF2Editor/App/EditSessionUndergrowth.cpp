@@ -615,21 +615,72 @@ void EditSession::endUndergrowthStroke()
     m_undergrowthStrokeStart.clear();
     if (change.empty())
         return;
-    const int id = m_nextUndergrowthChange++;
-    m_undergrowthChanges[id] = change;
-    HistoryEntry entry;
     char text[160];
     std::snprintf(text, sizeof(text), "%s undergrowth (%dx%d cells)", m_undergrowthStrokeErase ? "Erase" : "Paint",
                   change.columns, change.rows);
-    entry.label = text;
+    recordUndergrowthChange(change, text);
+}
+
+void EditSession::recordUndergrowthChange(const UndergrowthChange& change, const std::string& label)
+{
+    const int id = m_nextUndergrowthChange++;
+    m_undergrowthChanges[id] = change;
+    HistoryEntry entry;
+    entry.label = label;
+    char text[80];
     std::snprintf(text, sizeof(text), "EditorUndergrowth.applyChange %d after\n", id);
     entry.doScript = text;
     std::snprintf(text, sizeof(text), "EditorUndergrowth.applyChange %d before\n", id);
     entry.undoScript = text;
-    // Made already, stroke by stroke, so the history records it as done.
+    // Made already, so the history records it as done.
     m_history.record(entry);
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
     growUndergrowth();
+}
+
+// As the original's UndergrowthEditable.importDetailLayers (EditorRendDX9.dll 102B2DB0). A cell keeps its material when
+// that is above 6, or when Undergrowth.cfg has no material with the layer's number. Ground without any layer counts as
+// layer 1, as there.
+bool EditSession::importUndergrowthDetailLayers(std::string& result)
+{
+    const int kLastLayerMaterial = 6;
+    if (!loadEditableUndergrowth(result))
+        return false;
+    endUndergrowthStroke();
+    const int cells = m_undergrowth.size() - 1;
+    std::vector<std::string> layers;
+    for (int row = 0; row < cells; ++row)
+    {
+        layers.push_back(runConsoleLine("terrain.strongestDetailLayers " + std::to_string(row)).output);
+        if (static_cast<int>(layers.back().size()) != cells)
+        {
+            result = "the ground's detail layers cannot be read for each cell of Undergrowth.raw";
+            return false;
+        }
+    }
+    const std::string before = m_undergrowth.bytes();
+    for (int row = 0; row < cells; ++row)
+        for (int column = 0; column < cells; ++column)
+        {
+            const int material = layers[row][column] - '0' + 1;
+            if (m_undergrowth.at(column, row) <= kLastLayerMaterial && m_undergrowthConfig.materialById(material))
+                m_undergrowth.set(column, row, static_cast<unsigned char>(material));
+        }
+    const UndergrowthChange change = m_undergrowth.changeSince(before);
+    result = change.empty() ? "the undergrowth follows the detail layers already" : "Import DetailLayers into the undergrowth";
+    if (!change.empty())
+        recordUndergrowthChange(change, result);
+    return true;
+}
+
+bool EditSession::generateUndergrowth(std::string& result)
+{
+    if (!loadUndergrowth(result))
+        return false;
+    endUndergrowthStroke();
+    growUndergrowth();
+    result = "the undergrowth has grown again everywhere";
+    return true;
 }
 
 bool EditSession::undergrowthDab(float x, float z, bool erase, std::string& result)

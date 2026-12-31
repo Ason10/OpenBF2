@@ -840,6 +840,10 @@ public:
     bool undergrowthStrokeErases() const { return m_undergrowthStrokeErase; }
     // A script's single dab (0 for the value erases), one undoable edit.
     bool undergrowthDab(float x, float z, bool erase, std::string& result);
+    // The material of each cell from the ground's strongest detail layer there: layer 1 gives material 1, and so on.
+    bool importUndergrowthDetailLayers(std::string& result);
+    // The plants grown again everywhere.
+    bool generateUndergrowth(std::string& result);
     bool applyUndergrowthChange(int id, const std::string& state, std::string& error);
     // Loaded on first use; 0 when the level has no undergrowth (or it could not be read: the log says why).
     const UndergrowthMap* undergrowthMap();
@@ -1612,6 +1616,7 @@ private:
     bool                          m_undergrowthStroke;
     bool                          m_undergrowthStrokeErase;
     std::string                   m_undergrowthStrokeStart;
+    void recordUndergrowthChange(const UndergrowthChange& change, const std::string& label);
     std::map<int, UndergrowthChange> m_undergrowthChanges;
     int                           m_nextUndergrowthChange;
     std::string                   m_undergrowthConfigSaved;     // Undergrowth.cfg as read or last saved

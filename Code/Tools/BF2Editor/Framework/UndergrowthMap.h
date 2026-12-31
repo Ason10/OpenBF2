@@ -34,6 +34,8 @@ public:
     bool loaded() const { return m_size > 0; }
 
     unsigned char at(int column, int row) const;
+    // A cell on the map.
+    void set(int column, int row, unsigned char value) { m_bytes[static_cast<size_t>(row) * m_size + column] = static_cast<char>(value); }
     // The cell under a world position, `scale` metres per sample; false off the map.
     bool cellAt(float x, float z, float scale, int& column, int& row) const;
     // The world position of a cell's corner.

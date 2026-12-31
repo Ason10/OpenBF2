@@ -205,6 +205,8 @@ public:
     virtual bool setUndergrowthMaterial(int id, std::string& result) = 0;
     virtual bool setUndergrowthRadius(float radius, std::string& result) = 0;
     virtual bool undergrowthDab(float x, float z, bool erase, std::string& result) = 0;
+    virtual bool importUndergrowthDetailLayers(std::string& result) = 0;
+    virtual bool generateUndergrowth(std::string& result) = 0;
     virtual bool applyUndergrowthChange(int id, const std::string& state, std::string& error) = 0;
     virtual bool setUndergrowthSetting(const std::string& key, float value, std::string& result) = 0;
     virtual bool setUndergrowthMaterialHeight(int id, float value, std::string& result) = 0;

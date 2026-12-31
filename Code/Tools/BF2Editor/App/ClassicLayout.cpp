@@ -1739,8 +1739,10 @@ void ClassicLayout::undergrowthSection(EditSession& session)
             name = config->materials[i].name;
     ImGui::BeginDisabled(!session.undergrowthToolActive());
     materialBox(session.undergrowthMaterial(), name);
-    unavailableButton("Import DetailLayers", -1.0f);
-    unavailableButton("Generate All##undergrowth", -1.0f);
+    if (fullButton("Import DetailLayers"))
+        run("EditorUndergrowth.importDetailLayers", "undergrowth");
+    if (fullButton("Generate All##undergrowth"))
+        run("EditorUndergrowth.generateAll", "undergrowth");
     ImGui::EndDisabled();
     ImGui::TextWrapped("Painted undergrowth grows when the stroke ends.");
 }
