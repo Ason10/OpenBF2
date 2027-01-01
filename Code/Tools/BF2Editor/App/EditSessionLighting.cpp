@@ -24,6 +24,7 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <vector>
 
@@ -271,8 +272,8 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
     }
     // The generator set up as the retail editor's driver did it (EditorEngine's CompileManager::generateLightmaps):
     // created, the resume log (removed first unless resuming), the resolution and onlyNearest, then the terrain
-    // lighting preset - the level's Editor/TerrainLight.con run with BF2Editor (its SkyManager's terrain mode). 1.50
-    // dropped the generator's includeWaterDepth, which the driver set from renderer.IsNightMap.
+    // lighting preset - the level's Editor/TerrainLight.con run with BF2Editor (its SkyManager's terrain mode). On a night
+    // map water objects keep the lamps' light in place of the water depth.
     std::vector<std::string> lines;
     lines.push_back("lightmapGeneration.init");
     const char kLog[] = "Logs/LightmapGeneration.log";
@@ -285,6 +286,9 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
     lines.push_back(line);
     std::snprintf(line, sizeof(line), "lightmapGeneration.onlyNearest %d", nearest ? 1 : 0);
     lines.push_back(line);
+    std::string night, unread;
+    levelSetting("nightMap", night, unread);
+    lines.push_back(std::string("lightmapGeneration.includeWaterDepth ") + (std::atoi(night.c_str()) ? "0" : "1"));
     for (size_t i = 0; i < lines.size(); ++i)
     {
         const ConsoleLineResult r = runConsoleLine(lines[i]);

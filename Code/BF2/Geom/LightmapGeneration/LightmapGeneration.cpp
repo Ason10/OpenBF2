@@ -115,6 +115,7 @@ namespace {
 bool g_traceAborted = false;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 std::set<unsigned int> g_blockersOnly;
+bool g_includeWaterDepth = true;
 #endif
 // The object being traced by traceAllObjects and the count it shows; the single-object traces
 // clear the count.
@@ -1183,6 +1184,8 @@ void createLightmapGenerationSingleton()
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 void addLightBlockerOnly(unsigned int object) { g_blockersOnly.insert(object); }
+void setIncludeWaterDepth(bool value) { g_includeWaterDepth = value; }
+bool getIncludeWaterDepth() { return g_includeWaterDepth; }
 
 void forgetLightBlockers()
 {
@@ -2586,6 +2589,9 @@ bool LightmapGeneration::traceIntensity(OccluderRecord* record, int objectIndex,
         const StaticMeshTemplate* const tmpl = static_cast<const StaticMeshTemplate*>(
             static_cast<StaticMesh*>(world::object_detail::LayoutAccess::geometry(object))->m_template);
         waterObject = tmpl ? tmpl->m_isWater != 0 : false;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        waterObject = waterObject && g_includeWaterDepth;
+#endif
     }
     else
     {
