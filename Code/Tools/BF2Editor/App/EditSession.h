@@ -272,6 +272,10 @@ public:
     void setClassPickable(unsigned classId, bool pickable);
     // Picking's filter on a root object: drawn, its layer not locked, its class pickable.
     bool canPick(dice::hfe::world::IObject* root) const;
+    // Why an object is shown but never selected, or null: no file the editor writes holds it.
+    const char* shownOnly(dice::hfe::world::IObject* root) const;
+    // Ctrl in a list: adds the object to the selection or takes it out.
+    bool toggleObject(unsigned id, std::string& error);
     // The template class name ("SimpleObject", "Bundle", ...) or "UnknownTemplateClass".
     static std::string className(unsigned classId);
     static int layerOf(dice::hfe::world::IObject* object);     // the root's layer

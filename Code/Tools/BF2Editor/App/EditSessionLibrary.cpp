@@ -498,7 +498,8 @@ bool EditSession::selectGroup(std::string& result)
     const unsigned keep = m_selection.primary();
     m_selection.clear();
     for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
-        if (it->second && static_cast<int>(it->second->getGroup()) == group && it->first != keep)
+        if (it->second && static_cast<int>(it->second->getGroup()) == group && it->first != keep
+            && !shownOnly(it->second))
             m_selection.add(it->first);
     m_selection.add(keep);
     char text[96];

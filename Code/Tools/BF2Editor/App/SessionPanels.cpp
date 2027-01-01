@@ -1726,9 +1726,7 @@ void SessionPanels::chooseObject(EditSession& session, unsigned id, bool twice)
     // As in the 3D view: Ctrl toggles the object in the selection, Shift adds it.
     const ImGuiIO& io = ImGui::GetIO();
     std::string error;
-    if (io.KeyCtrl)
-        session.selection().toggle(id);
-    else if (!session.selectObject(id, io.KeyShift, error))
+    if (!(io.KeyCtrl ? session.toggleObject(id, error) : session.selectObject(id, io.KeyShift, error)))
         logLine(LogLevel::Warning, "select: %s", error.c_str());
     if (error.empty() && !io.KeyCtrl && twice && !session.frameSelection(error))
         logLine(LogLevel::Warning, "frame: %s", error.c_str());

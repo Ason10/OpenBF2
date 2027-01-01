@@ -1158,15 +1158,23 @@ bool EditSession::selectObject(unsigned id, bool add, std::string& error)
         error = text;
         return false;
     }
-    if (VisibleShapes::isRoad(object(id)))
+    if (const char* const reason = shownOnly(object(id)))
     {
-        error = "a finished road is not selected: no file the editor writes holds it";
+        error = reason;
         return false;
     }
     if (add)
         m_selection.add(id);
     else
         m_selection.set(id);
+    return true;
+}
+
+bool EditSession::toggleObject(unsigned id, std::string& error)
+{
+    if (!m_selection.contains(id))
+        return selectObject(id, true, error);
+    m_selection.toggle(id);
     return true;
 }
 
@@ -4645,13 +4653,22 @@ int EditSession::layerOf(IObject* object)
     return root ? static_cast<int>(root->getLayer()) : 0;
 }
 
+const char* EditSession::shownOnly(IObject* root) const
+{
+    if (VisibleShapes::isRoad(root))
+        return "a finished road is not selected: no file the editor writes holds it";
+    if (m_document && m_document->isField(root->getObjectId()))
+        return "an object of fields.con is not selected: the editor does not write that file";
+    return 0;
+}
+
 bool EditSession::canPick(IObject* root) const
 {
     if (!root || (root->getFlags() & IObject::OFIsVisible) == 0)
         return false;
     if (m_preview && root->getObjectId() == m_preview)
         return false;                               // the template preview is the viewer's, not the level's
-    if (VisibleShapes::isRoad(root))
+    if (shownOnly(root))
         return false;                               // a road is chosen by its spline, a finished one not at all
     if (isLayerLocked(static_cast<int>(root->getLayer())))
         return false;

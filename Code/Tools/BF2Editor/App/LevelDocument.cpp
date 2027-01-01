@@ -456,6 +456,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     m_snapshot.clear();
     m_missingTemplates.clear();
     m_modeFilesLeft.clear();
+    m_fields.clear();
 
     // The level's own folder under the mod. A level the mod takes from bf2 would be written into bf2,
     // so it is not opened for saving.
@@ -664,6 +665,18 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
         if (!names.empty())
             logLine(LogLevel::Info, "document: %s: records with no loaded object: %s%s", file.name.c_str(),
                     names.c_str(), ranked.size() > 8 ? ", ..." : "");
+    }
+    // What is left in the scene is in no file the editor writes; fields.con's objects are known by their file.
+    std::string fieldsPath, fieldsText;
+    if (onDisk(m_levelDirectory + "fields.con", fieldsPath) && readWhole(fieldsPath, fieldsText))
+    {
+        LevelObjectFile fields;
+        fields.parse(fieldsText);
+        const std::vector<unsigned> ids = bindRecords(fields, scene, 0.01f);
+        m_fields.insert(ids.begin(), ids.end());
+        m_fields.erase(0);
+        logLine(LogLevel::Info, "document: %s: %u objects shown, not selected and not written", fieldsPath.c_str(),
+                static_cast<unsigned>(m_fields.size()));
     }
     m_open = true;
     return true;
