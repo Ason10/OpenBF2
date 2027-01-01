@@ -191,6 +191,14 @@ bool EditSession::remakeUndergrowth(bool refuseMissing, std::string& error)
     return true;
 }
 
+void EditSession::logUndergrowthNotShown(const std::string& reason)
+{
+    if (m_undergrowthFailureLogged)
+        return;
+    logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", reason.c_str());
+    m_undergrowthFailureLogged = m_undergrowthStroke;
+}
+
 // The renderer's undergrowth loaded again from the maps and settings as they are edited. The level's own files stay as
 // they are until it is saved.
 void EditSession::growUndergrowth()
@@ -201,12 +209,12 @@ void EditSession::growUndergrowth()
     if (!lightingLevel(levelDirectory, levelPath, error)
         || (m_undergrowthStaging.empty() && !makeStagingFolder("undergrowth", m_undergrowthStaging, error)))
     {
-        logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", error.c_str());
+        logUndergrowthNotShown(error);
         return;
     }
     if (!m_undergrowthData.loaded())
     {
-        logLine(LogLevel::Warning, "undergrowth: not shown as edited: the level has no readable Undergrowth.dat");
+        logUndergrowthNotShown("the level has no readable Undergrowth.dat");
         return;
     }
     const std::string staged = m_undergrowthStaging + "/" + levelPath + "/";
@@ -216,14 +224,14 @@ void EditSession::growUndergrowth()
         && (!ObjectLibrary::writeTextFile(staged + "UndergrowthAtlas.tai", m_undergrowthAtlas.index(levelPath, pageFile), error)
             || !ObjectLibrary::writeTextFile(staged + pageFile, m_undergrowthAtlas.page(), error)))
     {
-        logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", error.c_str());
+        logUndergrowthNotShown(error);
         return;
     }
     if (!ObjectLibrary::writeTextFile(staged + "Undergrowth.raw", m_undergrowth.bytes(), error)
         || !ObjectLibrary::writeTextFile(staged + "Undergrowth.cfg", m_undergrowthConfig.render(), error)
         || !ObjectLibrary::writeTextFile(staged + "Undergrowth.dat", m_undergrowthData.render(), error))
     {
-        logLine(LogLevel::Warning, "undergrowth: not shown as edited: %s", error.c_str());
+        logUndergrowthNotShown(error);
         return;
     }
     const StagingRedirect redirect(m_undergrowthStaging);
@@ -231,7 +239,7 @@ void EditSession::growUndergrowth()
     runConsoleLine("undergrowth.simpleShaderEnable 0");
     const ConsoleLineResult loaded = runConsoleLine("undergrowth.load " + levelPath + "/");
     if (loaded.failed)
-        logLine(LogLevel::Warning, "undergrowth: undergrowth.load: %s", loaded.output.c_str());
+        logUndergrowthNotShown("undergrowth.load: " + loaded.output);
     m_undergrowthGrownAt = GetTickCount();
     m_undergrowthGrowTime = m_undergrowthGrownAt - start;
 }
@@ -656,6 +664,7 @@ void EditSession::endUndergrowthStroke()
     std::snprintf(text, sizeof(text), "%s undergrowth (%dx%d cells)", m_undergrowthStrokeErase ? "Erase" : "Paint",
                   change.columns, change.rows);
     recordUndergrowthChange(change, text);
+    m_undergrowthFailureLogged = false;
 }
 
 void EditSession::recordUndergrowthChange(const UndergrowthChange& change, const std::string& label)

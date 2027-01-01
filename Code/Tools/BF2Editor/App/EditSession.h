@@ -1753,6 +1753,7 @@ private:
     // Undergrowth (App/EditSessionUndergrowth.cpp).
     bool loadUndergrowth(std::string& error);
     void growUndergrowth();
+    void logUndergrowthNotShown(const std::string& reason);
     bool loadEditableUndergrowth(std::string& error);
     bool remakeUndergrowth(bool refuseMissing, std::string& error);
     UndergrowthMap                m_undergrowth;
@@ -1768,6 +1769,7 @@ private:
     std::string                   m_undergrowthStrokeStart;
     unsigned long                 m_undergrowthGrownAt = 0;     // when the plants were last made, in milliseconds
     unsigned long                 m_undergrowthGrowTime = 0;    // and how long it took
+    bool                          m_undergrowthFailureLogged = false;   // in this stroke already
     void recordUndergrowthChange(const UndergrowthChange& change, const std::string& label);
     std::map<int, UndergrowthChange> m_undergrowthChanges;
     int                           m_nextUndergrowthChange;
