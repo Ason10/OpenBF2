@@ -2257,6 +2257,14 @@ bool EditSession::deleteSelection(std::string& result)
         result = "nothing is selected";
         return false;
     }
+    // A switch whose every object is selected is deleted with its moving parts.
+    const auto goesToo = [this](const std::string& name) {
+        size_t going = 0;
+        for (unsigned id : m_selection.ids())
+            if (object(id) && object(id)->getTemplate() && _stricmp(object(id)->getTemplate()->getName().c_str(), name.c_str()) == 0)
+                ++going;
+        return going != 0 && going == static_cast<size_t>(m_document->liveRecords(name));
+    };
     HistoryEntry entry;
     std::vector<std::string> recreate;
     char line[64];
@@ -2268,7 +2276,8 @@ bool EditSession::deleteSelection(std::string& result)
             continue;
         if (!deletable(id, result))
             return false;
-        const std::vector<std::string> switches = switchesOf(o->getTemplate()->getName());
+        std::vector<std::string> switches = switchesOf(o->getTemplate()->getName());
+        switches.erase(std::remove_if(switches.begin(), switches.end(), goesToo), switches.end());
         if (!switches.empty())
         {
             result = describe(id) + " is moved by " + switches[0] + (switches.size() > 1 ? " and others" : "")
