@@ -53,7 +53,7 @@ struct TerrainBrushSettings
                                                         // ground-property colour, with no alpha
     // Overgrowth.
     bool             overgrowthShadow   = false;        // the shadow map, else the material map
-    int              overgrowthMaterial = 1;            // a material id of the level's Overgrowth.con (1..15)
+    int              overgrowthMaterial = 0;            // a material id of the level's Overgrowth.con (1..15), 0 for none
     int              overgrowthShade    = 255;          // the shadow map's value, 0..255
 };
 
