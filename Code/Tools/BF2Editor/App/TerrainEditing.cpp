@@ -187,6 +187,12 @@ float TerrainEditing::highest() const
     return tile ? static_cast<float>((1 << tile->getBitResolution()) - 1) * tile->getScale().y : 0.0f;
 }
 
+bool TerrainEditing::changesGround(const TerrainBrushSettings& settings, bool secondary)
+{
+    return !secondary || settings.mode == TerrainBrush::Modify || settings.mode == TerrainBrush::Paint
+        || settings.mode == TerrainBrush::Overgrowth;
+}
+
 bool TerrainEditing::inactiveTileAt(float x, float z, int& sectorX, int& sectorZ) const
 {
     IHeightmapCluster* const c = cluster();

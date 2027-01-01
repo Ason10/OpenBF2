@@ -100,6 +100,9 @@ public:
     // The primary tile's vertex spacing (scale.x): a brush of size n reaches n times this. 0 without a
     // cluster.
     float spacing() const;
+    // Whether the brush changes the ground with this button: most do nothing on the second one, and Platform's reads a
+    // height with it.
+    static bool changesGround(const TerrainBrushSettings& settings, bool secondary);
     // The surrounding tile under the brush's centre that is not active: a stroke there would make the save write it.
     bool inactiveTileAt(float x, float z, int& sectorX, int& sectorZ) const;
     // The greatest height the primary tile's samples can hold, in metres.

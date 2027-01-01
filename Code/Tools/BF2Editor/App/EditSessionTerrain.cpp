@@ -113,7 +113,10 @@ bool EditSession::beginTerrainStroke(std::string& error)
 
 bool EditSession::terrainStrokeTick(float x, float z, bool secondary, float frameTime, std::string& error)
 {
-    if (!m_strokeRests && m_terrain.inactiveTileAt(x, z, m_askedTile[0], m_askedTile[1]))
+    // As in the retail editor only the tile under the brush's centre counts: a rim that reaches over the border changes
+    // the other tile, which the next save then writes, without a question.
+    if (!m_strokeRests && TerrainEditing::changesGround(m_terrainBrush, secondary)
+        && m_terrain.inactiveTileAt(x, z, m_askedTile[0], m_askedTile[1]))
         m_strokeRests = m_tileAsked = true;
     if (m_strokeRests)
         return true;
@@ -390,7 +393,10 @@ bool EditSession::terrainApplySector(int x, int z, bool active, std::string& err
     if (!m_terrain.setSectorModified(x, z, active, error))
         return false;
     std::string shown;
-    return !m_editableTerrain.active() || m_editableTerrain.setSectorShown(x, z, active, shown);
+    if (!m_editableTerrain.active() || m_editableTerrain.setSectorShown(x, z, active, shown))
+        return true;
+    error = shown;
+    return false;
 }
 
 bool EditSession::terrainImportSurrounding(const std::string& path, std::string& result)
