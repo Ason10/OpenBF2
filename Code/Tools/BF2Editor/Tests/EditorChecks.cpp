@@ -2789,6 +2789,12 @@ void checkGroundProperties()
     std::string value;
     CHECK(back.getLayer(1, "color", value) && value == "10/20/30" && back.getMisc("farSideTiling", value) && value == "5/5");
     CHECK(!back.parse("GroundProperties.SetTopTiling 9 1\r\n", error));
+    // A file without the Misc lines starts with the renderer's defaults.
+    GroundProperties noMisc;
+    CHECK(noMisc.parse("GroundProperties.SetTopTiling 1 64\r\n", error) && noMisc.misc.farTopTilingHi == 16.0f
+          && noMisc.misc.farTopTilingLow == 32.0f && noMisc.misc.farSideTiling[0] == 2.0f
+          && noMisc.misc.farSideTiling[1] == 2.0f && noMisc.misc.farYOffset == 0.0f
+          && noMisc.misc.lodSwitchDistance == 75.0f);
 }
 
 // The compiled terrain's detail layers (TerrainRawLayers.h), read from the staged Karkand when it is there: six layers,
