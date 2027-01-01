@@ -57,7 +57,7 @@ const char* const kSettings[] = { "ViewDistance", "ViewDistanceFadeScale", "View
 } // namespace
 
 UndergrowthType::UndergrowthType()
-    : density(1.0f), variation(0.0f), terrainColorScale(1.0f), typeSwayScale(1.0f), skew(false)
+    : density(0.01f), variation(0.2f), terrainColorScale(1.0f), typeSwayScale(1.0f), skew(false)
 {
     crossSize[0] = crossSize[1] = 1.0f;
     randomSizeScale[0] = randomSizeScale[1] = 1.0f;

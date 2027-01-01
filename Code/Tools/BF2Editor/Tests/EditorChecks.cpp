@@ -1856,7 +1856,7 @@ void checkUndergrowthConfig()
     std::string expected = text;
     expected.replace(expected.find("Material gravel 3\r\n{\r\n\tGeneralHeight 0"), 38, "Material gravel 3\r\n{\r\n\tGeneralHeight 0.25");
     expected += "Material reeds 1\r\n{\r\n\tGeneralHeight 0\r\n\r\n\tType reed\r\n\t{\r\n\t\tMesh reed_mesh\r\n\t\tTexture reed_tex\r\n"
-                "\t\tRandomSizeScale 1 1\r\n\t\tDensity 1\r\n\t\tVariation 0\r\n\t\tTerrainColorScale 1\r\n"
+                "\t\tRandomSizeScale 1 1\r\n\t\tDensity 0.01\r\n\t\tVariation 0.2\r\n\t\tTerrainColorScale 1\r\n"
                 "\t\tTypeSwayScale 1\r\n\t\tSkew 0\r\n\t}\r\n}\r\n\r\n";
     CHECK(cfg.render() == expected);
     CHECK(!cfg.parse("Material x 1\r\n{\r\n\tWhat 1\r\n}\r\n", error));
@@ -1941,6 +1941,9 @@ void checkUndergrowthData()
         content = meshes;
         return name == "leaf";
     };
+    UndergrowthConfig plain;    // a type without the lines has the engine's values
+    CHECK(plain.parse("Material grass 3\r\n{\r\n\tType tuft\r\n\t{\r\n\t\tMesh blade\r\n\t}\r\n}\r\n", error)
+          && plain.materials[0].types[0].density == 0.01f && plain.materials[0].types[0].variation == 0.2f);
     const UndergrowthData level = data;
     std::vector<std::string> missing, shapeless;
     const auto make = [&](const UndergrowthData::FindTexture& is) {

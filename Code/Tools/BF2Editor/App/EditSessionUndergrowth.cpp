@@ -19,6 +19,7 @@
 
 #include <windows.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -296,6 +297,11 @@ bool EditSession::setUndergrowthSetting(const std::string& key, float value, std
     {
         if (_stricmp(m_undergrowthConfig.settings[i].first.c_str(), key.c_str()) != 0)
             continue;
+        if (_stricmp(key.c_str(), "PatchSubdivide") == 0 && (value < 0.0f || value != std::floor(value)))
+        {
+            result = "PatchSubdivide is a whole number, 0 or more";
+            return false;
+        }
         m_undergrowthConfig.settings[i].second = value;
         char label[128];
         std::snprintf(label, sizeof(label), "Set the undergrowth's %s to %g", m_undergrowthConfig.settings[i].first.c_str(), value);
@@ -384,8 +390,6 @@ bool EditSession::addUndergrowthType(int id, const std::string& type, std::strin
     const std::string before = m_undergrowthConfig.render();
     UndergrowthType added;
     added.name = type;
-    added.density = 0.01f;
-    added.variation = 0.2f;
     material->types.push_back(added);
     return recordUndergrowthConfig(before, "Add the undergrowth type " + type + " to " + material->name, result);
 }
@@ -461,9 +465,9 @@ bool EditSession::setUndergrowthTypeProperty(int id, const std::string& typeName
         return false;
     }
     else if (_stricmp(key.c_str(), "density") == 0)
-        type->density = number;
+        type->density = std::min(std::max(number, 0.01f), 10.0f);      // the limits the game sets at the load
     else if (_stricmp(key.c_str(), "variation") == 0)
-        type->variation = number;
+        type->variation = std::min(std::max(number, -1.0f), 1.0f);
     else if (_stricmp(key.c_str(), "terrainColorScale") == 0)
         type->terrainColorScale = number;
     else if (_stricmp(key.c_str(), "typeSwayScale") == 0)
@@ -476,7 +480,12 @@ bool EditSession::setUndergrowthTypeProperty(int id, const std::string& typeName
                  "terrainColorScale, typeSwayScale, skew (0 or 1) and randomSizeScale (min/max)";
         return false;
     }
-    return recordUndergrowthConfig(before, "Set " + key + " of the undergrowth type " + type->name + " to " + value, result);
+    const float limited = _stricmp(key.c_str(), "density") == 0 ? type->density
+                        : _stricmp(key.c_str(), "variation") == 0 ? type->variation : number;
+    char shown[32];
+    std::snprintf(shown, sizeof(shown), "%g", limited);
+    return recordUndergrowthConfig(before, "Set " + key + " of the undergrowth type " + type->name + " to "
+                                   + (limited == number ? value : std::string(shown)), result);
 }
 
 bool EditSession::applyUndergrowthConfig(int id, const std::string& state, std::string& error)
