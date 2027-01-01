@@ -464,6 +464,16 @@ bool TemplateFile::setProperty(const std::string& name, const std::string& prope
         return false;
     }
     size_t at = matches.empty() ? insertionPoint(block, property) : matches[which < 0 ? 0 : static_cast<size_t>(which)];
+    for (size_t i = block.first + 1; included && !matches.empty() && i < at; ++i)
+    {
+        const IncludeEffect effect = includeLine(m_lines[i].text, p) ? included(p) : IncludeEffect::None;
+        if (effect == IncludeEffect::Switches || effect == IncludeEffect::SetsAndSwitches)
+        {
+            error = p + ", included on line " + std::to_string(i + 1) + ", makes another template active before the line of "
+                  + property + ": the change would not be one of " + name;
+            return false;
+        }
+    }
     // A new line stands at `after` or later, as an include before it sets the property too, and at `limit` or earlier, as
     // one behind it makes another template active.
     size_t after = 0, limit = block.end;

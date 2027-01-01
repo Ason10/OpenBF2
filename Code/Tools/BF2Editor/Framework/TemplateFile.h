@@ -84,8 +84,8 @@ public:
     // property (-1: the property must appear at most once). False with `error` when the file has no block
     // of the template, or the property appears more than once and no index names one.
     // `included` answers for the file an include line names. An include that sets the property too runs after the lines
-    // before it: a new line goes after the last such include, and a line before one is refused, as it may have no effect. A new line
-    // goes before an include that leaves another template active.
+    // before it: a new line goes after the last such include, and a line before one is refused, as it may have no effect.
+    // A new line goes before an include that leaves another template active, and a line after one is refused.
     bool setProperty(const std::string& name, const std::string& property, const std::string& value, int which,
                      std::string& error,
                      const std::function<IncludeEffect(const std::string& included)>& included = nullptr);

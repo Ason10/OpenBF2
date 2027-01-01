@@ -2500,6 +2500,11 @@ void checkTemplateFile()
                      "include ../../common/deviation.con \"rifle\"\r\n");
         CHECK(!shared.setProperty("a", "weaponHud.deviationFactor", "2", -1, error, effect("weaponHud.deviationFactor"))
               && error.find("deviation.con") != std::string::npos && !shared.hasChanges());
+        // A line behind an include that leaves another template active is that template's.
+        shared.parse("ObjectTemplate.activeSafe GenericFireArm a\r\ninclude ../../common/overheat.con\r\n"
+                     "ObjectTemplate.velocity 900\r\n");
+        CHECK(!shared.setProperty("a", "velocity", "800", -1, error, effect("velocity"))
+              && error.find("overheat.con") != std::string::npos && !shared.hasChanges());
     }
     // Line ends kept as they are: LF, mixed, and no final line end.
     TemplateFile lf;
