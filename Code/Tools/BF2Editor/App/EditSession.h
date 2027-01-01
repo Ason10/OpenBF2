@@ -572,7 +572,10 @@ public:
     SavePart* planGround(SavePlan& plan);
     // The level's overgrowth, regenerated and planned into its overgrowth folder (EditableTerrain::saveOvergrowth);
     // with `required` false a level without one plans nothing.
-    void planOvergrowth(SavePlan& plan, bool required);
+    // `ground`: the terrain's part, saved together with it when the height changed.
+    void planOvergrowth(SavePlan& plan, bool required, SavePart* ground = 0);
+    // False, with `error`: one part alone is not saved after a change of the terrain's height.
+    bool partSavable(std::string& error) const;
     // The batch save parts (+saveTerrainAndClose, +saveOvergrowthAndClose; both in +saveAndClose), written whether or
     // not anything changed, as the retail editor's part saves were: the terrain part saves changed ground properties
     // and painted maps, then compiles the terrain and saves it (with the heightmaps when they changed); the overgrowth

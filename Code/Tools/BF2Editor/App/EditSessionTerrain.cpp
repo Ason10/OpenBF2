@@ -308,8 +308,22 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
         std::snprintf(text, sizeof(text), "; %u finished roads without a spline keep their old height",
                       static_cast<unsigned>(m_finishedRoads.size()));
         result += text;
-        logLine(LogLevel::Warning, "terrain: %s", result.c_str());
     }
+    if (const size_t records = m_document->recordsWithoutObject())
+    {
+        std::snprintf(text, sizeof(text), "; %u object records without a loaded object keep their old height",
+                      static_cast<unsigned>(records));
+        result += text;
+    }
+    if (!m_document->modeFilesLeft().empty())
+    {
+        result += "; objects that only these game-mode files hold keep their old height:";
+        for (size_t i = 0; i < m_document->modeFilesLeft().size(); ++i)
+            result += (i ? ", " : " ") + m_document->modeFilesLeft()[i];
+    }
+    // Object lightmaps are named by position; the ground's hold the slopes' light and the shadows on it.
+    result += "; generate the object and terrain lightmaps again";
+    logLine(LogLevel::Warning, "terrain: %s", result.c_str());
     return true;
 }
 
@@ -935,7 +949,7 @@ bool EditSession::copyStagedFiles(const std::vector<std::pair<std::string, std::
     return true;
 }
 
-void EditSession::planOvergrowth(SavePlan& plan, bool required)
+void EditSession::planOvergrowth(SavePlan& plan, bool required, SavePart* ground)
 {
     if (!m_editableTerrain.active())
     {
@@ -950,6 +964,9 @@ void EditSession::planOvergrowth(SavePlan& plan, bool required)
         return;
     }
     SavePart& part = plan.part("overgrowth");
+    // Once the terrain is saved nothing tells the next save that the collision script is for another height.
+    if (ground && m_terrain.changedScale(true) != 0.0f)
+        part.together(*ground);
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("no level document: the overgrowth lives in the level's folder");
@@ -972,8 +989,18 @@ void EditSession::planOvergrowth(SavePlan& plan, bool required)
     });
 }
 
+bool EditSession::partSavable(std::string& error) const
+{
+    if (m_terrain.changedScale(true) == 0.0f)
+        return true;
+    error = "NOT saved: the terrain's height has changed, save the whole level";
+    return false;
+}
+
 bool EditSession::saveTerrainPart(std::string& result)
 {
+    if (!partSavable(result))
+        return false;
     SavePlan plan;
     planGroundProperties(plan);
     SavePart* const painted = planTerrainMaps(plan);
@@ -984,6 +1011,8 @@ bool EditSession::saveTerrainPart(std::string& result)
 
 bool EditSession::saveOvergrowthPart(bool required, std::string& result)
 {
+    if (!partSavable(result))
+        return false;
     SavePlan plan;
     planOvergrowth(plan, required);
     plan.dropUnchanged();

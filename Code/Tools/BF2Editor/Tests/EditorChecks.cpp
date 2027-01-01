@@ -3177,6 +3177,8 @@ void checkGameplayMerge()
     disk = replaced(disk, "   Object.layer 4", "   Object.rotation 90/0/0\r\n   Object.layer 4") + "\r\nCombatAreaPython.create area_py\r\nCombatAreaPython.team 1\r\n";
     CHECK(mergeBucket(made, moved, disk, merge) && merge.absent.empty()
           && merge.text == replaced(disk, "1/2/3\r\n   Object.rotation", "7/8/9\r\n   Object.rotation"));
+    CHECK(placedObjectsNotIn(made, made) == 0 && placedObjectsNotIn(disk, made) == 1
+          && placedObjectsNotIn(disk, std::string()) == placedObjectsNotIn(made, std::string()) + 1);
     // Taken away, and put back where it stood.
     const std::string without = gameplayFile("", "area_d", 4);
     CHECK(mergeBucket(made, without, disk, merge) && merge.text.find("sp_a") == std::string::npos

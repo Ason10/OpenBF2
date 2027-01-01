@@ -990,6 +990,11 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     const std::string written = m_document->describe(report, false);
     const SavePlan* const planned = &plan;
     level.onReport([planned, first, last, everything, written](const SavePart&) {
+        bool refused = first < last;
+        for (size_t p = first; p < last; ++p)
+            refused = refused && planned->parts()[p].refused();
+        if (refused)
+            return std::string();               // each part says so itself
         if (!everything)
             return written == "no changes" ? std::string("nothing to write: no changes") : "saved " + written;
         int files = 0;
@@ -1006,11 +1011,13 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
                                             + objectList(report.unsaved));
     // The retail layer model (E14): the editor file is saved; every game-mode file the layers make, and Layer.con.
     size_t gameplay = 0;
+    const size_t layers = plan.parts().size();
     if (m_layerModel.active() && m_document->gameplayFile(gameplay))
     {
         const bool editorFilePlanned = plan.plans(m_layerModel.editorPath());
         m_layerModel.planGenerated(m_document->objects(gameplay).render(), plan, editorFilePlanned);
     }
+    const size_t afterLayers = plan.parts().size();
     // The undergrowth density map, and the object templates edited with the level (the object editor, WP7).
     planUndergrowth(plan);
     planObjectTemplates(plan);
@@ -1021,9 +1028,17 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     if (m_descriptions.modified())
         m_descriptions.planSave(plan.part("descriptions"));
     SavePart* const ground = planGround(plan);
+    // At another height the objects, Terrain.con and the ground the game draws are saved together or not at all.
+    if (ground && m_terrain.changedScale(true) != 0.0f)
+    {
+        for (size_t p = first; p < last; ++p)
+            plan.parts()[p].together(*ground);
+        if (layers < afterLayers)
+            plan.parts()[layers].together(*ground);
+    }
     // The painted overgrowth (its maps, regenerated plants and collision script).
     if (m_editableTerrain.active() && overgrowthChanged())
-        planOvergrowth(plan, true);
+        planOvergrowth(plan, true, ground);
     // The editable roads (their files, the compiled roads and the changed road templates).
     planRoads(plan, false, ground);
     // The HUD scripts edited with the level (the HUD editor).

@@ -1258,6 +1258,8 @@ void EditSession::planRoads(SavePlan& plan, bool force, SavePart* ground)
 
 bool EditSession::saveRoads(bool force, std::string& result)
 {
+    if (!partSavable(result))
+        return false;
     SavePlan plan;
     planRoads(plan, force, planGround(plan));
     plan.dropUnchanged();

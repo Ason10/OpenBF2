@@ -938,6 +938,25 @@ bool bucketGains(const std::string& before, const std::string& after)
     return false;
 }
 
+size_t placedObjectsNotIn(const std::string& text, const std::string& made)
+{
+    const auto placed = [](const std::string& file) {
+        std::vector<std::string> names;
+        for (const std::string& line : splitLines(file))
+        {
+            const std::vector<std::string> words = wordsOf(trimmed(line));
+            if (words.size() >= 2 && lower(words[0]) == "object.create")
+                names.push_back(lower(words[1]));
+        }
+        return names;
+    };
+    const std::vector<std::string> known = placed(made);
+    size_t count = 0;
+    for (const std::string& name : placed(text))
+        count += std::find(known.begin(), known.end(), name) == known.end();
+    return count;
+}
+
 std::vector<std::string> editedObjects(const std::string& before, const std::string& after)
 {
     GameplaySet was, now;

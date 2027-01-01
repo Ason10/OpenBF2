@@ -47,6 +47,14 @@ public:
     const GameplayFilters& filters() const { return m_filters; }
     const std::vector<std::pair<std::string, std::string> >& unmanaged() const { return m_unmanaged; }
     const std::vector<std::string>& notes() const { return m_notes; }
+    // A game-mode file of the level, with how many objects it places and how many of them the layers do not make.
+    struct ModeFile
+    {
+        std::string mode, players;
+        size_t      objects;
+        size_t      notMade;
+    };
+    const std::vector<ModeFile>& modeFiles() const { return m_modeFiles; }
     std::string layerFileText() const { return renderLayerFile(m_layers); }
     bool layersChanged() const { return layerFileText() != m_savedLayerText; }
     // After the editor file's text is final (`editorText`, as saved or as it stands), into `plan` (Framework/SavePlan):
@@ -72,7 +80,7 @@ private:
     GameplayFilters                                  m_filters;
     std::vector<GameplayLayer>                       m_layers;
     std::vector<std::pair<std::string, std::string> > m_unmanaged;
-    std::vector<std::pair<std::string, std::string> > m_existing;   // game-mode files on disk
+    std::vector<ModeFile>                            m_modeFiles;  // on disk
     ModeTexts                                        m_madeTexts;  // what the layers made for them at the open or save
     std::vector<std::string>                         m_notes;
 };

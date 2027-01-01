@@ -455,6 +455,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     m_recordById.clear();
     m_snapshot.clear();
     m_missingTemplates.clear();
+    m_modeFilesLeft.clear();
 
     // The level's own folder under the mod. A level the mod takes from bf2 would be written into bf2,
     // so it is not opened for saving.
@@ -549,14 +550,27 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
                         "instead", file.path.c_str());
         }
     }
+    const auto modeFileLeft = [this](const GameplayLayerModel::ModeFile& file, size_t objects) {
+        if (objects)
+            m_modeFilesLeft.push_back(file.mode + " " + file.players + " (" + std::to_string(objects) + ")");
+    };
+    if (editorFile)
+        for (const GameplayLayerModel::ModeFile& file : layers->modeFiles())
+            modeFileLeft(file, file.notMade);
     if (!editorFile && !gameMode.empty() && layerSize > 0)
     {
-        if (layers)
-            layers->close();
         char layer[128];
         std::snprintf(layer, sizeof(layer), "GameModes/%s/%d/GamePlayObjects.con", gameMode.c_str(), layerSize);
-        if (!openFile(layer, false, warning))
+        const bool opened = openFile(layer, false, warning);
+        if (!opened)
             logLine(LogLevel::Warning, "document: %s", warning.c_str());
+        if (layers)
+        {
+            for (const GameplayLayerModel::ModeFile& file : layers->modeFiles())
+                if (!opened || _stricmp(file.mode.c_str(), gameMode.c_str()) != 0 || file.players != std::to_string(layerSize))
+                    modeFileLeft(file, file.objects);
+            layers->close();
+        }
     }
 
     // The settings files (phase D), each only when it can be written back unchanged.
@@ -701,6 +715,14 @@ size_t LevelDocument::boundRecords(size_t file) const
 {
     const std::vector<unsigned>& ids = m_files[file].ids;
     return static_cast<size_t>(ids.size() - std::count(ids.begin(), ids.end(), 0u));
+}
+
+size_t LevelDocument::recordsWithoutObject() const
+{
+    size_t without = 0;
+    for (size_t f = 0; f < m_files.size(); ++f)
+        without += m_files[f].ids.size() - boundRecords(f);
+    return without;
 }
 
 bool LevelDocument::recordOf(unsigned id, RecordRef& ref) const
