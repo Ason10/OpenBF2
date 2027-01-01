@@ -15,7 +15,6 @@
 
 #include <functional>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -93,9 +92,11 @@ public:
         RecordRef() : file(0), record(0) {}
     };
     bool recordOf(unsigned id, RecordRef& ref) const;
-    // An object of the level's fields.con, which the game runs and this editor shows but does not write.
-    bool isField(unsigned id) const { return m_fields.count(id) != 0; }
-    size_t fieldCount() const { return m_fields.size(); }
+    // The objects of the files Init.con runs that this editor shows but does not write (fields.con, say): id and file.
+    const std::map<unsigned, std::string>& otherFiles() const { return m_otherFiles; }
+    // The one of those files an object is from, "" when none is known.
+    std::string otherFile(unsigned id) const;
+    bool isField(unsigned id) const { return _stricmp(otherFile(id).c_str(), "fields.con") == 0; }
     unsigned idOf(const RecordRef& ref) const;
     // The placement the object's record holds now (as last read from the engine).
     bool placementOf(unsigned id, ObjectPlacement& out) const;
@@ -214,7 +215,7 @@ private:
     std::map<unsigned, RecordRef>  m_recordById;
     std::map<std::string, int>     m_missingTemplates;
     std::vector<std::string>       m_modeFilesLeft;
-    std::set<unsigned>             m_fields;
+    std::map<unsigned, std::string> m_otherFiles;
     std::map<unsigned, Snapshot>   m_snapshot;      // every root object, as it was after the load
 };
 

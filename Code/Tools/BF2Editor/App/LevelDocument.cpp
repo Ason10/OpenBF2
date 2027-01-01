@@ -456,7 +456,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     m_snapshot.clear();
     m_missingTemplates.clear();
     m_modeFilesLeft.clear();
-    m_fields.clear();
+    m_otherFiles.clear();
 
     // The level's own folder under the mod. A level the mod takes from bf2 would be written into bf2,
     // so it is not opened for saving.
@@ -666,20 +666,43 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             logLine(LogLevel::Info, "document: %s: records with no loaded object: %s%s", file.name.c_str(),
                     names.c_str(), ranked.size() > 8 ? ", ..." : "");
     }
-    // What is left in the scene is in no file the editor writes; fields.con's objects are known by their file.
-    std::string fieldsPath, fieldsText;
-    if (onDisk(m_levelDirectory + "fields.con", fieldsPath) && readWhole(fieldsPath, fieldsText))
+    // What is left in the scene is in no file the editor writes: the other files Init.con runs, in their order.
+    std::string initFile, initText, line;
+    if (onDisk(m_levelDirectory + "Init.con", initFile))
+        readWhole(initFile, initText);
+    std::istringstream init(initText);
+    while (std::getline(init, line) && !scene.empty())
     {
-        LevelObjectFile fields;
-        fields.parse(fieldsText);
-        const std::vector<unsigned> ids = bindRecords(fields, scene, 0.01f);
-        m_fields.insert(ids.begin(), ids.end());
-        m_fields.erase(0);
-        logLine(LogLevel::Info, "document: %s: %u objects shown, not selected and not written", fieldsPath.c_str(),
-                static_cast<unsigned>(m_fields.size()));
+        std::istringstream words(line);
+        std::string command, name, path, text;
+        words >> command >> name;
+        command = lowered(command);
+        std::replace(name.begin(), name.end(), '\\', '/');
+        if ((command != "run" && command != "include") || name.find("..") != std::string::npos
+            || !onDisk(m_levelDirectory + name, path) || !isFile(path) || !readWhole(path, text))
+            continue;
+        LevelObjectFile other;
+        other.parse(text);
+        const std::vector<unsigned> ids = bindRecords(other, scene, 0.01f);
+        const size_t before = scene.size();
+        for (size_t i = 0; i < ids.size(); ++i)
+            if (ids[i])
+                m_otherFiles[ids[i]] = path.substr(m_levelDirectory.size());
+        scene.erase(std::remove_if(scene.begin(), scene.end(),
+                                   [this](const SceneObject& object) { return m_otherFiles.count(object.id) != 0; }),
+                    scene.end());
+        if (scene.size() != before)
+            logLine(LogLevel::Info, "document: %s: %u objects shown, not written", path.c_str(),
+                    static_cast<unsigned>(before - scene.size()));
     }
     m_open = true;
     return true;
+}
+
+std::string LevelDocument::otherFile(unsigned id) const
+{
+    const std::map<unsigned, std::string>::const_iterator it = m_otherFiles.find(id);
+    return it == m_otherFiles.end() ? std::string() : it->second;
 }
 
 bool LevelDocument::openFile(const std::string& name, bool required, std::string& error)

@@ -106,7 +106,7 @@ public:
     bool levelViewDistance() const { return m_levelViewDistance; }
     void setLevelViewDistance(bool level) { m_levelViewDistance = level; }
     // Shown over the view until it is answered.
-    void warnAboutLevel(const std::string& text);
+    void warnAboutLevel(const std::string& text, const char* title = "Parts of the level are missing");
     // View > Wireframe: the world drawn as lines.
     bool wireframe() const { return m_wireframe; }
     void setWireframe(bool on) { m_wireframe = on; }
@@ -254,6 +254,7 @@ private:
     std::string m_lightPresetResult;
     bool m_openPack;
     std::string m_levelWarning;
+    const char* m_levelWarningTitle = "";
     std::string m_packResult;
     bool m_openSaveAs;
     char m_saveAsName[80];

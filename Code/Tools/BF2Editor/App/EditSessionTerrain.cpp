@@ -321,12 +321,14 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
         for (size_t i = 0; i < m_document->modeFilesLeft().size(); ++i)
             result += (i ? ", " : " ") + m_document->modeFilesLeft()[i];
     }
-    const size_t fields = m_document->fieldCount();
-    if (fields)
-    {
-        std::snprintf(text, sizeof(text), "; %u objects of fields.con keep their old height", static_cast<unsigned>(fields));
-        result += text;
-    }
+    std::map<std::string, unsigned> others;     // not the roads, named above, and the plants, generated again
+    for (const auto& other : m_document->otherFiles())
+        if (dice::hfe::world::IObject* const o = object(other.first))
+            if (!VisibleShapes::isRoad(o) && !propertiesOf(o).isOvergrowth)
+                ++others[other.second];
+    for (const auto& other : others)
+        result += "; " + std::to_string(other.second) + " objects of " + other.first
+                  + ", which this editor does not write, keep their old height";
     // Object lightmaps are named by position; the ground's hold the slopes' light and the shadows on it.
     result += "; generate the object and terrain lightmaps again";
     logLine(LogLevel::Warning, "terrain: %s", result.c_str());

@@ -876,6 +876,7 @@ bool EditSession::applyTransforms(const std::vector<TransformChange>& changes, c
         }
     }
     logLine(LogLevel::Info, "edit: %s", label.c_str());
+    tellUnsavable(changes);
     return true;
 }
 
@@ -933,6 +934,30 @@ std::string objectList(const std::vector<unsigned>& ids)
 }
 
 } // namespace
+
+void EditSession::tellUnsavable(const std::vector<TransformChange>& changes)
+{
+    LevelDocument::RecordRef record;
+    std::map<std::string, std::vector<unsigned> > files;
+    for (size_t i = 0; m_document && i < changes.size(); ++i)
+        if (!m_document->recordOf(changes[i].id, record))
+            files[m_document->otherFile(changes[i].id)].push_back(changes[i].id);
+    for (const auto& file : files)
+    {
+        const std::string text = objectList(file.second) + ": from " + (file.first.empty() ? "a file not known" : file.first)
+                                 + ", which this editor does not write. The change is shown but a save leaves it out.";
+        logLine(LogLevel::Warning, "edit: %s", text.c_str());
+        if (m_unsavableTold.insert(file.first).second)
+            m_unsavableNotice += (m_unsavableNotice.empty() ? "" : "\n\n") + text;
+    }
+}
+
+std::string EditSession::takeUnsavableNotice()
+{
+    std::string text;
+    text.swap(m_unsavableNotice);
+    return text;
+}
 
 bool EditSession::levelStatus(std::string& result)
 {
@@ -1007,8 +1032,17 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     });
     // Written what can be; the rest stays modified, and the save says so.
     if (!report.unsaved.empty())
+    {
+        std::set<std::string> files;
+        for (size_t i = 0; i < report.unsaved.size(); ++i)
+            files.insert(m_document->otherFile(report.unsaved[i]));
+        files.erase(std::string());
+        std::string from;
+        for (const std::string& file : files)
+            from += (from.empty() ? " (from " : ", ") + file;
         plan.part("unsaved objects").refuse("NOT saved - changed objects that belong to no file this editor writes yet: "
-                                            + objectList(report.unsaved));
+                                            + objectList(report.unsaved) + from + (from.empty() ? "" : ")"));
+    }
     // The retail layer model (E14): the editor file is saved; every game-mode file the layers make, and Layer.con.
     size_t gameplay = 0;
     const size_t layers = plan.parts().size();
@@ -2047,7 +2081,9 @@ bool EditSession::deletable(unsigned id, std::string& error) const
     LevelDocument::RecordRef record;
     if (!m_document || !m_document->recordOf(id, record))
     {
-        error = describe(id) + " belongs to no file this editor writes, so deleting it could not be saved: refused";
+        const std::string file = m_document ? m_document->otherFile(id) : std::string();
+        error = describe(id) + " belongs to " + (file.empty() ? "no file this editor writes" : file + ", which this editor does not write")
+              + ", so deleting it could not be saved: refused";
         return false;
     }
     if (m_document->takesNewObjects(record.file))

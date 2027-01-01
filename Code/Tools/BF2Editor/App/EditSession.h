@@ -207,6 +207,8 @@ public:
         dropPendingSave();
         m_document = document;
         m_valuesWithoutLine.clear();
+        m_unsavableTold.clear();
+        m_unsavableNotice.clear();
         m_terrain.markSaved();
         m_objectsVerticalScale = m_terrain.verticalScale();
         adoptLayerModel();
@@ -274,6 +276,8 @@ public:
     bool canPick(dice::hfe::world::IObject* root) const;
     // Why an object is shown but never selected, or null: no file the editor writes holds it.
     const char* shownOnly(dice::hfe::world::IObject* root) const;
+    // What the last edit changed that no save writes, once for each file of a level; "" when there is nothing new.
+    std::string takeUnsavableNotice();
     // Ctrl in a list: adds the object to the selection or takes it out.
     bool toggleObject(unsigned id, std::string& error);
     // The template class name ("SimpleObject", "Bundle", ...) or "UnknownTemplateClass".
@@ -1415,6 +1419,7 @@ private:
 
     // "Move dock_crane #1234" or "Move 3 objects".
     std::string labelFor(const char* verb) const;
+    void tellUnsavable(const std::vector<TransformChange>& changes);
     // A terrain change recorded as one history entry (its scripts name it by id); false when it is empty.
     bool recordTerrainChange(const TerrainChange& change, const std::string& label);
     float terrainDistance(const float origin[3], const float direction[3], float reach) const;
@@ -1732,6 +1737,8 @@ private:
     std::vector<int>              m_activeSplinePoints;
     bool                          m_splinesShown = true;
     std::vector<unsigned>         m_finishedRoads;          // object ids
+    std::set<std::string>         m_unsavableTold;          // the files takeUnsavableNotice has named
+    std::string                   m_unsavableNotice;
     bool                          m_finishedRoadsShown = true;
     int                           m_copiedSpline = -1;            // EditorRoad.splineCopy's spline
     float                         m_splinePasteOffset = 1.0f;     // the next paste's sideways offset in metres

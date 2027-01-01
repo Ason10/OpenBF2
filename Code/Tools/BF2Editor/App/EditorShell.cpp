@@ -306,6 +306,8 @@ void EditorShell::draw(const ShellStatus& status)
     if (m_showOptions)
         drawOptions();
     drawPackPopup();
+    if (m_session)
+        warnAboutLevel(m_session->takeUnsavableNotice(), "This change is not saved");
     drawLevelWarning();
     drawLightPresetPopup();
     if (m_showLightSetups && m_session)
@@ -1642,14 +1644,16 @@ void EditorShell::drawPackPopup()
     ImGui::EndPopup();
 }
 
-void EditorShell::warnAboutLevel(const std::string& text)
+void EditorShell::warnAboutLevel(const std::string& text, const char* title)
 {
+    if (m_levelWarning.empty())
+        m_levelWarningTitle = title;
     m_levelWarning += (m_levelWarning.empty() || text.empty() ? "" : "\n\n") + text;
 }
 
 void EditorShell::drawLevelWarning()
 {
-    const char* const title = "Parts of the level are missing";
+    const char* const title = m_levelWarningTitle;
     if (m_levelWarning.empty())
         return;
     if (!ImGui::IsPopupOpen(title))
