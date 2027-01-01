@@ -1483,7 +1483,7 @@ std::string EditableTerrain::colormapBaseName() const
     return std::string();
 }
 
-bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
+bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool first,
                                        std::vector<std::pair<std::string, std::string> >& files,
                                        std::string& result, std::string& warning)
 {
@@ -1509,10 +1509,11 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
         return baseAt != std::string::npos
             && io::fileManager->fileExists(colormapBase.substr(0, baseAt) + "/Editor" + colormapBase.substr(baseAt) + name);
     };
+    const auto whole = [&](int x, int z) { return first || (m_compileAll && ownColormap(x, z)); };
     for (int z = -patches / 2; z < patches - patches / 2; ++z)
         for (int x = -patches / 2; x < patches - patches / 2; ++x)
         {
-            bool draw = every && (!m_compileAll || ownColormap(x, z));
+            bool draw = whole(x, z);
             for (size_t a = 0; a < moved.size() && !draw; ++a)
                 draw = touches(moved[a], std::make_pair(x, z));
             if (draw)
@@ -1574,7 +1575,7 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
         const int gridX = patch.first - patches / 2, gridZ = patch.second - patches / 2;
         const auto encode = [](const DdsImage& image) { return encodeDxt1(image, true); };
         std::string game, texture;
-        if (every || m_colorReplaced.count(std::make_pair(gridX, gridZ)) || !readEngineFile(file + ".dds", game))
+        if (whole(gridX, gridZ) || m_colorReplaced.count(std::make_pair(gridX, gridZ)) || !readEngineFile(file + ".dds", game))
             texture = encode(picture);
         else
         {
@@ -1965,7 +1966,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         return false;
     }
     const size_t beforeColormaps = files.size();
-    if (!compileColormaps(roads, every, files, result, warning))
+    if (!compileColormaps(roads, first, files, result, warning))
         return false;
     const int colormaps = static_cast<int>(files.size() - beforeColormaps);
     int detailMaps = 0, lowDetailMaps = 0;
@@ -2062,7 +2063,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
             };
             const auto encode = [](const DdsImage& image) { return encodeDxt1(image, true); };
             std::string texture;
-            if (lowDetailAll)
+            if (lowDetailAll || rebuilt)
                 texture = encode(lowDetailMap(maps));
             else
             {
