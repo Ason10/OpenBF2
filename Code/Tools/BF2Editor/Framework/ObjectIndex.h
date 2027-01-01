@@ -39,12 +39,21 @@ public:
         std::string type;           // the class of an object or geometry; "" for the others
         std::string name;
     };
+    // What a script does to the object or the mesh that is active: commands that come before it selects one of its own act on
+    // the one an earlier script left active.
+    struct Cursor
+    {
+        bool        changesEarlier = false;
+        bool        selects = false;
+        std::string left;           // active after it, when it selects any
+    };
     struct Script
     {
         std::string              path;
         std::vector<std::string> files;     // the files it ran or included, and those it asked for and did not find
         std::vector<Made>        made;
         std::set<std::string>    words;     // lower case
+        Cursor                   cursors[2];    // ObjectTemplate and Geometry
     };
 
     void clear();
@@ -53,6 +62,7 @@ public:
     void addFile(const std::string& path);
     void addMade(Kind kind, const std::string& type, const std::string& name);
     void addWord(const std::string& word);
+    void setCursor(Kind kind, const Cursor& cursor);
     void removeScript(const std::string& path);
     // Takes over what another list knows of a script.
     void putScript(const Script& script);
@@ -69,6 +79,9 @@ public:
     // In the order of the full load, by path without regard to case.
     typedef std::map<std::string, Script> Scripts;      // by lower-case path
     const Scripts& scripts() const { return m_scripts; }
+    // Whether a script makes something of that name, or an object.
+    bool makes(const std::string& name) const;
+    bool makesObject(const std::string& name) const;
     // The scripts that make or change the name; empty for a name nothing makes.
     std::vector<std::string> scriptsOf(const std::string& name) const;
     // All scripts needed for these names, in the order of the full load. Names nothing makes go to `unknown`.
@@ -88,6 +101,7 @@ private:
     FileStates  m_files;
     std::string m_current;
     mutable std::map<std::string, std::vector<std::string>> m_byName;       // lower-case name: lower-case paths
+    mutable std::map<std::string, std::vector<std::string>> m_earlier;      // lower-case path: what it changes of earlier scripts
     mutable bool m_named = false;
 };
 

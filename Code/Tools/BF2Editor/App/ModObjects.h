@@ -22,8 +22,9 @@ namespace bf2editor
 {
 
 // Where the next loadModObjects() writes which script makes, changes and names which object (Framework/ObjectIndex); "" for
-// no list.
-void keepObjectList(const std::string& file);
+// no list. `onDemand`: the mod's objects are not loaded then, but taken from the list when something names them.
+void keepObjectList(const std::string& file, bool onDemand);
+bool objectsOnDemand();
 // Brings that list up to date with the mod's files: the scripts that read a changed file run again, or all of them. For a run
 // that loads no level: nothing stays loaded.
 bool updateObjectList();
@@ -33,6 +34,16 @@ bool loadEachObjectAlone(const std::string& results);
 // Runs the mod's object scripts, the first time it is called. Needs the game logic, before its init() (a template made
 // after it is removed with the level), and no level's folder or archives mounted.
 void loadModObjects();
+// Instead of loadModObjects(): brings the list up to date, and from then on each console command first loads what its arguments
+// name, with everything that needs, as the mod's. Needs the game logic after its init(), and no level's folder or archives mounted.
+void findModObjects();
+// The same for one name that no command is about to use. Nothing for a name the mod has not got, or already loaded.
+void loadModObject(const std::string& name);
+// The objects of every game mode of the level: the gameplay layers show them all. To be called before the sounds, collision
+// meshes and animations of a level are read, which happens once.
+void loadGameplayObjects(const std::string& levelPath);
+// Logs the meshes of the mod that were looked for and are not loaded.
+void reportMissedMeshes();
 // Gives the mod's objects back what the open level's scripts changed.
 void undoLevelChanges();
 // The first change of a level's scripts to the mod's objects that cannot be undone, "<template>.<method> in <script>"; "" for

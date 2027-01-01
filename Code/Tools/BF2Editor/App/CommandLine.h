@@ -40,6 +40,7 @@ struct EditorOptions
     int         looseObjects;               // +looseObjects 0|1 (editor): leave the object archives unmounted; -1 = not given
     std::string objectList;                 // +objectList <file> (editor): write the list of the mod's objects there
     bool        updateObjectList;           // +updateObjectList (editor): bring +objectList up to date and exit
+    bool        objectsOnDemand;            // +objectsOnDemand (editor): only the objects a level names, found in +objectList
     std::string checkObjectList;            // +checkObjectList <file> (editor): the same, and each object loaded alone
     int         looseCommon;                // +looseCommon 0|1 (editor): leave the Common archives unmounted; -1 = not given
     int         editableTerrain;            // +editableTerrain 0|1 (editor): the renderer's TerrainEditable; -1 = not given

@@ -7,14 +7,22 @@
 #include "Framework/ObjectIndex.h"
 #include "Framework/ObjectLibrary.h"
 
+#include "Animation/BoneAnimation/AnimationManager.h"
+#include "Animation/BoneAnimation/AnimationSystem.h"
+#include "Animation/BoneAnimation/ValueHolder.h"
 #include "Core/ConsoleObject.h"
+#include "Core/ConsoleObjects.h"
 #include "Game/GameLogic/GameLogic.h"
+#include "Geom/GeometryTemplateManager.h"
+#include "Geom/IGeometryTemplate.h"
 #include "Game/Objects/IObjectTemplate.h"
 #include "Core/SettingsRepostitory.h"
+#include "Core/StringUtil.h"
 #include "Core/Ids.h"
 #include "IO/Console/Console.h"
 #include "IO/Console/IConsoleSaveable.h"
 #include "IO/File/FileManager.h"
+#include "IO/File/File.h"
 #include "IO/Network/NetworkableInfo.h"
 #include "IO/Stream/IStream.h"
 #include "Scene/Object/ObjectTypes/Base/ObjectTemplateManager.h"
@@ -27,18 +35,25 @@
 #include <iterator>
 #include <list>
 #include <map>
+#include <memory>
 #include <set>
+#include <sstream>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
-namespace dice { namespace hfe { namespace io { extern IBase* networkableInfoManager; } } }
+namespace dice { namespace hfe {
+extern IBase* g_geometryTemplateManager;
+namespace io { extern IBase* networkableInfoManager; }
+} }
 
 namespace bf2editor
 {
 
 using namespace dice::hfe;
+namespace anim = dice::anim;
 
 namespace
 {
@@ -112,9 +127,11 @@ std::string valueOf(ConsoleObject& property)
     return property.execute(&none, 0);
 }
 
-void beforeExecute(ConsoleObject& method, const std::string*, int arguments)
+void loadNamed(const std::string* names, int count);
+void beforeExecute(ConsoleObject& method, const std::string* args, int arguments)
 {
     judgeCall();
+    loadNamed(args, arguments);
     if (_stricmp(method.getObjectName(), "ObjectTemplate") != 0 || io::mainConsole->getWorkingFile().empty())
         return;
     const world::IObjectTemplate* const active = world::objectTemplateManager->getActiveObjectTemplate();
@@ -151,12 +168,19 @@ void beforeExecute(ConsoleObject& method, const std::string*, int arguments)
 }
 
 std::string g_listFile;
+bool g_onDemand = false;
+bool g_late = false;     // the animation systems of the first level are read or about to be: a later one is read at once
 
 const char* const kObjects = "Objects/";
 
 bool isObjectFile(const std::string& path)
 {
     return _strnicmp(path.c_str(), kObjects, std::strlen(kObjects)) == 0;
+}
+
+geom::IGeometryTemplateManager& geometries()
+{
+    return *static_cast<geom::IGeometryTemplateManager*>(g_geometryTemplateManager);
 }
 
 // Fills a list while scripts of the mod run.
@@ -196,8 +220,28 @@ private:
             m_objects.insert(name);
         }
         m_known = count;
+        for (int c = 0; c < 2; ++c)
+        {
+            ObjectIndex::Cursor& cursor = m_cursors[c];
+            if (cursor.selects)
+                cursor.left = activeName(static_cast<ObjectIndex::Kind>(c));
+            if (cursor.selects || cursor.changesEarlier)
+                m_index.setCursor(static_cast<ObjectIndex::Kind>(c), cursor);
+            cursor = ObjectIndex::Cursor();
+        }
         m_geometries.insert(m_newGeometries.begin(), m_newGeometries.end());
         m_newGeometries.clear();
+    }
+
+    static std::string activeName(ObjectIndex::Kind kind)
+    {
+        if (kind == ObjectIndex::Geometry)
+        {
+            const geom::IGeometryTemplate* const active = geometries().getActive();
+            return active ? std::string(active->getName().c_str()) : std::string();
+        }
+        const world::IObjectTemplate* const active = world::objectTemplateManager->getActiveObjectTemplate();
+        return active ? active->getName() : std::string();
     }
 
     static void scriptFile(const std::string& file, bool, bool first)
@@ -218,16 +262,26 @@ private:
         ObjectIndex& index = s_this->m_index;
         for (int a = 0; a < arguments; ++a)
             index.addWord(args[a]);
+        const std::string name = method.getFunctionName(), object = method.getObjectName();
+        const bool selects = name == "create" || name == "active" || name == "activeSafe";
+        const bool ofGeometry = _stricmp(object.c_str(), "GeometryTemplate") == 0;
+        if (ofGeometry || _stricmp(object.c_str(), "ObjectTemplate") == 0)
+        {
+            ObjectIndex::Cursor& cursor = s_this->m_cursors[ofGeometry ? ObjectIndex::Geometry : ObjectIndex::ObjectTemplate];
+            if (selects)
+                cursor.selects = true;
+            else if (!cursor.selects)
+                cursor.changesEarlier = true;
+        }
         if (arguments == 0)
             return;
-        const std::string name = method.getFunctionName(), object = method.getObjectName(), &last = args[arguments - 1];
-        const bool selects = name == "create" || name == "active" || name == "activeSafe";
+        const std::string& last = args[arguments - 1];
         if (_stricmp(object.c_str(), "ObjectTemplate") == 0)
         {
             if (selects && s_this->m_objects.count(last) != 0)
                 index.addMade(ObjectIndex::Changed, "", last);
         }
-        else if (_stricmp(object.c_str(), "GeometryTemplate") == 0)
+        else if (ofGeometry)
         {
             if (selects && s_this->m_geometries.count(last) != 0)
                 index.addMade(ObjectIndex::Changed, "", last);
@@ -249,6 +303,7 @@ private:
     std::set<std::string> m_seen;
     size_t       m_known;
     Names        m_objects, m_geometries, m_newGeometries;
+    ObjectIndex::Cursor m_cursors[2];
 };
 IndexRecorder* IndexRecorder::s_this = 0;
 
@@ -411,11 +466,220 @@ bool openList(ObjectIndex& index)
     return saveList(index, files, read);
 }
 
+io::NetworkableInfoManager& infos()
+{
+    return *static_cast<io::NetworkableInfoManager*>(io::networkableInfoManager);
+}
+
+// What is made while it lives belongs to the mod, and stays when a level is closed.
+class ModLoad
+{
+public:
+    ModLoad()
+        : m_firstInfo(infos().nextInfoId())
+    {
+        world::editorLoadsMod = true;
+        keepMeshes("1");
+    }
+    ~ModLoad()
+    {
+        world::editorLoadsMod = false;
+        keepMeshes("0");
+        for (int id = m_firstInfo; id < infos().nextInfoId(); ++id)
+            infos().keepInfo(id);
+    }
+
+private:
+    static void keepMeshes(std::string keep)
+    {
+        ConsoleObject* const method = mainConsoleObjects->getConsoleObject("GeometryTemplate", "keepNew");
+        if (method)
+            method->execute(&keep, 1);
+        else
+            logLine(LogLevel::Error, "mod: the renderer does not keep the mod's meshes");
+    }
+
+    int m_firstInfo;
+};
+
+// What the commands of a script act on. A script run in between moves it.
+class ActiveThings
+{
+public:
+    ActiveThings()
+        : m_object(world::objectTemplateManager->getActiveObjectTemplate())
+        , m_info(infos().getActiveNetworkableInfo())
+        , m_geometry(geometries().getActive())
+        , m_system(anim::animationSystemTemplateManager->getActive())
+        , m_animation(anim::animationManager->getActiveAnimation())
+        , m_valueHolder(anim::valueHolderManager->getActiveByName())
+    {
+        // A script that selects nothing must not change what is active now.
+        world::objectTemplateManager->setActiveObjectTemplate(0);
+        geometries().setActive(0);
+    }
+    ~ActiveThings()
+    {
+        world::objectTemplateManager->setActiveObjectTemplate(m_object);
+        infos().setActiveNetworkableInfo(m_info);
+        geometries().setActive(m_geometry);
+        anim::animationSystemTemplateManager->setActive(m_system);
+        anim::animationManager->setActiveAnimation(m_animation);
+        anim::valueHolderManager->setActiveByName(m_valueHolder);
+    }
+
+private:
+    const world::IObjectTemplate*  m_object;
+    const io::INetworkableInfo*    m_info;
+    geom::IGeometryTemplate*       m_geometry;
+    anim::AnimationSystemTemplate* m_system;
+    anim::BoneAnimation*           m_animation;
+    std::string                    m_valueHolder;
+};
+
+std::unique_ptr<ObjectIndex> g_index;       // what is loaded on demand comes from it; none for a full load
+std::unordered_set<std::string> g_asked;    // the names looked for so far, found or not
+std::set<std::string> g_ran;                // the scripts of the mod that are loaded
+int g_access = 0;                           // the console's when no script runs, which a full load has
+std::set<std::string, NoCaseStringCompare> g_missed;
+std::vector<std::string> g_early;           // looked for while scripts of the mod load, maybe before the one that makes it
+
+void templateMissing(const std::string& name)
+{
+    if (world::editorLoadsMod)
+    {
+        g_early.push_back(name);
+        return;
+    }
+    if (!g_missed.insert(name).second)
+        return;
+    if (g_index->makesObject(name))
+        logLine(LogLevel::Error, "mod: %s was looked for and is not loaded, but %s makes it", name.c_str(),
+                g_index->scriptsOf(name)[0].c_str());
+    else
+        logLine(LogLevel::Info, "mod: nothing makes %s", name.c_str());
+}
+
+void loadNamed(const std::string* names, int count)
+{
+    if (!g_index)
+        return;
+    std::vector<std::string> wanted;
+    for (int i = 0; i < count; ++i)
+        if (g_asked.insert(getLowerCase(names[i])).second && g_index->makes(names[i]))
+            wanted.push_back(names[i]);
+    if (wanted.empty())
+        return;
+    std::vector<std::string> scripts;
+    const std::vector<std::string> needed = g_index->needed(wanted, 0);
+    for (size_t i = 0; i < needed.size(); ++i)
+        if (g_ran.insert(needed[i]).second)
+            scripts.push_back(needed[i]);
+    if (scripts.empty())
+        return;
+    const auto watcher = io::editorBeforeExecute;
+    io::editorBeforeExecute = 0;                // what the mod's own scripts change is no change of the level's
+    {
+        const ActiveThings active;
+        const ModLoad load;
+        const int access = io::mainConsole->getAccess();
+        io::mainConsole->setAccess(g_access);
+        for (size_t i = 0; i < scripts.size(); ++i)
+            if (!runObjectScript("/" + scripts[i]))     // not from the folder of the script that runs now
+                logLine(LogLevel::Error, "mod: %s, needed for %s, cannot be read", scripts[i].c_str(), wanted[0].c_str());
+        io::mainConsole->setAccess(access);
+        if (g_late)
+            anim::animationSystemTemplateManager->handleEvent(ECCore, 3, 0, 0);     // those read already are left alone
+    }
+    io::editorBeforeExecute = watcher;
+    std::vector<std::string> early;
+    early.swap(g_early);
+    for (size_t i = 0; i < early.size(); ++i)
+        world::objectTemplateManager->getTemplate(early[i]);
+}
+
+// Everything the mod's folder of objects holds is the mod's: a level does not run it again.
+void keepModScripts()
+{
+    std::list<io::FileInfo> files;
+    io::fileManager->findFiles(kObjects, true, files);
+    for (std::list<io::FileInfo>::const_iterator f = files.begin(); f != files.end(); ++f)
+        editorKeptScripts.insert(f->name);
+}
+
 } // namespace
 
-void keepObjectList(const std::string& file)
+void keepObjectList(const std::string& file, bool onDemand)
 {
     g_listFile = file;
+    g_onDemand = onDemand;
+}
+
+bool objectsOnDemand()
+{
+    return g_onDemand;
+}
+
+void findModObjects()
+{
+    if (g_index)
+        return;
+    std::unique_ptr<ObjectIndex> index(new ObjectIndex);
+    openList(*index);                           // a list that cannot be saved is still right, and the log says so
+    g_index.swap(index);
+    g_access = io::mainConsole->getAccess();
+    keepModScripts();
+    io::editorBeforeExecute = &beforeExecute;
+    world::editorTemplateMissing = &templateMissing;
+    logLine(LogLevel::Info, "mod: its objects are loaded when something names them");
+}
+
+void loadModObject(const std::string& name)
+{
+    loadNamed(&name, 1);
+}
+
+void loadGameplayObjects(const std::string& levelPath)
+{
+    if (!g_index)
+        return;
+    std::list<io::FileInfo> files;
+    io::fileManager->findFiles(levelPath, true, files);
+    std::set<std::string> words;
+    for (std::list<io::FileInfo>::const_iterator f = files.begin(); f != files.end(); ++f)
+    {
+        io::File file;
+        if (_stricmp(f->name.substr(f->name.find_last_of("/\\") + 1).c_str(), "GamePlayObjects.con") != 0
+            || !file.open(levelPath + f->name, static_cast<io::IFileSystem::FileMode>(2), static_cast<io::IFileSystem::FileAccess>(0), 2))
+            continue;
+        std::string text(file.getSize(), '\0');
+        if (!text.empty())
+            text.resize(file.read(&text[0], static_cast<unsigned int>(text.size())));
+        std::istringstream all(text);
+        for (std::string word; all >> word; )
+            words.insert(word);
+    }
+    const std::vector<std::string> names(words.begin(), words.end());
+    if (!names.empty())
+        loadNamed(&names[0], static_cast<int>(names.size()));
+    g_late = true;
+}
+
+void reportMissedMeshes()
+{
+    if (!g_index)
+        return;
+    ConsoleObject* const method = mainConsoleObjects->getConsoleObject("GeometryTemplate", "missed");
+    if (!method)
+    {
+        logLine(LogLevel::Error, "mod: the renderer does not tell the meshes it misses");
+        return;
+    }
+    std::istringstream names(method->execute(0, 0));
+    for (std::string name; std::getline(names, name); )
+        if (g_index->makes(name))
+            logLine(LogLevel::Error, "mod: the mesh %s was looked for and is not loaded, but %s makes it", name.c_str(),
+                    g_index->scriptsOf(name)[0].c_str());
 }
 
 bool updateObjectList()
@@ -504,29 +768,23 @@ void loadModObjects()
         return;
     loaded = true;
 
-    const std::string folder = kObjects;
     const ULONGLONG start = GetTickCount64();
     io::editorFileCounts = io::EditorFileCounts();
-    if (g_listFile.empty())
-        static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
-    else
     {
-        ObjectIndex index;
-        const FileStates files = currentFiles(index);
-        FileStates read;
-        recordAll(index, read);
-        saveList(index, files, read);
+        const ModLoad load;
+        if (g_listFile.empty())
+            static_cast<GameLogic*>(gameLogic)->loadAllConFiles(kObjects);
+        else
+        {
+            ObjectIndex index;
+            const FileStates files = currentFiles(index);
+            FileStates read;
+            recordAll(index, read);
+            saveList(index, files, read);
+        }
     }
-
-    std::list<io::FileInfo> files;
-    io::fileManager->findFiles(folder, true, files);
-    for (std::list<io::FileInfo>::const_iterator f = files.begin(); f != files.end(); ++f)
-        editorKeptScripts.insert(f->name);
-    static_cast<io::NetworkableInfoManager*>(io::networkableInfoManager)->keepInfos();
-    const ConsoleLineResult kept = runConsoleLine("GeometryTemplate.keepRegistered");
+    keepModScripts();
     io::editorBeforeExecute = &beforeExecute;
-    if (kept.failed || !kept.output.empty())
-        logLine(LogLevel::Error, "mod: the renderer does not keep the mod's meshes: %s", kept.output.c_str());
 
     logLine(LogLevel::Info, "mod: its objects are loaded, %u templates (%.1f s; files: %u unpacked, %u from archives)",
             static_cast<unsigned>(world::objectTemplateManager->getGlobalTemplateList()->size()),

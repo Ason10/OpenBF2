@@ -268,6 +268,15 @@ void* GeometryTemplateManager::queryInterface(unsigned int iid) const
     return 0;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The mod's templates, which stay registered when a level is unloaded: those made while g_keepsNew is set.
+static std::set<const void*> g_keptTemplates;
+static bool g_keepsNew = false;
+// The names getTemplate found nothing for, once the mod's templates are loaded in parts.
+static std::set<std::string> g_missed;
+static bool g_recordsMissed = false;
+#endif
+
 void GeometryTemplateManager::setActive(IGeometryTemplate* value)
 {
     if (m_active)
@@ -349,6 +358,10 @@ IGeometryTemplate* GeometryTemplateManager::createTemplate(unsigned int classId,
     vc71::mapNodeValueRef(node) = value;
     reinterpret_cast<unsigned char*>(value)[4] = 0; // GeometryTemplate's shipped load/keep byte.
     templateBase(value)->addRef();                  // registry ownership
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (g_keepsNew)
+        g_keptTemplates.insert(value);
+#endif
     setTemplateName(value, name);
 
     const renddx9abi::HostString& hostPath = getConsoleWorkingPath();
@@ -390,7 +403,13 @@ IGeometryTemplate* GeometryTemplateManager::getTemplate(const ::renddx9abi::Host
     while (colon != name.size() && name.c_str()[colon] != ':')
         ++colon;
     if (colon == name.size())
+    {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        if (g_recordsMissed)
+            g_missed.insert(std::string(name.c_str(), name.size()));
+#endif
         return 0;
+    }
 
     const vc71::string prefix(name.c_str(), colon);
     const vc71::string suffix(name.c_str() + colon + 1, name.size() - colon - 1);
@@ -405,14 +424,13 @@ void GeometryTemplateManager::removeTemplate(const ::renddx9abi::HostString& hos
     const vc71::string& name = ::renddx9abi::toVc71String(hostName);
 
     vc71::map_node* node = vc71::mapFindInsensitive(m_templates, name);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (node)
+        g_keptTemplates.erase(vc71::mapNodeValue(node));
+#endif
     if (node)
         vc71::mapEraseWithValueDestroy(m_templates, node, &releaseMappedInterface);
 }
-
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-// The mod's templates, which stay registered when a level is unloaded.
-static std::set<const void*> g_keptTemplates;
-#endif
 
 void GeometryTemplateManager::clear()
 {
@@ -873,17 +891,30 @@ BF2_CONSOLE_PROPERTY_FN(maxTextureRepeat, int, activeGeometryTemplate() != 0,
                         kGeometryTemplateConsoleTag)
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 
-// [CHOSEN, not recovered] The geometry and particle templates registered so far stay when a level is unloaded.
-void keepRegisteredTemplates()
+// [CHOSEN, not recovered] The geometry and particle templates made until this is off again stay when a level is unloaded.
+void keepNewTemplates(bool keep)
 {
-    vc71::map_layout& templates = *templateManager()->getTemplateRegistry();
-    for (vc71::map_node* node = vc71::mapFirst(templates); node; node = vc71::mapNext(templates, node))
-        g_keptTemplates.insert(vc71::mapNodeValue(node));
-    particleSystemManagerKeepTemplates(static_cast<IParticleSystemManager*>(g_ParticleSystemManager));
+    g_keepsNew = keep;
+    g_recordsMissed = true;
+    particleSystemManagerKeepNew(keep);
 }
 
-BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(keepRegistered, keepRegisteredTemplates, templateManager() != 0,
-                                   kGeometryTemplateConsoleTag)
+BF2_CONSOLE_METHOD_1(keepNew, keepNewTemplates, bool, kGeometryTemplateConsoleTag)
+
+// [CHOSEN, not recovered] The names looked for and not found since the last call, without those made since; one a line.
+std::string takeMissedTemplates()
+{
+    std::set<std::string> missed;
+    missed.swap(g_missed);
+    std::string names;
+    for (std::set<std::string>::const_iterator n = missed.begin(); n != missed.end(); ++n)
+        if (!vc71::mapFindInsensitive(*templateManager()->getTemplateRegistry(), vc71::string(n->c_str(), static_cast<unsigned int>(n->size()))))
+            names += *n + "\n";
+    return names;
+}
+
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(missed, takeMissedTemplates, std::string, templateManager() != 0,
+                                kGeometryTemplateConsoleTag)
 
 // [CHOSEN, not recovered] The meshes and textures of a closed level go at once, not while the next one loads.
 void releaseUnusedResources()

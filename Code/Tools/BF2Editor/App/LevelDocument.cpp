@@ -4,6 +4,7 @@
 
 #include "App/EditSession.h"
 #include "App/GameplayLayerModel.h"
+#include "App/ModObjects.h"
 #include "Framework/EditorLog.h"
 #include "Framework/MapDescription.h"
 #include "Framework/SavePlan.h"
@@ -531,6 +532,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
                             return true;
                     return false;
                 }
+                loadModObject(name);
                 return dice::hfe::world::objectTemplateManager && dice::hfe::world::objectTemplateManager->getTemplate(name) != 0;
             }, !fromEditorFile);
             if (!lines.empty() && runLines)

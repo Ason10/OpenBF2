@@ -300,7 +300,7 @@ void NetworkableInfoManager::deleteInfo(const INetworkableInfo* info)
 }
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-int editorKeptInfos = 0;
+std::set<int> editorKeptInfos;
 #endif
 
 // Frees all registered infos and clears lookup containers, retaining the cached name list.
@@ -308,8 +308,13 @@ int editorKeptInfos = 0;
 void NetworkableInfoManager::deleteAllInfos()
 {
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    for (std::map<int, INetworkableInfo*>::iterator i = m_infoById.lower_bound(editorKeptInfos); i != m_infoById.end(); )
+    for (std::map<int, INetworkableInfo*>::iterator i = m_infoById.begin(); i != m_infoById.end(); )
     {
+        if (editorKeptInfos.count(i->first))
+        {
+            ++i;
+            continue;
+        }
         m_infoByName.remove(i->second->getName());
         m_workingFoldersAndFiles.erase(i->first);
         ::operator delete(i->second);

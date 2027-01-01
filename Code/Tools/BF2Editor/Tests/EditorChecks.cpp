@@ -287,6 +287,8 @@ void checkSwitchRules()
     o = parseCommandLine("+objectList C:\\t\\list.txt");
     CHECK(o.errors.empty() && o.objectList == "C:\\t\\list.txt");
     CHECK(parseCommandLine("+objectList list.txt +updateObjectList").errors.empty());
+    CHECK(!o.objectsOnDemand && parseCommandLine("+objectList list.txt +objectsOnDemand").objectsOnDemand
+          && parseCommandLine("+objectsOnDemand").errors.size() == 1);
     CHECK(parseCommandLine("+updateObjectList").errors.size() == 1 && parseCommandLine("+checkObjectList r.txt").errors.size() == 1);
 }
 
@@ -2499,6 +2501,11 @@ void checkObjectIndex()
     index.addMade(ObjectIndex::Changed, "", "shell");
     index.beginScript("Objects/Vehicles/car.con");
     index.addMade(ObjectIndex::ObjectTemplate, "PlayerControlObject", "car");
+    index.beginScript("Objects/Plants/bush.con");
+    index.addMade(ObjectIndex::Geometry, "StaticMesh", "Bush");
+    index.addMade(ObjectIndex::ObjectTemplate, "SimpleObject", "Bush");
+    index.beginScript("Objects/Plants/bush_lod.con");
+    index.addMade(ObjectIndex::Geometry, "StaticMesh", "bush_lod");
 
     // The maker, what it names, and who changes that; in the order of the full load.
     std::vector<std::string> names(1, "TANK"), unknown;
@@ -2508,8 +2515,32 @@ void checkObjectIndex()
           && scripts[2] == "Objects/Vehicles/tank.con" && scripts[3] == "Objects/Weapons/shell.con");
     CHECK(unknown.size() == 1 && unknown[0] == "plane");
     CHECK(index.scriptsOf("shell").size() == 2 && index.scriptsOf("plane").empty());
+    CHECK(index.needed(std::vector<std::string>(1, "bush"), 0).size() == 2);      // the far mesh, which no script names
+    CHECK(index.makes("Bush_LOD") && !index.makesObject("bush_lod") && index.makesObject("BUSH") && !index.makes("plane"));
     CHECK(index.neededByScripts(std::set<std::string>(&scripts[0], &scripts[0] + 3)) == scripts);
     CHECK(index.scripts().find("objects/vehicles/tank.con")->second.words.size() == 1);
+
+    // A script that selects nothing changes what an earlier one left active: each needs the other.
+    ObjectIndex cursors;
+    ObjectIndex::Cursor selecting, loose;
+    selecting.selects = true;
+    loose.changesEarlier = true;
+    selecting.left = "Gun";
+    cursors.beginScript("Objects/gun.con");
+    cursors.addMade(ObjectIndex::Geometry, "BundledMesh", "gun");
+    cursors.setCursor(ObjectIndex::Geometry, selecting);
+    cursors.beginScript("Objects/gun_sight.con");
+    cursors.addMade(ObjectIndex::ObjectTemplate, "GenericFireArm", "gun_sight");
+    cursors.setCursor(ObjectIndex::Geometry, loose);
+    cursors.setCursor(ObjectIndex::ObjectTemplate, loose);
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        CHECK(cursors.needed(std::vector<std::string>(1, "gun"), 0).size() == 2);
+        CHECK(cursors.needed(std::vector<std::string>(1, "gun_sight"), 0).size() == 2);
+        const std::string written = cursors.serialize();
+        std::string problem;
+        CHECK(cursors.parse(written, problem) && cursors.serialize() == written);
+    }
 
     // Read back whole, or not at all.
     const std::string text = index.serialize();

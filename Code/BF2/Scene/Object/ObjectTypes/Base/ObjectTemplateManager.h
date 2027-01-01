@@ -139,6 +139,13 @@ private:
 
 extern ObjectTemplateManager* objectTemplateManager;
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] Editor image only. While set, a new template is the mod's and stays when a level is unloaded.
+extern bool editorLoadsMod;
+// Told of a name no template has when one is looked for; 0 for nobody. The editor's: App/ModObjects.
+extern void (*editorTemplateMissing)(const std::string& name);
+#endif
+
 } // namespace world
 } // namespace hfe
 } // namespace dice

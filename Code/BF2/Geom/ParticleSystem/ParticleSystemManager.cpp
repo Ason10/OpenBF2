@@ -46,6 +46,9 @@
 #include <new>
 #include <string.h>
 #include <map>
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include <set>
+#endif
 #include <string>
 
 namespace dice {
@@ -495,6 +498,11 @@ const char* psmRegisteredTemplateName(IParticleSystemTemplate* descriptor)
     return "<unregistered>";
 }
 std::map<unsigned short, IParticleSystemTemplate*> g_templatesById;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The mod's templates, which stay registered when a level is unloaded: those made while g_keepsNew is set.
+std::set<unsigned short> g_keptTemplates;
+bool g_keepsNew = false;
+#endif
 #include "ParticleInstanceType3Registry.inl"   // G1: the emitter's child lookup (PE 100D3410)
 
 // +0x44, scalar deleting destructor 0x100D7880. Its scalar wrapper is simple, but the complete
@@ -976,6 +984,10 @@ IParticleSystemTemplate* __fastcall psm_createParticleSystem(
     *reinterpret_cast<unsigned short*>(static_cast<char*>(mem) + 4) = id;
     ++manager->m_nextTemplateId;
     g_templatesById[id]    = system;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (g_keepsNew)
+        g_keptTemplates.insert(id);
+#endif
 
     ::renddx9abi::logf("createParticleSystem: built template type=%d name='%s' id=%u at 0x%08X",
                        type, rawName, static_cast<unsigned>(id), ::renddx9abi::addr(system));
@@ -1272,12 +1284,9 @@ void psmReleaseNsaParticleRenderer(unsigned char* renderer)
 } // anonymous namespace
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-// The templates with a lower id belong to the mod, and stay registered when a level is unloaded.
-static unsigned short g_keptTemplates = 0;
-
-void particleSystemManagerKeepTemplates(IParticleSystemManager* manager)
+void particleSystemManagerKeepNew(bool keep)
 {
-    g_keptTemplates = reinterpret_cast<ParticleSystemManager*>(manager)->m_nextTemplateId;
+    g_keepsNew = keep;
 }
 #endif
 
@@ -1301,7 +1310,7 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
     for (ParticleSystemNameMap::iterator it = g_templatesByName.begin(); it != g_templatesByName.end(); )
     {
         const unsigned short id = *reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(it->second) + 4);
-        if (id < g_keptTemplates)
+        if (g_keptTemplates.count(id))
         {
             ++it;
             continue;
@@ -1346,7 +1355,7 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
     self->m_instances.last       = 0;
     self->m_instances.endStorage = 0;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    self->m_nextTemplateId       = g_keptTemplates;
+    self->m_nextTemplateId       = g_keptTemplates.empty() ? 0 : static_cast<unsigned short>(*g_keptTemplates.rbegin() + 1);
 #else
     self->m_nextTemplateId       = 0;                                      // +0x8BAA
 #endif

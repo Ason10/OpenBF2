@@ -8,6 +8,9 @@
 #include <string>
 #include <list>
 #include <map>
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include <set>
+#endif
 #include <vector>
 #include <iosfwd>       // the PredictionMode stream operators
 
@@ -139,8 +142,8 @@ public:
 };
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-// [CHOSEN, not recovered] Editor image only. deleteAllInfos keeps the infos with an id below this: the mod's own.
-extern int editorKeptInfos;
+// [CHOSEN, not recovered] Editor image only. deleteAllInfos keeps the infos with these ids: the mod's own.
+extern std::set<int> editorKeptInfos;
 #endif
 
 // Owns replication policies and exposes the NetworkableInfoManager singleton.
@@ -169,7 +172,8 @@ public:
     virtual std::vector<INetworkableInfo*>& getAllUsedTemplates() const; // +0x3C
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    void keepInfos() { editorKeptInfos = m_networkInfoIdCounter; }
+    int nextInfoId() const { return m_networkInfoIdCounter; }
+    void keepInfo(int id) { editorKeptInfos.insert(id); }
 #endif
 
     virtual ~NetworkableInfoManager();                        // +0x40

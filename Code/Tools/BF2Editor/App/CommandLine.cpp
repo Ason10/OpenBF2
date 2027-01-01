@@ -20,6 +20,7 @@ EditorOptions::EditorOptions()
     , useArchives(-1)
     , looseObjects(-1)
     , updateObjectList(false)
+    , objectsOnDemand(false)
     , looseCommon(-1)
     , editableTerrain(-1)
     , hud(-1)
@@ -71,6 +72,7 @@ enum SwitchId
     SwLooseObjects,
     SwObjectList,
     SwUpdateObjectList,
+    SwObjectsOnDemand,
     SwCheckObjectList,
     SwLooseCommon,
     SwEditableTerrain,
@@ -129,6 +131,7 @@ const SwitchSpec kSwitches[] = {
     { "looseObjects",           SwLooseObjects,     0,              0 },
     { "objectList",             SwObjectList,       0,              0 },
     { "updateObjectList",       SwUpdateObjectList, 0,              0 },
+    { "objectsOnDemand",        SwObjectsOnDemand,  0,              0 },
     { "checkObjectList",        SwCheckObjectList,  0,              0 },
     { "looseCommon",            SwLooseCommon,      0,              0 },
     { "editableTerrain",        SwEditableTerrain,  0,              0 },
@@ -353,6 +356,9 @@ EditorOptions parseCommandLine(const std::string& commandLine)
         case SwUpdateObjectList:
             options.updateObjectList = true;
             break;
+        case SwObjectsOnDemand:
+            options.objectsOnDemand = true;
+            break;
         case SwLooseCommon:
             readFlag(sw, value, options.looseCommon, options);
             break;
@@ -462,8 +468,8 @@ EditorOptions parseCommandLine(const std::string& commandLine)
         }
         }
     }
-    if (options.objectList.empty() && (options.updateObjectList || !options.checkObjectList.empty()))
-        options.errors.push_back("+updateObjectList and +checkObjectList need +objectList <file>");
+    if (options.objectList.empty() && (options.updateObjectList || !options.checkObjectList.empty() || options.objectsOnDemand))
+        options.errors.push_back("+updateObjectList, +checkObjectList and +objectsOnDemand need +objectList <file>");
     return options;
 }
 
@@ -503,6 +509,7 @@ std::string usageText()
         "                                      read from (and saved to) the mod's loose Objects folder\n"
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +updateObjectList          bring that list up to date with the mod's files, then exit\n"
+        "  (editor) +objectsOnDemand           load of the mod's objects only what the level names, found in that list\n"
         "  (editor) +checkObjectList <file>    the same, then load every object alone and write what it became there\n"
         "  (editor) +looseCommon 0|1           1: ... nor those at Common, so the material files are read from (and\n"
         "                                      saved to) the mod's loose Common folder (EditorMaterial.extract)\n"

@@ -335,7 +335,7 @@ bool EditorApp::bootEngine()
     }
     if (m_options.mod.empty())
         logLine(LogLevel::Info, "no +loadMod: using mod bf2");
-    keepObjectList(m_options.objectList);
+    keepObjectList(m_options.objectList, m_options.objectsOnDemand);
     return m_engine.boot(config);
 }
 

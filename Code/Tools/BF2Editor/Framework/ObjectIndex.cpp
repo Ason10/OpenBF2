@@ -13,7 +13,7 @@ namespace bf2editor
 namespace
 {
 
-const char* const kFirstLine = "object list 2";
+const char* const kFirstLine = "object list 3";
 
 std::string lowered(std::string text)
 {
@@ -73,6 +73,12 @@ void ObjectIndex::addWord(const std::string& word)
 {
     if (!word.empty() && word.find_first_of("\r\n") == std::string::npos && !isMeasure(word))
         m_scripts[m_current].words.insert(lowered(word));
+}
+
+void ObjectIndex::setCursor(Kind kind, const Cursor& cursor)
+{
+    m_scripts[m_current].cursors[kind] = cursor;
+    m_named = false;
 }
 
 void ObjectIndex::removeScript(const std::string& path)
@@ -152,13 +158,50 @@ void ObjectIndex::indexNames() const
         return;
     m_named = true;
     m_byName.clear();
+    m_earlier.clear();
+    std::string active[2];
     for (Scripts::const_iterator s = m_scripts.begin(); s != m_scripts.end(); ++s)
-        for (size_t i = 0; i < s->second.made.size(); ++i)
-        {
-            std::vector<std::string>& paths = m_byName[lowered(s->second.made[i].name)];
+    {
+        const auto name = [&](const std::string& lower) {
+            std::vector<std::string>& paths = m_byName[lower];
             if (paths.empty() || paths.back() != s->first)
                 paths.push_back(s->first);
+        };
+        for (size_t i = 0; i < s->second.made.size(); ++i)
+            name(lowered(s->second.made[i].name));
+        for (int c = 0; c < 2; ++c)
+        {
+            const Cursor& cursor = s->second.cursors[c];
+            if (cursor.changesEarlier && m_byName.count(active[c]) != 0)
+            {
+                name(active[c]);
+                m_earlier[s->first].push_back(active[c]);
+            }
+            if (cursor.selects)
+                active[c] = lowered(cursor.left);
         }
+    }
+}
+
+bool ObjectIndex::makes(const std::string& name) const
+{
+    indexNames();
+    return m_byName.count(lowered(name)) != 0;
+}
+
+bool ObjectIndex::makesObject(const std::string& name) const
+{
+    indexNames();
+    const std::string wanted = lowered(name);
+    const auto makers = m_byName.find(wanted);
+    for (size_t i = 0; makers != m_byName.end() && i < makers->second.size(); ++i)
+    {
+        const std::vector<Made>& made = m_scripts.find(makers->second[i])->second.made;
+        for (size_t m = 0; m < made.size(); ++m)
+            if (made[m].kind == ObjectTemplate && lowered(made[m].name) == wanted)
+                return true;
+    }
+    return false;
 }
 
 std::vector<std::string> ObjectIndex::scriptsOf(const std::string& name) const
@@ -178,7 +221,8 @@ std::vector<std::string> ObjectIndex::close(std::set<std::string> scripts) const
     std::vector<std::string> open(scripts.begin(), scripts.end());
     while (!open.empty())
     {
-        const Script& script = m_scripts.find(open.back())->second;
+        const std::string path = open.back();
+        const Script& script = m_scripts.find(path)->second;
         open.pop_back();
         const auto take = [&](const std::string& name) {
             const auto makers = m_byName.find(name);
@@ -190,8 +234,16 @@ std::vector<std::string> ObjectIndex::close(std::set<std::string> scripts) const
         };
         for (std::set<std::string>::const_iterator w = script.words.begin(); w != script.words.end(); ++w)
             take(*w);
+        const auto earlier = m_earlier.find(path);
+        if (earlier != m_earlier.end())
+            std::for_each(earlier->second.begin(), earlier->second.end(), take);
         for (size_t i = 0; i < script.made.size(); ++i)
+        {
             take(lowered(script.made[i].name));
+            // No script names it: the renderer asks for the far mesh of a plant by this name.
+            if (script.made[i].kind == Geometry)
+                take(lowered(script.made[i].name) + "_lod");
+        }
     }
     std::vector<std::string> paths;
     for (std::set<std::string>::const_iterator s = scripts.begin(); s != scripts.end(); ++s)
@@ -239,6 +291,10 @@ std::string ObjectIndex::serialize() const
             scripts += "F" + script.files[i] + "\n";
         for (size_t i = 0; i < script.made.size(); ++i)
             scripts += "M" + std::to_string(script.made[i].kind) + "\t" + script.made[i].type + "\t" + script.made[i].name + "\n";
+        for (int c = 0; c < 2; ++c)
+            if (script.cursors[c].changesEarlier || script.cursors[c].selects)
+                scripts += "A" + std::to_string(c) + (script.cursors[c].changesEarlier ? "1" : "0")
+                           + (script.cursors[c].selects ? "1" : "0") + script.cursors[c].left + "\n";
         if (script.words.empty())
             continue;
         scripts += "N";
@@ -302,6 +358,13 @@ bool ObjectIndex::parse(const std::string& text, std::string& error)
             const size_t type = value.find('\t'), name = value.find('\t', type + 1);
             Made made = { static_cast<Kind>(std::atoi(value.c_str())), value.substr(type + 1, name - type - 1), value.substr(name + 1) };
             script->made.push_back(made);
+        }
+        else if (letter == 'A')
+        {
+            Cursor& cursor = script->cursors[value[0] - '0'];
+            cursor.changesEarlier = value[1] == '1';
+            cursor.selects = value[2] == '1';
+            cursor.left = value.substr(3);
         }
         else if (letter == 'N')
             for (const char* c = value.c_str(); *c; )

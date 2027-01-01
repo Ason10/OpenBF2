@@ -897,8 +897,11 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
                 g_executingConsole = this;
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                // It may run scripts of its own; the archive policy of this one stays.
+                const bool fromArchive = m_fromArchive;
                 if (editorBeforeExecute)
                     editorBeforeExecute(*binding, args, argc);
+                m_fromArchive = fromArchive;
 #endif
                 result = binding->execute(args, argc);             // vtbl +0x58, returns by value
                 if (!captureVariable.empty() && !setVariable(captureVariable, result))

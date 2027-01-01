@@ -56,6 +56,11 @@ ObjectTemplateManager::ObjectTemplateManager()
     }
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool editorLoadsMod = false;
+void (*editorTemplateMissing)(const std::string& name) = 0;
+#endif
+
 // Unregisters the listener and destroys indexes without releasing contained templates.
 // Call deleteAll(false) before destroying the manager to release its template ownership.
 ObjectTemplateManager::~ObjectTemplateManager()
@@ -178,7 +183,11 @@ IObjectTemplate* ObjectTemplateManager::createTemplate(unsigned int classId, con
     }
 
     // 3. flags and identity
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (m_engineInitialized && !editorLoadsMod)
+#else
     if (m_engineInitialized)
+#endif
         temp->updateFlags(0x4000, 0);        // [UNRESOLVED] flag name; set only post-init, so it
                                              // most likely marks "created at runtime, not at load"
 
@@ -304,6 +313,10 @@ IObjectTemplate* ObjectTemplateManager::getTemplate(const std::string& name) con
 
     const IObjectTemplate* found = 0;
     m_objTemplateNameHashes.get(name, found);        // leaves `found` untouched on a miss
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (!found && editorTemplateMissing)
+        editorTemplateMissing(name);
+#endif
     return const_cast<IObjectTemplate*>(found);
 }
 

@@ -390,9 +390,11 @@ bool EditorLevel::replaceGameLogic()
         logLine(LogLevel::Error, "level: no ClientGameLogic could be created");
         return false;
     }
-    if (m_loadsObjects)
+    if (m_loadsObjects && !objectsOnDemand())
         loadModObjects();
     gameLogic->init();
+    if (m_loadsObjects && objectsOnDemand())
+        findModObjects();
     return true;
 }
 
@@ -549,6 +551,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     // before the post-load event initialises the overgrowth, and the objects the collision script made
     // are removed: the generated plants stand where they stood.
     const BlockRun editorMode = runEngineLines(std::vector<std::string>(1, "Overgrowth.editorEnable 1"));
+    loadGameplayObjects(path);
     eventManager->postEvent(ECCore, kPostLoad, static_cast<void*>(0), 0.0f);
     eventManager->postEvent(ECCore, kResourcesLoaded, static_cast<void*>(0), 0.0f);
     int collisionRecords = 0;
@@ -570,6 +573,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
             name.c_str(), static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart,
             io::editorFileCounts.unpacked, io::editorFileCounts.archived, gameMode.c_str(), m_layerSize, memoryLeft());
     reportUnknownCommands(name);
+    reportMissedMeshes();
     return true;
 }
 
