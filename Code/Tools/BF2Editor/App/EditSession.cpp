@@ -26,6 +26,7 @@
 #include "Scene/Object/ObjectPredicator.h"
 #include "Scene/Object/ObjectTypes/Base/ObjectTemplateManager.h"
 #include "IO/Console/Console.h"
+#include "IO/File/FileManager.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -3772,7 +3773,8 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
     // The view first, with the engine's own line; the file only once the engine took it.
     if (spec->live)
     {
-        const std::string line = std::string(spec->command) + (spec->index[0] ? " " : "") + spec->index + " " + fileValue;
+        const std::string line = std::string(spec->command) + (spec->index[0] ? " " : "") + spec->index + " "
+                               + (spec->kind == SettingKind::Texture ? "\"" + fileValue + "\"" : fileValue);
         const std::string answer = engineLine(line);
         if (!answer.empty())
         {
@@ -3788,6 +3790,10 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
         }
     }
     file->setValue(spec->command, spec->index, spec->branch, fileValue);
+    // The sky dome drops its second cloud layer with the first: the level's comes back with it.
+    std::string second;
+    if (key == "sky.cloudLayer" && levelSetting("sky.cloudLayer2", second, error))
+        engineLine("Skydome.hasCloudLayer2 " + second);
     // The editor-branch twin, where the file has one, keeps the same value.
     std::string twin;
     if (spec->twin && file->value(spec->twin, spec->index, LevelSettingsFile::EditorBranch, twin))
@@ -3833,6 +3839,13 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
     {
         result = "the level has that " + std::string(spec->label) + " already";
         return true;
+    }
+    // Asked here only: an undo may go back to a name the level had without the file.
+    const auto exists = [](const std::string& path) { return !dice::hfe::io::fileManager->fileExistsEx(path, false).empty(); };
+    if (spec->kind == SettingKind::Texture && !value.empty() && !exists(value) && !exists(value + ".dds"))
+    {
+        result = "there is no texture " + value;
+        return false;
     }
     HistoryEntry entry;
     entry.label = std::string("Set ") + spec->label;
