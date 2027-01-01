@@ -41,6 +41,7 @@ struct SettingSpec
     SettingKind               kind;
     int                       components;   // Numbers: how many
     bool                      live;         // run in the engine when it changes
+    bool                      ofSun = false; // a value of the sun light, which Sky.con's Lightmanager.init makes
 };
 
 const std::vector<SettingSpec>& levelSettingSpecs();

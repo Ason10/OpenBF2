@@ -10,7 +10,10 @@
 
 #include "Framework/Matrix4.h"
 
+#include "Core/ClassManager.h"
 #include "Core/Ids.h"
+#include "Core/SmartItf.h"
+#include "Geom/XpLightManager.h"
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectSpawner.h"
 #include "Game/Objects/IObjectTemplate.h"
@@ -3338,6 +3341,15 @@ bool EditSession::levelSetting(const std::string& key, std::string& value, std::
     return true;
 }
 
+bool EditSession::engineHasSetting(const SettingSpec& spec)
+{
+    if (!spec.ofSun)
+        return true;
+    dice::hfe::geom::LightManager* const lights =
+        dice::hfe::classManager ? dice::hfe::geom::asLightManager(dice::hfe::classManager->getSingleton(std::string("LightManager"))) : 0;
+    return lights && lights->getSkyLight();
+}
+
 bool EditSession::applyLevelSetting(const std::string& key, const std::string& value, std::string& error)
 {
     const SettingSpec* spec = findLevelSetting(key);
@@ -3349,6 +3361,11 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
     }
     if (!validSetting(*spec, value, error))
         return false;
+    if (!engineHasSetting(*spec))
+    {
+        error = std::string("the level has no sun: its ") + spec->file + " has no Lightmanager.init line";
+        return false;
+    }
     const std::string fileValue = settingToFile(*spec, value);
     // The view first, with the engine's own line; the file only once the engine took it.
     if (spec->live)

@@ -52,6 +52,7 @@ class EditorLevel;
 class FreeCamera;
 class LevelDocument;
 struct ObjectPlacement;
+struct SettingSpec;
 
 // The per-object properties the level files keep after the layer (Framework/LevelObjectFile), as the
 // engine holds them (IObject's getters), and a spawner's control point (IObjectSpawner, phase C: the
@@ -571,6 +572,8 @@ public:
     bool levelSetting(const std::string& key, std::string& value, std::string& error) const;
     bool setLevelSetting(const std::string& key, const std::string& value, std::string& result);
     bool applyLevelSetting(const std::string& key, const std::string& value, std::string& error);
+    // Whether the engine can be asked for the setting, or given it: without a sun light its own sun commands crash.
+    static bool engineHasSetting(const SettingSpec& spec);
     bool unsetLevelSetting(const std::string& key, std::string& error);
     bool listLevelSettings(const std::string& group, std::string& result);
     bool spawnCameraFromView(std::string& result);

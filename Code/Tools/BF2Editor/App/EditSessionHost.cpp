@@ -383,7 +383,9 @@ bool EditSession::lightPreset(const std::string& action, const std::string& argu
             }
             const std::string value = settingFromFile(*spec, statements[i].value);
             std::string invalid;
-            if (!validSetting(*spec, value, invalid))
+            if (!engineHasSetting(*spec))
+                invalid = "this level has no sun";
+            if (!invalid.empty() || !validSetting(*spec, value, invalid))
             {
                 notes.push_back(statements[i].command + " " + statements[i].value + " (" + invalid + ")");
                 continue;
