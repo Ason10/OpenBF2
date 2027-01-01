@@ -196,6 +196,7 @@ bool EditSession::remakeUndergrowth(bool refuseMissing, std::string& error)
 void EditSession::growUndergrowth()
 {
     const unsigned long start = GetTickCount();
+    m_undergrowthGrownAt = start;       // a stroke waits before it tries again, also when it fails
     std::string levelDirectory, levelPath, error;
     if (!lightingLevel(levelDirectory, levelPath, error)
         || (m_undergrowthStaging.empty() && !makeStagingFolder("undergrowth", m_undergrowthStaging, error)))
