@@ -3713,6 +3713,29 @@ void checkTerrainRawCompile()
     CHECK(out.ring.size() == 1 && out.ring[0].slot == 1 && out.ring[0].maxY == 100.0f && out.ring[0].minY == 100.0f
           && out.ring[0].heights.size() == 4 * out.ringVertexCount(1) && out.ring[0].normals.size() == 12 * out.ringVertexCount(1));
 
+    // Ground another program changed: a raised point, a cell whose paint is gone, paint the game's map does not have.
+    {
+        const auto flat = [](float, float) { return 100.0; };
+        CHECK(compareTerrainHeights(out, flat, 0.011f).points == 0);
+        const TerrainHeightGap gap = compareTerrainHeights(out, [](float x, float z) {
+            return x == 20.0f && z == 40.0f ? 101.5 : 100.0;
+        }, 0.011f);
+        CHECK(gap.points == 1 && gap.patches == 1 && std::fabs(gap.largest - 1.5f) < 0.01f);
+        TerrainRawFile bare = out;
+        bare.patches[0].layers.clear();
+        CHECK(countEmptiedCells(out, out, 0.0f) == 0 && countEmptiedCells(out, bare, 0.0f) == 4
+              && countEmptiedCells(out, bare, 200.0f) == 0);
+        DdsImage editor, game;
+        editor.width = editor.height = 32;
+        editor.pixels.assign(32 * 32, 0x000000FFu);
+        game.width = game.height = 16;
+        game.pixels.assign(16 * 16, 0x000000FFu);
+        CHECK(countChangedPaint(editor, &game) == 0 && countChangedPaint(editor, 0) == 4);
+        for (int y = 0; y < 16; ++y)
+            std::fill(editor.pixels.begin() + y * 32, editor.pixels.begin() + y * 32 + 16, 0x0000FF00u);
+        CHECK(countChangedPaint(editor, &game) == 1);
+    }
+
     // With the heights before the edits: a level whose compiled ground its weight maps no longer hold, with a finer
     // quadtree and a hand-set word, comes back byte for byte; a raised place changes its own vertices and keeps the
     // ground; painted cells follow the maps and every other cell of the patch keeps its ground.

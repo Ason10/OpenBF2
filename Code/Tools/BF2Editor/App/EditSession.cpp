@@ -1232,6 +1232,8 @@ std::string EditSession::unsavedSummary()
         text += " The terrain has been painted.";
     if (m_editableTerrain.lowDetailTextureChanged())
         text += " The low detail texture has changed.";
+    if (m_editableTerrain.compileAll())
+        text += " All the ground is to be rebuilt.";
     if (overgrowthChanged())
         text += " The overgrowth has changed.";
     if (m_roads.changed())
@@ -1262,7 +1264,7 @@ bool EditSession::hasUnsavedChanges()
         || m_materials.modified() || m_descriptions.modified() || animationsModified()
         || (m_layerModel.active() && m_layerModel.layersChanged()) || m_editableTerrain.groundChanged()
         || m_editableTerrain.painted() || overgrowthChanged() || m_roads.changed()
-        || m_editableTerrain.lowDetailTextureChanged() || (m_hudDocument && !m_hudDocument->unsavedText().empty()))
+        || m_editableTerrain.lowDetailTextureChanged() || m_editableTerrain.compileAll() || (m_hudDocument && !m_hudDocument->unsavedText().empty()))
         return true;
     if (!m_document || !m_document->isOpen())
         return m_history.isDirty();

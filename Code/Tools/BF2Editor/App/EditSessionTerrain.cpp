@@ -900,7 +900,8 @@ SavePart* EditSession::planGround(SavePlan& plan)
 {
     // What the terrain compile follows, taken before the parts on the way are marked saved.
     const bool heights = m_terrain.changedSinceSave();
-    const bool surface = m_editableTerrain.active() && (m_editableTerrain.painted() || m_editableTerrain.groundChanged());
+    const bool surface = m_editableTerrain.active() && (m_editableTerrain.painted() || m_editableTerrain.groundChanged()
+                                                        || m_editableTerrain.compileAll());
     // The terrain's ground properties (Editor/GroundProperties.con), the painted terrain maps (its detail maps and
     // colormaps) and the low detail texture.
     SavePart* const properties = planGroundProperties(plan);

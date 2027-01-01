@@ -70,6 +70,26 @@ struct TerrainCompileSource
 bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& source, TerrainRawFile& out,
                        std::string& error);
 
+// Where a compiled terrain's primary heights differ from `height` (world units at world x, z) by more than `tolerance`
+// metres. The map's last row and column are left out: the retail save stores them in a way of its own.
+struct TerrainHeightGap
+{
+    size_t points = 0;
+    size_t patches = 0;
+    float  largest = 0.0f;
+};
+TerrainHeightGap compareTerrainHeights(const TerrainRawFile& file, const std::function<double(float x, float z)>& height,
+                                       float tolerance);
+
+struct DdsImage;
+// The squares of 8 by 8 texels in which a game detail map's weights are not those of the editor detail map it is made from
+// (halved), by more than its compression explains; `game` null counts the painted squares.
+size_t countChangedPaint(const DdsImage& editor, const DdsImage* game);
+
+// The cells `before` draws ground in and `after` leaves empty, without those wholly more than 3 m under `seaLevel`, which the
+// compile never draws: a whole compile leaves a cell empty where no detail map has weight.
+size_t countEmptiedCells(const TerrainRawFile& before, const TerrainRawFile& after, float seaLevel);
+
 // One patch layer's records from its triangles (indices into the (patchSize + 1)^2 vertices, in the writer's scan
 // order: cells row by row, per cell (a, b, c) then (c, b, d)): the triangles reordered into the quadtree (each node's
 // triangles that fit a child quadrant moved to the front, children recursing down to squares of patchSize / 8

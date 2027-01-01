@@ -340,6 +340,10 @@ EditorTerrain.showSector <x> <z> <0|1> | shownSectors   (the surrounding sectors
               compiles into the game's ring - are shown when the level opens. The view only: whether a
               sector is saved is EditorTerrain.sector)
 
+EditorTerrain.rebuildAll <0|1>   (1: the next save makes all the ground the game draws again from the heightmap and the
+              painted maps, as the retail save does, and not only what the edits reach; for a level another program
+              changed. A terrain square without an editor map of its own keeps its game textures)
+
 EditorTerrain.compile   (writes the painted maps into the staging folder, then compiles the terrain
               there the way the retail editor's terrain save does: Levels/<level>/terraindata.raw - per
               patch the vertices, bounds and detail layers (from the editor detail maps), the surrounding

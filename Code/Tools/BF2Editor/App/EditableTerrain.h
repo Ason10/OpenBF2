@@ -156,6 +156,13 @@ public:
     // patches, whole. `files` as compileTerrain's.
     bool compileColormaps(RoadNetwork& roads, bool every, std::vector<std::pair<std::string, std::string> >& files,
                           std::string& result, std::string& warning);
+    // While set, compileTerrain makes every patch again, as the retail save does, in place of what the edits reach. A patch
+    // without an editor map of its own keeps its game textures: they are all there is to make them from. Until markCompiled.
+    void setCompileAll(bool all) { m_compileAll = all; }
+    bool compileAll() const { return m_compileAll; }
+    // Compares the heightmap and the painted detail maps the level was opened with against the ground the game draws, for a
+    // level another program changed. Logs both; answers what to tell the user, which is the heights only.
+    std::string groundOutOfStep() const;
     // After the compiled files were copied into the level: the painted patches start over, and the level's low-detail
     // maps hold the current types.
     void markCompiled();
@@ -239,6 +246,7 @@ private:
     std::set<std::pair<int, int> >     m_detailUnmerged;        // detail strokes not merged yet (Clear reverts them)
     int                                m_keptMaps = 0;          // GroundMaps folders made
     int                                m_compiles = 0;          // markCompiled calls
+    bool                               m_compileAll = false;
     int                                m_editorColormaps = 0;   // patches given an editor colormap at open (paintable)
     GroundProperties                   m_ground;
     GroundProperties                   m_groundSaved;

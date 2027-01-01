@@ -376,6 +376,18 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
     }
     if (action == "overgrowthGenerate")
         return m_editableTerrain.generateOvergrowth(result);
+    if (action == "terrainRebuildAll")
+    {
+        if (!m_editableTerrain.active())
+        {
+            result = "rebuilding the ground needs the editable terrain (+editableTerrain 1)";
+            return false;
+        }
+        m_editableTerrain.setCompileAll(argument == "1");
+        result = argument == "1" ? "the next save rebuilds all the ground from the level's heightmap and paint"
+                                 : "the next save rebuilds only the ground that changed";
+        return true;
+    }
     if (action == "terrainCompile")
     {
         // The painted maps are written into the staging folder first, so the compile reads the current weights.

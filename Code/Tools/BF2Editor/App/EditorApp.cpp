@@ -723,7 +723,12 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         {
             std::string report;
             if (session.editableTerrain().open(level, report))
+            {
                 logLine(LogLevel::Info, "terrain: %s", report.c_str());
+                const std::string outOfStep = session.editableTerrain().groundOutOfStep();
+                if (!outOfStep.empty())
+                    shell.warnAboutLevel(outOfStep, "The ground was changed outside the editor");
+            }
             else
                 logLine(LogLevel::Warning, "terrain: the compiled terrain stays: %s", report.c_str());
         }

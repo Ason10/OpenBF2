@@ -555,6 +555,12 @@ void ClassicLayout::compileMenu()
         ImGui::SetItemTooltip("Moves unused object lightmaps into Lightmaps/Objects/Unused; nothing is deleted.");
         ImGui::EndMenu();
     }
+    EditSession* const ground = m_shell.m_session;
+    const bool rebuild = ground && ground->editableTerrain().compileAll();
+    if (item("Rebuild All Ground", "", rebuild, ground && ground->editableTerrain().active()))
+        run(rebuild ? "EditorTerrain.rebuildAll 0" : "EditorTerrain.rebuildAll 1", "terrain");
+    ImGui::SetItemTooltip("The next save makes the ground the game draws again from the level's heightmap and painted maps, "
+                          "for a level another program changed.");
     if (submenu("Envmaps"))
     {
         if (item("Generate Envmaps", "", false, levelOpen()))

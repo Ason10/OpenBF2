@@ -911,6 +911,7 @@ void EditableTerrain::markCompiled()
     m_colorPainted.clear();
     m_colorAreas.clear();
     m_colorReplaced.clear();
+    m_compileAll = false;
     if (m_lowDetailTypesKnown)
         for (int layer = 0; layer < 6; ++layer)
             m_compiledLowDetailTypes[layer] = lowDetailType(layer);
@@ -1501,10 +1502,17 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
     };
     std::set<std::pair<int, int> > changed = m_colorPainted;
     const std::vector<RoadArea> moved = roads.changedRoadAreas();
+    const size_t baseAt = colormapBase.find("/Colormaps");
+    const auto ownColormap = [&](int x, int z) {
+        char name[32];
+        std::snprintf(name, sizeof(name), "%02ix%02i.dds", x + patches / 2, z + patches / 2);
+        return baseAt != std::string::npos
+            && io::fileManager->fileExists(colormapBase.substr(0, baseAt) + "/Editor" + colormapBase.substr(baseAt) + name);
+    };
     for (int z = -patches / 2; z < patches - patches / 2; ++z)
         for (int x = -patches / 2; x < patches - patches / 2; ++x)
         {
-            bool draw = every;
+            bool draw = every && (!m_compileAll || ownColormap(x, z));
             for (size_t a = 0; a < moved.size() && !draw; ++a)
                 draw = touches(moved[a], std::make_pair(x, z));
             if (draw)
@@ -1636,6 +1644,71 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
     return true;
 }
 
+std::string EditableTerrain::groundOutOfStep() const
+{
+    using namespace dice::hfe;
+    world::IHeightmapCluster* const cluster =
+        classManager ? static_cast<world::IHeightmapCluster*>(classManager->getSingleton("HeightmapCluster")) : 0;
+    TerrainRawFile file;
+    std::string bytes, error;
+    if (!cluster || !readEngineFile("Levels/" + m_level + "/terraindata.raw", bytes) || !file.parse(bytes, error))
+        return std::string();
+    // A new level's file holds no ground yet.
+    bool drawn = false;
+    for (size_t p = 0; p < file.patches.size() && !drawn; ++p)
+        drawn = !file.patches[p].layers.empty();
+    if (!drawn)
+        return std::string();
+
+    std::string detailBase;
+    for (size_t i = 0; i < m_baseNames.size() && detailBase.empty(); ++i)
+        if (lowered(m_baseNames[i]).find("/detailmaps") != std::string::npos)
+            detailBase = m_baseNames[i];
+    const size_t at = lowered(detailBase).find("/detailmaps");
+    size_t differ = 0, missing = 0;
+    for (size_t p = 0; p < 2 * file.patches.size() && at != std::string::npos; ++p)
+    {
+        const TerrainRawPatch& patch = file.patches[p / 2];
+        const int half = static_cast<int>(file.patchCount / 2);
+        char name[32];
+        std::snprintf(name, sizeof(name), "%02ix%02i_%u.dds", patch.gridX + half, patch.gridZ + half, static_cast<unsigned>(p % 2 + 1));
+        std::string data, gameData;
+        DdsImage editor, game;
+        if (!readEngineFile(detailBase.substr(0, at) + "/Editor" + detailBase.substr(at) + name, data) || !editor.read(data, error))
+            continue;
+        const bool made = readEngineFile(detailBase + name, gameData);
+        if ((!made || game.read(gameData, error)) && countChangedPaint(editor, made ? &game : 0))
+            ++(made ? differ : missing);
+    }
+    if (differ || missing)
+        logLine(LogLevel::Warning, "terrain: the painted ground is not the ground the game draws: %u of the game's detail maps differ "
+                "and %u are missing. Compile > Rebuild All Ground makes them again", static_cast<unsigned>(differ),
+                static_cast<unsigned>(missing));
+
+    const world::IHeightmap* const primary = cluster->getPrimaryHeightmap();
+    int sizeX = 0, sizeZ = 0;
+    if (primary)
+        primary->getSize(sizeX, sizeZ);
+    if (sizeX != static_cast<int>(file.patchCount * file.patchSize) + 1)
+    {
+        logLine(LogLevel::Info, "terrain: the heightmap of %d points is not the size the game's ground was made with (%u): not compared",
+                sizeX, file.patchCount * file.patchSize + 1);
+        return std::string();
+    }
+    const TerrainHeightGap gap = compareTerrainHeights(file, [cluster](float x, float z) {
+        return static_cast<double>(cluster->getHeightInWorldCoords(x, z));
+    }, 0.011f);
+    if (!gap.points)
+        return std::string();
+    char text[400];
+    std::snprintf(text, sizeof(text), "The heights of this level are not those of the ground the game draws: %u points in %u of %u "
+                  "ground patches differ, by up to %.2f m. Another program may have changed them. Compile > Rebuild All Ground "
+                  "makes the ground again.", static_cast<unsigned>(gap.points), static_cast<unsigned>(gap.patches),
+                  static_cast<unsigned>(file.patches.size()), gap.largest);
+    logLine(LogLevel::Warning, "terrain: %s", text);
+    return text;
+}
+
 bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& roads,
                                      std::vector<std::pair<std::string, std::string> >& files,
                                      std::vector<std::string>& unused, std::string& result, std::string& warning)
@@ -1669,6 +1742,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     bool first = true;
     for (size_t p = 0; p < templ.patches.size() && first; ++p)
         first = templ.patches[p].layers.empty();
+    const bool every = first || m_compileAll;
 
     // The weights: the staged editor detail maps <detail base with /Editor><XXxZZ>_1 and _2; layer 3k + c is byte c of
     // map k's texels, as QuadPatchEditable::importLayer reads them. A patch without a map has no weight in its layers.
@@ -1721,6 +1795,24 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         }
     }
 
+    // A whole compile draws ground only where a detail map has weight.
+    std::string bare;
+    for (size_t p = 0; p < templ.patches.size() && every && !first; ++p)
+    {
+        bool weighted = templ.patches[p].layers.empty();
+        for (int layer = 0; layer < 6 && !weighted; ++layer)
+            weighted = !weights[p * 6 + layer].empty();
+        char name[16];
+        std::snprintf(name, sizeof(name), "%02ix%02i", templ.patches[p].gridX + half, templ.patches[p].gridZ + half);
+        if (!weighted)
+            bare += (bare.empty() ? "" : ", ") + std::string(name);
+    }
+    if (!bare.empty())
+    {
+        result = "these patches have no painted detail map, so the whole ground cannot be made again: " + bare;
+        return false;
+    }
+
     TerrainCompileSource source;
     source.height = [cluster](float x, float z) { return cluster->getHeightInWorldCoords(x, z); };
     source.seaWaterLevel = cluster->getSeaWaterLevel();
@@ -1728,7 +1820,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     primary->getSize(sizeX, sizeZ);
     source.heightmapSize = sizeX;
     source.weightSize = kEditorDetailmapSize;
-    if (!first)
+    if (!every)
         source.heightBefore = [&saved](float x, float z) { return saved.savedHeight(x, z); };
     source.seaWaterLevelBefore = saved.savedSeaLevel();
     source.primaryScaleY = saved.changedScale(true);
@@ -1820,6 +1912,9 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         result = error;
         return false;
     }
+    const size_t emptied = every && !first ? countEmptiedCells(templ, compiled, source.seaWaterLevel) : 0;
+    if (emptied)
+        warning = std::to_string(emptied) + " ground squares the game draws now have no paint in the detail maps: they would be holes";
     const std::string rawPath = m_staging + "/" + levelPath + "terraindata.raw";
     makeFolders(rawPath);
     if (!writeWhole(rawPath, compiled.render()))
@@ -1864,13 +1959,13 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         return name.empty() || lowered(name).compare(0, levelPath.size(), lowered(levelPath)) == 0;
     };
     const bool insideLevel = inLevel(gameDetailBase) && inLevel(lowDetailBase);
-    if (!insideLevel && (first || !m_detailPainted.empty() || lowDetailAll))
+    if (!insideLevel && (every || !m_detailPainted.empty() || lowDetailAll))
     {
         result = "the terrain's texture base names lie outside " + levelPath + ": its game textures are not this level's";
         return false;
     }
     const size_t beforeColormaps = files.size();
-    if (!compileColormaps(roads, first, files, result, warning))
+    if (!compileColormaps(roads, every, files, result, warning))
         return false;
     const int colormaps = static_cast<int>(files.size() - beforeColormaps);
     int detailMaps = 0, lowDetailMaps = 0;
@@ -1883,7 +1978,11 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         const std::pair<int, int> place(compiled.patches[p].gridX, compiled.patches[p].gridZ);
         char name[16];
         std::snprintf(name, sizeof(name), "%02ix%02i", place.first + half, place.second + half);
-        if (first || m_detailPainted.count(place))
+        const auto ownDetailMap = [&](int k) {
+            return io::fileManager->fileExists(detailBase + name + "_" + std::to_string(k + 1) + ".dds");
+        };
+        const bool rebuilt = first || (m_compileAll && (ownDetailMap(0) || ownDetailMap(1)));
+        if (rebuilt || m_detailPainted.count(place))
         {
             int highest = -1;
             bool needed[2] = { false, false };
@@ -1917,7 +2016,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
                     return wide ? encodeR5G6B5(image) : encodeDxt1(image, false);
                 };
                 std::string texture;
-                if (first)
+                if (rebuilt)
                     texture = encode(halveBox(editor));
                 else
                 {
@@ -1937,7 +2036,7 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
                 ++detailMaps;
             }
         }
-        if (lowDetail && (lowDetailAll || m_detailPainted.count(place)))
+        if (lowDetail && (lowDetailAll || rebuilt || m_detailPainted.count(place)))
         {
             DdsImage editor[2];
             const DdsImage* maps[2] = { 0, 0 };

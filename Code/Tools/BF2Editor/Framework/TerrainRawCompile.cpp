@@ -1,10 +1,12 @@
 // Code/Tools/BF2Editor/Framework/TerrainRawCompile.cpp - see TerrainRawCompile.h. Editor-only code.
 #include "Framework/EditorConfig.h"
 #include "Framework/TerrainRawCompile.h"
+#include "Framework/DdsImage.h"
 
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <utility>
@@ -1033,6 +1035,110 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
     }
     compiler.culler(out.culler);
     return true;
+}
+
+size_t countChangedPaint(const DdsImage& editor, const DdsImage* game)
+{
+    const int kSquare = 8, kTolerance = 24;     // of 255; the shipped levels' compression stays under 10
+    const int width = game ? game->width : editor.width / 2, height = game ? game->height : editor.height / 2;
+    const int step = width ? editor.width / width : 0;
+    if (!step || width * step != editor.width || height * step != editor.height)
+        return 0;
+    const auto weights = [](const DdsImage& image, int left, int top, int side, int (&mean)[3]) {
+        unsigned sums[3] = { 0, 0, 0 };
+        for (int y = top; y < top + side; ++y)
+            for (int x = left; x < left + side; ++x)
+            {
+                const unsigned texel = image.pixels[static_cast<size_t>(y) * image.width + x];
+                for (int c = 0; c < 3; ++c)
+                    sums[c] += texel >> (8 * c) & 255;
+            }
+        for (int c = 0; c < 3; ++c)
+            mean[c] = static_cast<int>(sums[c] / (side * side));
+    };
+    size_t changed = 0;
+    for (int y = 0; y + kSquare <= height; y += kSquare)
+        for (int x = 0; x + kSquare <= width; x += kSquare)
+        {
+            int is[3], was[3] = { 0, 0, 0 };
+            weights(editor, x * step, y * step, kSquare * step, is);
+            if (game)
+                weights(*game, x, y, kSquare, was);
+            changed += std::abs(is[0] - was[0]) > kTolerance || std::abs(is[1] - was[1]) > kTolerance
+                    || std::abs(is[2] - was[2]) > kTolerance;
+        }
+    return changed;
+}
+
+size_t countEmptiedCells(const TerrainRawFile& before, const TerrainRawFile& after, float seaLevel)
+{
+    const int size = static_cast<int>(before.patchSize), side = size + 1;
+    const auto groundCells = [size, side](const TerrainRawPatch& patch) {
+        std::vector<char> cells(static_cast<size_t>(size) * size, 0);
+        for (size_t l = 0; l < patch.layers.size(); ++l)
+        {
+            const std::vector<unsigned short>& corners = patch.layers[l].indices;
+            for (size_t t = 0; patch.layers[l].detailIndex < 6 && t + 2 < corners.size(); t += 3)
+            {
+                const int row = std::min(corners[t] / side, std::min(corners[t + 1] / side, corners[t + 2] / side));
+                const int column = std::min(corners[t] % side, std::min(corners[t + 1] % side, corners[t + 2] % side));
+                if (row < size && column < size)
+                    cells[row * size + column] = 1;
+            }
+        }
+        return cells;
+    };
+    size_t emptied = 0;
+    for (size_t p = 0; p < before.patches.size() && p < after.patches.size(); ++p)
+    {
+        const std::string& vertices = after.patches[p].vertices;
+        if (vertices.size() != static_cast<size_t>(24) * side * side)
+            continue;
+        const std::vector<char> was = groundCells(before.patches[p]), is = groundCells(after.patches[p]);
+        for (int cell = 0; cell < size * size; ++cell)
+        {
+            bool dry = false;
+            for (int corner = 0; corner < 4 && was[cell] && !is[cell] && !dry; ++corner)
+            {
+                float y = 0.0f;
+                const size_t vertex = static_cast<size_t>(cell / size + corner / 2) * side + cell % size + corner % 2;
+                std::memcpy(&y, &vertices[24 * vertex + 4], sizeof(y));
+                dry = y * after.primaryScale[1] >= seaLevel - 3.0f;
+            }
+            emptied += dry;
+        }
+    }
+    return emptied;
+}
+
+TerrainHeightGap compareTerrainHeights(const TerrainRawFile& file, const std::function<double(float x, float z)>& height,
+                                       float tolerance)
+{
+    TerrainHeightGap gap;
+    const int size = static_cast<int>(file.patchSize), side = size + 1;
+    for (size_t p = 0; p < file.patches.size(); ++p)
+    {
+        const TerrainRawPatch& patch = file.patches[p];
+        if (patch.vertices.size() != static_cast<size_t>(24) * side * side)
+            continue;
+        const size_t before = gap.points;
+        // A patch's own last row and column are the next patch's first.
+        for (int row = 0; row < size; ++row)
+            for (int column = 0; column < size; ++column)
+            {
+                float y = 0.0f;
+                std::memcpy(&y, &patch.vertices[static_cast<size_t>(24) * (row * side + column) + 4], sizeof(y));
+                const float x = (patch.gridX * size + column) * file.primaryScale[0];
+                const float z = (patch.gridZ * size + row) * file.primaryScale[2];
+                const float off = static_cast<float>(std::fabs(y * static_cast<double>(file.primaryScale[1]) - height(x, z)));
+                if (off <= tolerance)
+                    continue;
+                ++gap.points;
+                gap.largest = std::max(gap.largest, off);
+            }
+        gap.patches += gap.points != before;
+    }
+    return gap;
 }
 
 } // namespace bf2editor

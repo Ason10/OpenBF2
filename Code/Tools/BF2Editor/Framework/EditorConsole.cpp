@@ -1627,6 +1627,7 @@ std::string terrainShowSector(int x, int z, int shown)
 }
 std::string terrainShownSectors() { return hostToolAction("terrainShownSectors", ""); }
 std::string terrainGenerateOvergrowth() { return hostToolAction("overgrowthGenerate", ""); }
+std::string terrainRebuildAll(int on) { return hostToolAction("terrainRebuildAll", on ? "1" : "0"); }
 std::string terrainCompile() { return hostToolAction("terrainCompile", ""); }
 std::string cameraFromSelection() { return hostToolAction("fromSelection", ""); }
 std::string levelSnapAll() { return hostToolAction("snapAll", ""); }
@@ -2835,6 +2836,7 @@ BF2_CONSOLE_METHOD_3_RET_ACTIVE(showSector, terrainShowSector, std::string, g_co
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(shownSectors, terrainShownSectors, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(generateOvergrowth, terrainGenerateOvergrowth, std::string, g_commands != 0,
                                 kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(rebuildAll, terrainRebuildAll, std::string, g_commands != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(compile, terrainCompile, std::string, g_commands != 0, kEditorConsoleTag)
 
 // The bindings. Each object block sets the console name the bindings after it register under
