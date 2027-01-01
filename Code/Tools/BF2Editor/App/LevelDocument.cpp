@@ -453,6 +453,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     m_settings.clear();
     m_recordById.clear();
     m_snapshot.clear();
+    m_missingTemplates.clear();
 
     // The level's own folder under the mod. A level the mod takes from bf2 would be written into bf2,
     // so it is not opened for saving.
@@ -626,8 +627,14 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
         // Which templates found no loaded object, most frequent first (the log's explanation of the rest).
         std::map<std::string, int> unbound;
         for (size_t r = 0; r < file.ids.size(); ++r)
+        {
+            const std::string& name = file.objects.placement(r).templateName;
             if (!file.ids[r])
-                ++unbound[file.objects.placement(r).templateName];
+                ++unbound[name];
+            if (!file.ids[r] && !name.empty() && !file.objects.editorOnly(r)
+                && !dice::hfe::world::objectTemplateManager->getTemplate(name))
+                ++m_missingTemplates[name];
+        }
         std::vector<std::pair<int, std::string> > ranked;
         for (std::map<std::string, int>::const_iterator it = unbound.begin(); it != unbound.end(); ++it)
             ranked.push_back(std::make_pair(-it->second, it->first));

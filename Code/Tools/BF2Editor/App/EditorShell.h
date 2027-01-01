@@ -106,7 +106,7 @@ public:
     bool levelViewDistance() const { return m_levelViewDistance; }
     void setLevelViewDistance(bool level) { m_levelViewDistance = level; }
     // Shown over the view until it is answered.
-    void warnAboutLevel(const std::string& text) { m_levelWarning = text; }
+    void warnAboutLevel(const std::string& text);
     // View > Wireframe: the world drawn as lines.
     bool wireframe() const { return m_wireframe; }
     void setWireframe(bool on) { m_wireframe = on; }

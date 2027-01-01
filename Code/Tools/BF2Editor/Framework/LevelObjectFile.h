@@ -53,6 +53,7 @@ public:
 
     size_t recordCount() const { return m_records.size(); }
     const ObjectPlacement& placement(size_t record) const { return m_records[record].current; }
+    bool editorOnly(size_t record) const { return m_records[record].editorOnly; }
     const ObjectPlacement& loadedPlacement(size_t record) const { return m_records[record].loaded; }
     bool isNew(size_t record) const { return m_records[record].isNew; }
     bool isDeleted(size_t record) const { return m_records[record].deleted; }
@@ -221,6 +222,7 @@ private:
         ObjectPlacement current;
         bool            isNew;
         bool            deleted;
+        bool            editorOnly;     // in an `if v_arg1 == BF2Editor` block, which the game never runs
     };
 
     bool placementDiffers(const Record& record) const;

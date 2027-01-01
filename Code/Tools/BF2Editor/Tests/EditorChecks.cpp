@@ -594,6 +594,11 @@ void checkLevelObjectFile()
     CHECK(LevelObjectFile::parseTriple("1.5/-2/3e1", triple) && triple[0] == 1.5f && triple[1] == -2.0f && triple[2] == 30.0f);
     CHECK(!LevelObjectFile::parseTriple("1/2", triple) && !LevelObjectFile::parseTriple("1/2/3/4", triple));
 
+    // What only an editor makes: in the block the game never runs.
+    LevelObjectFile blocks;
+    blocks.parse("Object.create a\nif v_arg1 == BF2Editor\nrem b\nObject.create b\nendIf\nif v_arg1 == host\nObject.create c\nendIf\n");
+    CHECK(blocks.recordCount() == 3 && !blocks.editorOnly(0) && blocks.editorOnly(1) && !blocks.editorOnly(2));
+
     // LF, no final newline: kept; a new record starts on a line of its own after a blank one.
     LevelObjectFile lf;
     lf.parse("Object.create a\nObject.absolutePosition 0/0/0");

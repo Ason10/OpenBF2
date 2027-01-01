@@ -1642,9 +1642,14 @@ void EditorShell::drawPackPopup()
     ImGui::EndPopup();
 }
 
+void EditorShell::warnAboutLevel(const std::string& text)
+{
+    m_levelWarning += (m_levelWarning.empty() || text.empty() ? "" : "\n\n") + text;
+}
+
 void EditorShell::drawLevelWarning()
 {
-    const char* const title = "Game mode files not found";
+    const char* const title = "Parts of the level are missing";
     if (m_levelWarning.empty())
         return;
     if (!ImGui::IsPopupOpen(title))

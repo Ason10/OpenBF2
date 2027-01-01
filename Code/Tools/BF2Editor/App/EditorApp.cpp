@@ -71,6 +71,22 @@ std::string savePartNames(unsigned parts)
     return names.empty() ? std::string("none") : names;
 }
 
+// What the user is told of the objects that do not show because the engine has not got their template; "" for none.
+std::string missingObjects(const std::map<std::string, int>& templates)
+{
+    const size_t kNamed = 10;
+    size_t at = 0;
+    std::string names;
+    for (std::map<std::string, int>::const_iterator t = templates.begin(); t != templates.end() && at < kNamed; ++t, ++at)
+        names += (at ? ", " : "") + t->first + " (" + std::to_string(t->second) + ")";
+    if (templates.empty())
+        return std::string();
+    if (templates.size() > kNamed)
+        names += " and " + std::to_string(templates.size() - kNamed) + " more";
+    return "Not loaded, so not shown in this level: " + names
+        + ". Saving keeps their lines in the level's files as they are.";
+}
+
 const char* orUnset(const std::string& text)
 {
     return text.empty() ? "(not given)" : text.c_str();
@@ -657,7 +673,15 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         };
         if (document.open(m_options.mod.empty() ? std::string("bf2") : m_options.mod, level.name(), level.gameMode(),
                           level.layerSize(), error, &session.layerModel(), runLines))
+        {
             session.setDocument(&document);
+            const std::string missing = missingObjects(document.missingTemplates());
+            if (!missing.empty())
+                logLine(LogLevel::Error, "document: %s", missing.c_str());
+            // A full load without the switch says it in the log alone.
+            if (objectsOnDemand())
+                shell.warnAboutLevel(missing);
+        }
         else
             logLine(LogLevel::Warning, "document: %s - the level can be edited, but not saved", error.c_str());
         if (!registerEditorConsole(&session))

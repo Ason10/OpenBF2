@@ -51,6 +51,10 @@ public:
     const std::string& filePath(size_t file) const { return m_files[file].path; }     // from the BF2 root
     const LevelObjectFile& objects(size_t file) const { return m_files[file].objects; }
     size_t boundRecords(size_t file) const;
+    // The templates the files' records name and the engine has not got, with how many records name each; not those of records
+    // only an editor makes, whose scripts may be the original editor's own. Nothing of them shows, and a save keeps their lines
+    // as they are.
+    const std::map<std::string, int>& missingTemplates() const { return m_missingTemplates; }
     // Objects of the shared templates are made in StaticObjects.con only (see above).
     bool takesNewObjects(size_t file) const { return file == 0; }
     // The loaded gameplay layer (GamePlayObjects.con), where gameplay objects are made; false when it is
@@ -200,6 +204,7 @@ private:
     std::string                    m_levelDirectory;
     std::vector<File>              m_files;
     std::map<unsigned, RecordRef>  m_recordById;
+    std::map<std::string, int>     m_missingTemplates;
     std::map<unsigned, Snapshot>   m_snapshot;      // every root object, as it was after the load
 };
 

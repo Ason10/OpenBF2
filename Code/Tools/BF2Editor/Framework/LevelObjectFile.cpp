@@ -291,6 +291,16 @@ bool LevelObjectFile::parseTriple(const std::string& text, float out[3])
     return *p == 0;
 }
 
+static bool startsEditorBlock(const std::string& line)
+{
+    const std::string text = lowered(line);
+    std::string compact;
+    for (size_t k = 0; k < text.size(); ++k)
+        if (!std::isspace(static_cast<unsigned char>(text[k])))
+            compact += text[k];
+    return compact == "ifv_arg1==bf2editor";
+}
+
 void LevelObjectFile::parse(const std::string& text)
 {
     m_lines.clear();
@@ -332,12 +342,7 @@ void LevelObjectFile::parse(const std::string& text)
     // lines, up to its endIf.
     for (size_t i = 0; i < m_lines.size() && m_preloadBegin == npos; ++i)
     {
-        const std::string text2 = lowered(trimmed(m_lines[i].text));
-        std::string compact;
-        for (size_t k = 0; k < text2.size(); ++k)
-            if (!std::isspace(static_cast<unsigned char>(text2[k])))
-                compact += text2[k];
-        if (compact != "ifv_arg1==bf2editor")
+        if (!startsEditorBlock(m_lines[i].text))
             continue;
         for (size_t j = i + 1; j < m_lines.size(); ++j)
         {
@@ -354,12 +359,18 @@ void LevelObjectFile::parse(const std::string& text)
         }
     }
 
+    bool editorOnly = false;
     for (size_t i = 0; i < m_lines.size(); ++i)
     {
         std::string rest;
+        if (startsEditorBlock(m_lines[i].text))
+            editorOnly = true;
+        else if (editorOnly && lowered(trimmed(m_lines[i].text)) == "endif")
+            editorOnly = false;
         if (!startsWithCommand(m_lines[i].text, "Object.create", rest) || rest.empty())
             continue;
         Record record;
+        record.editorOnly = editorOnly;
         record.createLine = i;
         record.firstLine = (i > 0 && isRemBannerFor(m_lines[i - 1].text)
                             && (m_records.empty() || m_records.back().endLine <= i - 1)) ? i - 1 : i;
@@ -1076,6 +1087,7 @@ size_t LevelObjectFile::appendRecord(const ObjectPlacement& placement)
     record.loaded = placement;
     record.current = placement;
     record.isNew = true;
+    record.editorOnly = false;
     record.deleted = false;
     m_records.push_back(record);
     return m_records.size() - 1;
