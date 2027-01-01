@@ -230,7 +230,8 @@ EditorTemplate.set <template> <property> <value> | apply <..same..> | remove <te
                lines <template>                    (templates the level files define)
 
 EditorGameplay.create <kind> <name> <x/y/z> | createHere <kind> <name> |
-               createEffectArea <name> <effect> <x/y/z> | createEffectAreaHere <name> <effect>
+               createEffectArea <name> <effect> <x/y/z> | createEffectAreaHere <name> <effect> |
+               createStandAloneEffectArea <name> <effect> <x/y/z> (belongs to no trigger: triggerId -1)
                createTriggerable | createTriggerableTarget <name> <object> <x/y/z>   (a switch, or a part it
                moves, that shows the mesh of an object of the mod)
                triggerableTarget <triggerable> <target> <0|1>   (whether the switch moves this part)

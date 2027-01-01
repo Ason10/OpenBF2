@@ -2546,14 +2546,17 @@ bool EditSession::createGameplayObjectHere(const std::string& kind, const std::s
 }
 
 bool EditSession::createEffectArea(const std::string& name, const std::string& effect, const Vec3& position,
-                                   std::string& result)
+                                   std::string& result, bool standAlone)
 {
     if (effect.empty())
     {
         result = "a new effect area needs its effect (a Bundle or EffectBundle template)";
         return false;
     }
-    return makeLevelObject("AmbientEffectArea", name, effect, position, result);
+    TemplateLines lines;
+    if (standAlone)
+        addLine(lines, "triggerId", "-1");      // as the retail editor's stand alone effect
+    return makeLevelObject("AmbientEffectArea", name, effect, position, result, lines);
 }
 
 bool EditSession::createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result)
@@ -2729,7 +2732,8 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     if (!layerTakes(name, layer, result))
         return false;
     const float at[3] = { position.x, position.y, position.z };
-    const LevelObjectRow* const nearest = nearestOwner(owners, at, layer);
+    const bool standAlone = ambient && !added.empty();
+    const LevelObjectRow* const nearest = standAlone ? 0 : nearestOwner(owners, at, layer);
     int highest = 0;
     for (size_t i = 0; i < owners.size(); ++i)
         highest = std::max(highest, owners[i].id);
@@ -2820,6 +2824,8 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     result = entry.label + " (" + m_document->fileName(file) + ")";
     if (ownsId)
         result += ", id " + newId;
+    else if (standAlone)
+        result += " without a trigger";
     else if (!triggerable)
         result += nearest ? std::string(" for ") + ownerLabel + " " + nearest->name + " (id " + ownerId + ")"
                           : std::string(" - no ") + ownerLabel + " of its layer to belong to yet";

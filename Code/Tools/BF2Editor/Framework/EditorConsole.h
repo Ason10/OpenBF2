@@ -125,9 +125,9 @@ public:
     virtual bool createGameplayObject(const std::string& kind, const std::string& name,
                                       const dice::hfe::Vec3& position, std::string& result) = 0;
     virtual bool createGameplayObjectHere(const std::string& kind, const std::string& name, std::string& result) = 0;
-    // An effect area, with its effect (a Bundle or EffectBundle template).
+    // An effect area, with its effect (a Bundle or EffectBundle template). A stand alone one belongs to no trigger.
     virtual bool createEffectArea(const std::string& name, const std::string& effect, const dice::hfe::Vec3& position,
-                                  std::string& result) = 0;
+                                  std::string& result, bool standAlone = false) = 0;
     virtual bool createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result) = 0;
     virtual bool setTriggerableTarget(const std::string& name, const std::string& target, bool moved, std::string& result) = 0;
     // A switch ("Triggerable") or moving part ("TriggerableTarget") that shows the mesh of an object of the mod.

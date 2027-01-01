@@ -95,9 +95,10 @@ const NewGameplayKind kNewGameplayKinds[] = {
     { "AmbientEffectArea", "Effect area", "effectarea" },
     { "Triggerable", "Triggerable", "Triggerable" },            // Triggerables.con
     { "TriggerableTarget", "Triggerable target", "TriggerableTarget" },
+    { "StandAloneEffectArea", "Effect area without a trigger", "AmbientEffect" },
 };
 const size_t kFirstAmbientKind = 3;
-const size_t kFirstTriggerableKind = 5;     // made where the view's menu was opened only
+const size_t kFirstTriggerableKind = 5;     // this and the next ones are made where the view's menu was opened only
 
 // "<stem>_<n>" with the first n no template has.
 std::string suggestedName(const char* stem)
@@ -287,7 +288,8 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     if (m_newGameplayKind < 0 || !ImGui::BeginPopupModal("New gameplay object", 0, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
-    const bool effectArea = std::strcmp(kind.kind, "AmbientEffectArea") == 0;
+    const bool standAlone = std::strcmp(kind.kind, "StandAloneEffectArea") == 0;
+    const bool effectArea = standAlone || std::strcmp(kind.kind, "AmbientEffectArea") == 0;
     const bool spawner = std::strcmp(kind.kind, "ObjectSpawner") == 0;
     const bool triggerable = std::strncmp(kind.kind, "Triggerable", 11) == 0;
     ImGui::Text("New %s", kind.label);
@@ -330,6 +332,8 @@ void SessionPanels::drawNewGameplay(EditSession& session)
             ? "EditorGameplay.createSpawner \"" + std::string(m_newGameplayName) + "\" " + m_vehicle.arguments()
             : triggerable
             ? std::string("EditorGameplay.create") + kind.kind + " \"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
+            : standAlone
+            ? "EditorGameplay.createStandAloneEffectArea \"" + std::string(m_newGameplayName) + "\" \"" + m_newGameplayEffect + "\""
             : effectArea
             ? "EditorGameplay.createEffectArea" + here + "\"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
             : "EditorGameplay.create" + here + kind.kind + " \"" + m_newGameplayName + "\"")

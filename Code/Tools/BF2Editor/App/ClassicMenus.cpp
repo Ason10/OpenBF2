@@ -1039,7 +1039,7 @@ void ClassicLayout::viewportMenu()
     ImGui::Separator();
     create("Create AmbientTrigger", "Trigger");
     create("Create AmbientEffect" + nearest(s->levelObjectsOf("Trigger", "triggerid")), "AmbientEffectArea");
-    unavailable("Create Stand Alone AmbientEffect");
+    create("Create Stand Alone AmbientEffect", "StandAloneEffectArea");
     if (item("Create AmbientSound"))
         m_shell.setPanelVisible("Sounds", true);
     ImGui::Separator();
