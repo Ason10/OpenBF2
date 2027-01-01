@@ -1128,7 +1128,7 @@ public:
     // samples into a staging folder, the atlas packed, both copied into the level's Lightmaps/Objects.
     bool traceTerrainLightmaps(int quality, bool primary, bool surrounding, bool nearest, bool resume,
                                const std::string& levelDir, const std::string& levelPath, std::string& result);
-    bool traceObjectLightmaps(int quality, bool selectedOnly, std::string& result);
+    bool traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, std::string& result);
     // A staging folder `root` with every object lightmap the level has: its atlas unpacked, its single ones over them.
     // `lost`: those that could not be read, by file name, each with the reason.
     bool stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root, int& unpacked,

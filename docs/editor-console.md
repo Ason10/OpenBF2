@@ -644,7 +644,7 @@ EditorLighting.groundHemi <resolution> <x/y/z> <size> | minimap <resolution> | e
                 envMaps takes a picture at every DefaultEnvMap object, in the order of their ids, and replaces the
                 level's list; it refuses without one)
 
-EditorLighting.lightmaps <quality 0..3> <parts> <-|nearest|resume|nearest+resume>
+EditorLighting.lightmaps <quality 0..3> <parts> <options>
                 (lightmaps as the retail Compile > Generate Lightmaps traced them, with the renderer's
                 lightmap generator at resolution 0.25, 0.5, 1 or 2. <parts> joins with +: primary,
                 secondary or both - the terrain's, lit by the level's Editor/TerrainLight.con run with
@@ -657,12 +657,14 @@ EditorLighting.lightmaps <quality 0..3> <parts> <-|nearest|resume|nearest+resume
                 same new-level preset, High tracing objects at 1 as retail did. The level's atlas is cut
                 back into single lightmaps first, its own single lightmaps from Editor/Lightmaps/Objects
                 over them, so the objects a trace does not reach keep theirs; the atlas the game reads is
-                then packed again (StaticMeshRenderer.loadAllLightMapFilesDLL: LightmapAtlas.tai and its
-                pages, into Lightmaps/Objects/) and the traced single lightmaps go into
+                then packed again (LightmapAtlas.tai and its pages, into Lightmaps/Objects/; the level keeps its
+                old atlas when a lightmap is larger than a page) and the traced single lightmaps go into
                 Editor/Lightmaps/Objects/. Pages of the old atlas the new index no longer names are
                 reported. The overgrowth's plants with collision block light but get no lightmap; roads and
                 water objects let it through. Water objects store the water depth, on a night map
-                (renderer.isNightMap) the lamps' light. Resume keeps Logs/LightmapGeneration.log. Needs the editor's renderer, which
+                (renderer.isNightMap) the lamps' light. <options> is - or joins with +:
+                nearest, resume (keeps Logs/LightmapGeneration.log), the largest side of an atlas page 256, 512,
+                1024 or 2048 (else 2048), and dxt5 (else each lightmap keeps its own format). Needs the editor's renderer, which
                 binds the 2006 editor's lightmapGeneration object and terrain.drawPrimaryLightmaps /
                 drawSurroundingLightmaps. Written at once, not undoable)
 

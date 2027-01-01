@@ -1543,6 +1543,17 @@ void EditorShell::drawNewLevelPopup()
     ImGui::EndPopup();
 }
 
+void EditorShell::drawAtlasChoices()
+{
+    static const char* const kSizes[] = { "256", "512", "1024", "2048" };
+    static const char* const kFormats[] = { "DXT1", "DXT5" };
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::Combo("Texture Size", &m_atlasSize, kSizes, 4);
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::Combo("DXT format", &m_atlasFormat, kFormats, 2);
+    ImGui::SetItemTooltip("The format the lightmaps were traced in. Another one gives no better picture.");
+}
+
 void EditorShell::drawLightmapsPopup()
 {
     if (m_openLightmaps)
@@ -1582,6 +1593,10 @@ void EditorShell::drawLightmapsPopup()
             ImGui::SameLine();
         ImGui::RadioButton(kQualities[i], &m_lightmapQuality, i);
     }
+    ImGui::SeparatorText("Atlas");
+    ImGui::BeginDisabled(!m_lightmapObjects);
+    drawAtlasChoices();
+    ImGui::EndDisabled();
     ImGui::SeparatorText("Resume options");
     const bool resumable = GetFileAttributesA("Logs/LightmapGeneration.log") != INVALID_FILE_ATTRIBUTES;
     ImGui::BeginDisabled(!resumable);
@@ -1604,10 +1619,10 @@ void EditorShell::drawLightmapsPopup()
                          : m_lightmapPrimary && m_lightmapSecondary ? "both" : m_lightmapPrimary ? "primary" : "secondary";
         if (m_lightmapObjects)
             what += std::string(what.empty() ? "" : "+") + (m_lightmapSelected ? "selected" : "objects");
-        const char* const options = m_lightmapNearest && resume ? "nearest+resume" : m_lightmapNearest ? "nearest"
-                                  : resume ? "resume" : "-";
+        const std::string options = std::to_string(256 << m_atlasSize) + (m_atlasFormat ? "+dxt5" : "")
+                                  + (m_lightmapNearest ? "+nearest" : "") + (resume ? "+resume" : "");
         char line[160];
-        std::snprintf(line, sizeof(line), "EditorLighting.lightmaps %d %s %s", m_lightmapQuality, what.c_str(), options);
+        std::snprintf(line, sizeof(line), "EditorLighting.lightmaps %d %s %s", m_lightmapQuality, what.c_str(), options.c_str());
         const ConsoleLineResult r = runConsoleLine(line);
         m_lightmapResult = r.output;
         logLine(r.failed ? LogLevel::Warning : LogLevel::Info, "lightmaps: %s", r.output.c_str());
@@ -1633,13 +1648,7 @@ void EditorShell::drawLightmapAtlasPopup()
     bool done = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     if (m_lightmapAtlas == AtlasChoices)
     {
-        static const char* const kSizes[] = { "256", "512", "1024", "2048" };
-        static const char* const kFormats[] = { "DXT1", "DXT5" };
-        ImGui::SetNextItemWidth(120.0f);
-        ImGui::Combo("Texture Size", &m_atlasSize, kSizes, 4);
-        ImGui::SetNextItemWidth(120.0f);
-        ImGui::Combo("DXT format", &m_atlasFormat, kFormats, 2);
-        ImGui::SetItemTooltip("The format the lightmaps were traced in. Another one gives no better picture.");
+        drawAtlasChoices();
         if (ImGui::Button("Generate"))
             m_lightmapAtlas = AtlasQuestion;
         ImGui::SameLine();

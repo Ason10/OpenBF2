@@ -267,7 +267,8 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
         return false;
     }
     const bool terrain = primary || surrounding;
-    bool nearest = false, resume = false;
+    bool nearest = false, resume = false, dxt5 = false;
+    int atlasSize = 2048;
     for (size_t start = 0; options != "-" && start <= options.size();)
     {
         size_t end = options.find('+', start);
@@ -278,9 +279,13 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
             nearest = true;
         else if (option == "resume")
             resume = true;
+        else if (option == "dxt5")
+            dxt5 = true;
+        else if (option == "256" || option == "512" || option == "1024" || option == "2048")
+            atlasSize = std::atoi(option.c_str());
         else
         {
-            result = "the options are - or nearest, resume, nearest+resume";
+            result = "the options are - or nearest, resume, dxt5 and the atlas size 256, 512, 1024 or 2048, joined by +";
             return false;
         }
         start = end + 1;
@@ -339,7 +344,7 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
     if (objects || selected)
     {
         std::string objectSummary;
-        if (!traceObjectLightmaps(quality, selected, objectSummary))
+        if (!traceObjectLightmaps(quality, selected, atlasSize, dxt5, objectSummary))
         {
             result = (summary.empty() ? std::string() : summary + "; ") + objectSummary;
             return false;
@@ -468,6 +473,29 @@ std::string oldAtlasPages(const std::string& levelDir)
 
 } // namespace
 
+namespace
+{
+
+// Packs the `count` lightmaps of the staged folder. The packer leaves out what is larger than a page and says nothing, so
+// its list is counted.
+bool packStagedLightmaps(const std::string& root, const std::string& folder, size_t count, int size, bool dxt5, std::string& error)
+{
+    {
+        StagingRedirect redirect(root);
+        runConsoleLine("StaticMeshRenderer.packLightMapFiles " + folder + "/ .dds " + std::to_string(size) + (dxt5 ? " 1" : " 0"));
+    }
+    std::string index, ignored;
+    std::vector<AtlasEntry> packed;
+    if (ObjectLibrary::readTextFile(root + "/" + folder + "/LightmapAtlas.tai", index, ignored)
+        && parseAtlasIndex(index, packed, ignored) && packed.size() == count)
+        return true;
+    error = std::to_string(packed.size()) + " of " + std::to_string(count) + " object lightmaps fit into pages of "
+          + std::to_string(size) + " pixels";
+    return false;
+}
+
+} // namespace
+
 bool EditSession::stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root,
                                        int& unpacked, int& kept, std::map<std::string, std::string>& lost,
                                        std::string& error)
@@ -575,18 +603,10 @@ bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string
         result = "the lightmap atlas NOT packed: the level has no object lightmaps";
         return false;
     }
+    const size_t count = names.size();
+    if (!packStagedLightmaps(root, folder, count, size, dxt5, error))
     {
-        StagingRedirect redirect(root);
-        runConsoleLine("StaticMeshRenderer.packLightMapFiles " + folder + "/ .dds " + std::to_string(size) + (dxt5 ? " 1" : " 0"));
-    }
-    // The packer leaves out what is larger than a page and says nothing, so its list is counted.
-    std::string index;
-    std::vector<AtlasEntry> packed;
-    if (!ObjectLibrary::readTextFile(root + "/" + folder + "/LightmapAtlas.tai", index, error)
-        || !parseAtlasIndex(index, packed, error) || packed.size() != names.size())
-    {
-        result = "the lightmap atlas NOT packed: " + std::to_string(packed.size()) + " of " + std::to_string(names.size())
-               + " object lightmaps fit into pages of " + std::to_string(size) + " pixels";
+        result = "the lightmap atlas NOT packed: " + error;
         return false;
     }
     names.clear();
@@ -601,14 +621,14 @@ bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string
         result = "the lightmap atlas was packed, but not copied into the level: " + error;
         return false;
     }
-    result = "packed " + std::to_string(packed.size()) + " object lightmaps into " + std::to_string(files.size() - 1)
+    result = "packed " + std::to_string(count) + " object lightmaps into " + std::to_string(files.size() - 1)
            + " atlas pages, " + std::to_string(written) + " files written (written now: not an undoable edit)"
            + oldAtlasPages(levelDir);
     logLine(LogLevel::Info, "lighting: %s", result.c_str());
     return true;
 }
 
-bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::string& result)
+bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, std::string& result)
 {
     std::string levelDir, levelPath;
     if (!lightingLevel(levelDir, levelPath, result))
@@ -690,15 +710,17 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
                 return false;
             }
         }
-        // The atlas the game reads, packed from every lightmap in the folder.
-        const ConsoleLineResult r = runConsoleLine("StaticMeshRenderer.loadAllLightMapFilesDLL " + folder + "/ .dds");
-        if (r.failed || r.output != "1")
-            atlas = "the atlas NOT packed ('" + r.output + "')";
     }
+    // The atlas the game reads, packed from every lightmap in the folder.
+    std::vector<std::string> names;
+    listFolderFiles(root + "/" + folder, std::string(), names);
+    const bool packed = packStagedLightmaps(root, folder, names.size(), atlasSize, dxt5, error);
+    if (!packed)
+        atlas = "the atlas NOT packed, the level keeps its old one (" + error + ")";
     const unsigned long seconds = static_cast<unsigned long>((GetTickCount() - start) / 1000);
     // The level gets the atlas (Lightmaps/Objects) and the lightmaps this trace wrote (Editor/Lightmaps/Objects: the
     // packer leaves the Editor folder out of the game's archives).
-    std::vector<std::string> names;
+    names.clear();
     listFolderFiles(root + "/" + folder, std::string(), names);
     std::vector<std::pair<std::string, std::string> > files;
     int lightmaps = 0, pages = 0;
@@ -710,6 +732,8 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
             low[k] = static_cast<char>(std::tolower(static_cast<unsigned char>(low[k])));
         if (low.compare(0, 13, "lightmapatlas") == 0)
         {
+            if (!packed)
+                continue;
             files.push_back(std::make_pair(path, "Lightmaps/Objects/" + names[i]));
             pages += low.size() > 4 && low.compare(low.size() - 4, 4, ".dds") == 0 ? 1 : 0;
             continue;
@@ -728,8 +752,6 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
                  "bf2editor/LightmapSamples*.zip at Objects, or a mod's loose Objects folder holds them)";
         return false;
     }
-    if (atlas.empty() && pages == 0)
-        atlas = "the atlas NOT packed (no page written)";
     if (atlas.empty())
     {
         char text[96];

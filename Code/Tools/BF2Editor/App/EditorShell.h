@@ -209,6 +209,7 @@ private:
     // Compile > Generate lightmaps: the retail lightmap dialog's terrain options, then EditorLighting.lightmaps.
     void drawLightmapsPopup();
     void drawLightmapAtlasPopup();
+    void drawAtlasChoices();
     // The Light menu (the retail host's light presets and the sun from the camera), and its save popup.
     void drawLightMenu();
     void drawLightPresetPopup();
