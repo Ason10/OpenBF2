@@ -195,6 +195,32 @@ bool EditSession::writeFilesNow(const std::string& label, const std::vector<std:
     return true;
 }
 
+bool EditSession::hasLevelFile(const char* pattern) const
+{
+    if (!m_document)
+        return false;
+    WIN32_FIND_DATAA found;
+    const HANDLE search = FindFirstFileA((m_document->levelDirectory() + pattern).c_str(), &found);
+    if (search != INVALID_HANDLE_VALUE)
+        FindClose(search);
+    return search != INVALID_HANDLE_VALUE;
+}
+
+void EditSession::planLightmapNotice(SavePlan& plan, bool objectsChanged)
+{
+    const bool objects = objectsChanged && hasLevelFile("Lightmaps/Objects/*.dds");
+    const bool ground = m_terrain.changedSinceSave() && hasLevelFile("Lightmaps/*.dds");
+    if (!objects && !ground)
+        return;
+    const SavePlan* const planned = &plan;
+    plan.part("lightmaps").onReport([planned, objects, ground](const SavePart&) {
+        if (planned->anyRefused())
+            return std::string();
+        return std::string("the generated lightmaps do not match the ")
+               + (objects && ground ? "objects and the terrain" : objects ? "objects" : "terrain") + " any more";
+    });
+}
+
 void EditSession::warnOfOtherEditor(SavePlan& plan) const
 {
     if (!m_document || !otherEditorRuns(m_document->levelDirectory()))

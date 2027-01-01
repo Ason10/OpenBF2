@@ -427,6 +427,7 @@ public:
     // The height a free move sets an object down on at (x, z): the terrain or the water, or another object's
     // top when snapping onto objects is on (the selection itself left out). False off the terrain.
     bool snapSurface(float x, float z, float& height) const;
+    bool hasLightmaps() const { return hasLevelFile("Lightmaps/*.dds") || hasLevelFile("Lightmaps/Objects/*.dds"); }
 
     // View overlays
     // What the view draws besides the level: the gameplay markers by kind, the lines from spawn points and
@@ -1316,6 +1317,9 @@ private:
     bool planLevelSave(SavePlan& plan, bool everything, std::string& error);
     // A planned level save written; its answer to `result`.
     bool writeLevelSave(SavePlan& plan, bool everything, std::string& result);
+    // Says, in the save's answer, that the level's lightmaps no longer match what the save changed.
+    void planLightmapNotice(SavePlan& plan, bool objectsChanged);
+    bool hasLevelFile(const char* pattern) const;
     // A warning on the plan when another editor has the level open.
     void warnOfOtherEditor(SavePlan& plan) const;
     // A plan written with the level's backup (`label` names what wrote it in the backup); `result` gets the parts'

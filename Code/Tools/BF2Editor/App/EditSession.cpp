@@ -1163,6 +1163,11 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     if (m_hudDocument)
         m_hudDocument->planSave(plan);
     m_document->planLoadLines(plan, true);
+    bool objectsChanged = false;
+    for (size_t f = 0; f < report.files.size(); ++f)
+        objectsChanged = objectsChanged || (_stricmp(m_document->fileName(f).c_str(), "StaticObjects.con") == 0
+                                            && (report.files[f].moved || report.files[f].added || report.files[f].deleted));
+    planLightmapNotice(plan, objectsChanged);
     // Every part written: the history's saved point is now.
     plan.part("history").onWritten([this, planned]() {
         if (!planned->anyRefused())

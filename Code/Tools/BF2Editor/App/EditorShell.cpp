@@ -1556,6 +1556,9 @@ void EditorShell::drawLightmapsPopup()
                        "Lightmaps/ - the ring patches' into Editor/Lightmaps/ -, and the static objects', lit by "
                        "Editor/ObjectLight.con, into Lightmaps/Objects/ with their atlas. The editor is busy until the "
                        "trace ends.");
+    if (m_session && m_session->hasLightmaps())
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "This level has lightmaps. They are replaced, and the new ones still "
+                                                             "differ from the original editor's.");
     ImGui::SeparatorText("Lightmap generation");
     ImGui::Checkbox("Trace terrain", &m_lightmapTerrain);
     ImGui::Checkbox("Trace objects", &m_lightmapObjects);
