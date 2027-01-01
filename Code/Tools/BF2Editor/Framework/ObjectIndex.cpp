@@ -189,7 +189,7 @@ bool ObjectIndex::makes(const std::string& name) const
     return m_byName.count(lowered(name)) != 0;
 }
 
-bool ObjectIndex::makesObject(const std::string& name) const
+bool ObjectIndex::makes(Kind kind, const std::string& name) const
 {
     indexNames();
     const std::string wanted = lowered(name);
@@ -198,7 +198,7 @@ bool ObjectIndex::makesObject(const std::string& name) const
     {
         const std::vector<Made>& made = m_scripts.find(makers->second[i])->second.made;
         for (size_t m = 0; m < made.size(); ++m)
-            if (made[m].kind == ObjectTemplate && lowered(made[m].name) == wanted)
+            if (made[m].kind == kind && lowered(made[m].name) == wanted)
                 return true;
     }
     return false;

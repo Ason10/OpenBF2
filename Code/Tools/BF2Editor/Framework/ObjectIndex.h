@@ -79,9 +79,9 @@ public:
     // In the order of the full load, by path without regard to case.
     typedef std::map<std::string, Script> Scripts;      // by lower-case path
     const Scripts& scripts() const { return m_scripts; }
-    // Whether a script makes something of that name, or an object.
+    // Whether a script makes something of that name, or one of that kind.
     bool makes(const std::string& name) const;
-    bool makesObject(const std::string& name) const;
+    bool makes(Kind kind, const std::string& name) const;
     // The scripts that make or change the name; empty for a name nothing makes.
     std::vector<std::string> scriptsOf(const std::string& name) const;
     // All scripts needed for these names, in the order of the full load. Names nothing makes go to `unknown`.

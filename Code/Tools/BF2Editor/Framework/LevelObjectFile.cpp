@@ -304,6 +304,13 @@ static bool startsEditorBlock(const std::string& line)
     return compact == "ifv_arg1==" + lowered(kEditorWord);
 }
 
+static bool endsBlock(const std::string& line)
+{
+    std::string word;
+    std::istringstream(lowered(line)) >> word;
+    return word == "endif" || word == "else" || word == "elseif";
+}
+
 bool endsForEditor(const std::string& script)
 {
     std::istringstream lines(script);
@@ -386,7 +393,7 @@ void LevelObjectFile::parse(const std::string& text)
         std::string rest;
         if (startsEditorBlock(m_lines[i].text))
             editorOnly = true;
-        else if (editorOnly && lowered(trimmed(m_lines[i].text)) == "endif")
+        else if (editorOnly && endsBlock(m_lines[i].text))
             editorOnly = false;
         if (!startsWithCommand(m_lines[i].text, "Object.create", rest) || rest.empty())
             continue;

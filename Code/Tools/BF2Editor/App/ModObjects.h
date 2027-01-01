@@ -45,6 +45,8 @@ void loadGameplayObjects(const std::string& levelPath);
 // Once the level is open: loads the mod's objects and meshes that the engine looked for before anything named them, and logs
 // those that cannot be loaded. One looked for later is logged at once.
 void loadMissedObjects();
+// Whether that loaded the object: the open level looked for it in vain, so nothing of it is placed.
+bool loadedTooLate(const std::string& name);
 // Gives the mod's objects back what the open level's scripts changed.
 void undoLevelChanges();
 // The first change of a level's scripts to the mod's objects that cannot be undone, "<template>.<method> in <script>"; "" for

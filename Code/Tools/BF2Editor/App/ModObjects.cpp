@@ -544,6 +544,7 @@ int g_access = 0;                           // the console's when no script runs
 std::set<std::string, NoCaseStringCompare> g_missed;
 std::vector<std::string> g_waiting;         // looked for while a level opens, known, and not loaded: loadMissedObjects() takes them
 bool g_levelOpen = false;
+std::set<std::string, NoCaseStringCompare> g_loadedLate;    // those of them that are loaded now: the level went without them
 std::vector<std::string> g_early;           // looked for while scripts of the mod load, maybe before the one that makes it
 
 std::string missedMeshes()
@@ -561,6 +562,11 @@ void reportNotLoaded(const std::string& name)
             g_index->scriptsOf(name)[0].c_str());
 }
 
+void reportLoadedLate(const std::string& name)
+{
+    logLine(LogLevel::Info, "mod: %s was looked for before anything named it, and is loaded now", name.c_str());
+}
+
 void templateMissing(const std::string& name)
 {
     if (world::editorLoadsMod)
@@ -568,7 +574,7 @@ void templateMissing(const std::string& name)
         g_early.push_back(name);
         return;
     }
-    const bool known = g_index->makesObject(name);
+    const bool known = g_index->makes(ObjectIndex::ObjectTemplate, name);
     if (known && !g_levelOpen)
         g_waiting.push_back(name);
     else if (g_missed.insert(name).second)
@@ -691,25 +697,34 @@ void loadMissedObjects()
     if (!g_index)
         return;
     g_levelOpen = true;
+    g_loadedLate.clear();
     std::vector<std::string> objects;
     objects.swap(g_waiting);
     std::vector<std::string> meshes;
     std::istringstream missed(missedMeshes());
     for (std::string name; std::getline(missed, name); )
-        if (g_index->makes(name))
+        if (g_index->makes(ObjectIndex::Geometry, name))
             meshes.push_back(name);
     std::vector<std::string> names(objects);
     names.insert(names.end(), meshes.begin(), meshes.end());
     for (size_t i = 0; i < names.size(); ++i)
-    {
         loadModObject(names[i]);
-        logLine(LogLevel::Info, "mod: %s was looked for before anything named it, and is loaded now", names[i].c_str());
-    }
     for (size_t i = 0; i < objects.size(); ++i)
-        world::objectTemplateManager->getTemplate(objects[i]);      // templateMissing() reports what still fails
+        if (world::objectTemplateManager->getTemplate(objects[i]))      // templateMissing() reports what still fails
+        {
+            g_loadedLate.insert(objects[i]);
+            reportLoadedLate(objects[i]);
+        }
     for (size_t i = 0; i < meshes.size(); ++i)
-        if (!geometries().getTemplate(meshes[i]))
+        if (geometries().getTemplate(meshes[i]))
+            reportLoadedLate(meshes[i]);
+        else
             reportNotLoaded(meshes[i]);
+}
+
+bool loadedTooLate(const std::string& name)
+{
+    return g_loadedLate.count(name) != 0;
 }
 
 bool updateObjectList()

@@ -632,7 +632,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             if (!file.ids[r])
                 ++unbound[name];
             if (!file.ids[r] && !name.empty() && !file.objects.editorOnly(r)
-                && !dice::hfe::world::objectTemplateManager->getTemplate(name))
+                && (loadedTooLate(name) || !dice::hfe::world::objectTemplateManager->getTemplate(name)))
                 ++m_missingTemplates[name];
         }
         std::vector<std::pair<int, std::string> > ranked;

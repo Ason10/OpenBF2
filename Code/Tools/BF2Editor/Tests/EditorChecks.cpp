@@ -599,6 +599,11 @@ void checkLevelObjectFile()
     blocks.parse("Object.create a\nif v_arg1 == BF2Editor\nrem b\nObject.create b\nendIf\nif v_arg1 == host\nObject.create c\nendIf\n");
     CHECK(blocks.recordCount() == 3 && !blocks.editorOnly(0) && blocks.editorOnly(1) && !blocks.editorOnly(2));
 
+    // What follows its else or elseIf runs in the game.
+    blocks.parse("if v_arg1 == BF2Editor\nObject.create a\nelseIf v_arg1 == host\nObject.create b\nendIf\n"
+                 "if v_arg1 == BF2Editor\r\nObject.create c\r\n  else\r\nObject.create d\r\nendIf\r\n");
+    CHECK(blocks.recordCount() == 4 && blocks.editorOnly(0) && !blocks.editorOnly(1) && blocks.editorOnly(2) && !blocks.editorOnly(3));
+
     // A script that says at once that it is not for an editor; later or not at all, it runs on.
     CHECK(endsForEditor("rem x\r\n\r\nif v_arg1 == BF2Editor\r\n\treturn\r\nendIf\r\nsound.a 1\r\n"));
     CHECK(!endsForEditor("sound.a 1\nif v_arg1 == BF2Editor\nreturn\nendIf\n"));
@@ -2527,7 +2532,9 @@ void checkObjectIndex()
     CHECK(unknown.size() == 1 && unknown[0] == "plane");
     CHECK(index.scriptsOf("shell").size() == 2 && index.scriptsOf("plane").empty());
     CHECK(index.needed(std::vector<std::string>(1, "bush"), 0).size() == 2);      // the far mesh, which no script names
-    CHECK(index.makes("Bush_LOD") && !index.makesObject("bush_lod") && index.makesObject("BUSH") && !index.makes("plane"));
+    CHECK(index.makes("Bush_LOD") && !index.makes("plane"));
+    CHECK(!index.makes(ObjectIndex::ObjectTemplate, "bush_lod") && index.makes(ObjectIndex::ObjectTemplate, "BUSH"));
+    CHECK(!index.makes(ObjectIndex::Geometry, "car") && index.makes(ObjectIndex::Geometry, "BUSH"));
     CHECK(index.neededByScripts(std::set<std::string>(&scripts[0], &scripts[0] + 3)) == scripts);
     CHECK(index.scripts().find("objects/vehicles/tank.con")->second.words.size() == 1);
 
