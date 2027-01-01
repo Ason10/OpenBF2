@@ -201,9 +201,7 @@ bool EditSession::captureMinimap(int resolution, std::string& result)
     // that pass does not run and the whole square is drawn; they are put back after.
     dice::hfe::geom::LightManager* const lights =
         dice::hfe::classManager ? dice::hfe::geom::asLightManager(dice::hfe::classManager->getSingleton(std::string("LightManager"))) : 0;
-    std::string textures, unset;
-    levelSetting("textureSuffix", textures, unset);
-    const LevelTextureSet own(textures);
+    const LevelTextureSet own(ownTextureSet());
     const bool shadows = lights && lights->getShadowUpdatesEnabled();
     if (shadows)
         lights->setShadowUpdatesEnabled(false);
@@ -836,9 +834,7 @@ bool EditSession::generateEnvMaps(std::string& result)
             return false;
         }
     }
-    std::string textures, unset;
-    levelSetting("textureSuffix", textures, unset);
-    const LevelTextureSet own(textures);
+    const LevelTextureSet own(ownTextureSet());
     // The retail editor's pictures have no undergrowth.
     const std::string undergrowth = engineLine("undergrowth.enabled");
     engineLine("undergrowth.enabled 0");

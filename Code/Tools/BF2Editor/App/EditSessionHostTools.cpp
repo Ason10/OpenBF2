@@ -945,18 +945,27 @@ std::vector<std::string> EditSession::levelFolders() const
     return names;
 }
 
+// The texture set a level's Init.con names, inside its game branch or outside every block.
+static std::string textureSetOf(const LevelSettingsFile& init)
+{
+    std::string value;
+    if (!init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::GameBranch, value))
+        init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::Always, value);
+    value.erase(std::remove(value.begin(), value.end(), '"'), value.end());
+    return lowerText(value);
+}
+
+std::string EditSession::ownTextureSet() const
+{
+    const LevelSettingsFile* const init = m_document ? m_document->settingsFile("Init.con") : 0;
+    return init ? textureSetOf(*init) : std::string();
+}
+
 const std::vector<std::string>& EditSession::textureSets()
 {
     if (m_textureSetsListed)
         return m_textureSets;
     m_textureSetsListed = true;
-    const auto setOf = [](const LevelSettingsFile& init) {
-        std::string value;
-        if (!init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::GameBranch, value))
-            init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::Always, value);
-        value.erase(std::remove(value.begin(), value.end(), '"'), value.end());
-        return lowerText(value);
-    };
     std::set<std::string> named, used;
     for (const std::string& level : levelFolders())
     {
@@ -967,7 +976,7 @@ const std::vector<std::string>& EditSession::textureSets()
             continue;
         LevelSettingsFile init;
         init.parse(text);
-        const std::string set = setOf(init);
+        const std::string set = textureSetOf(init);
         if (!set.empty())
             named.insert(set);
     }
@@ -984,9 +993,9 @@ const std::vector<std::string>& EditSession::textureSets()
                 used.insert(set);
         }
     }
-    std::string own, ignored;
-    if (levelSetting("textureSuffix", own, ignored) && !own.empty())
-        used.insert(lowerText(own));
+    const std::string own = ownTextureSet();
+    if (!own.empty())
+        used.insert(own);
     m_textureSets.assign(used.begin(), used.end());
     return m_textureSets;
 }

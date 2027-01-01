@@ -481,6 +481,8 @@ public:
     const std::vector<std::string>& textureSets();
     // The view with another texture set, "default" for none. The level keeps its own.
     bool showTextureSet(const std::string& name, std::string& result);
+    // The open level's own, in lower case, "" for none.
+    std::string ownTextureSet() const;
     static std::string shownTextureSet();
     static void drawTextureSet(const std::string& name);    // "" for none
     std::string overlayList() const;
