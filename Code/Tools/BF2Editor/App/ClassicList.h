@@ -35,6 +35,8 @@ public:
 
     // Scrolls just far enough to show the last row.
     void scrollHere();
+    // Scrolls the last row to the top, as far as the rows below it allow.
+    void scrollToTop();
 
     // Whether the last row's name was clicked, and whether the row is an item (it is not while scrolled out of view).
     bool clicked() const { return m_clicked; }

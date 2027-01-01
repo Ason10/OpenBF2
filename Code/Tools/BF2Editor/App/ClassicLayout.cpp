@@ -503,6 +503,7 @@ void ClassicLayout::openSectionOf(LevelTool tool)
         m_sections["Paint"] = false;
         m_sections["Roads"] = road;
         m_sections["Layers"] = m_sections["Layers"] || road;
+        m_showRoads = road;     // on a map with many entries the Roads tree is far down
     }
     m_sections[kLevelTools[static_cast<int>(tool)].section] = true;
 }
@@ -1114,7 +1115,11 @@ void ClassicLayout::roadTree(EditSession& session, ClassicList& list)
     m_showRoad = false;
     if (show)
         list.openNext();
-    if (list.branch("Roads", "Roads", Icon::Dot, false, true, true))
+    const bool open = list.branch("Roads", "Roads", Icon::Dot, false, true, true);
+    if (m_showRoads)
+        list.scrollToTop();
+    m_showRoads = false;
+    if (open)
     {
         // By template, as the original groups them.
         const std::vector<std::string> names = roads.roadNames();

@@ -228,6 +228,11 @@ void ClassicList::scrollHere()
         ImGui::SetScrollY(ImGui::GetScrollY() + (m_next - bottom));
 }
 
+void ClassicList::scrollToTop()
+{
+    ImGui::SetScrollY(ImGui::GetScrollY() + (m_top - ImGui::GetWindowPos().y));
+}
+
 bool ClassicList::value()
 {
     if (!m_visible)

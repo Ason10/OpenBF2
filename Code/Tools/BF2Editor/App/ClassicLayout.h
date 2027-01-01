@@ -243,6 +243,7 @@ private:
     std::string  m_modeFilter;              // "" for every one
     std::string  m_playersFilter;
     bool         m_showRoad = false;        // open the Roads tree at the active spline's road
+    bool         m_showRoads = false;       // scroll Resources to the Roads tree
     unsigned     m_seenObject = 0;
     float        m_menuPoint[3] = {};       // where the 3D view's menu was opened
     bool         m_menuOnGround = false;    // there is something there
