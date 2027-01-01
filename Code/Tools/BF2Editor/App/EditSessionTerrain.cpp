@@ -807,7 +807,11 @@ void EditSession::planLowDetailTexture(SavePlan& plan)
     else
         part.add(path, m_editableTerrain.lowDetailTexture());
     part.onWritten([this]() { m_editableTerrain.markLowDetailTextureSaved(); });
-    part.onReport([](const SavePart&) { return std::string("low detail texture saved (lowdetailtexture.dds)"); });
+    const bool removed = m_editableTerrain.lowDetailTexture().empty();
+    part.onReport([removed](const SavePart&) {
+        return std::string(removed ? "low detail texture removed (lowdetailtexture.dds)"
+                                   : "low detail texture saved (lowdetailtexture.dds)");
+    });
 }
 
 SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted, SavePart* properties)
