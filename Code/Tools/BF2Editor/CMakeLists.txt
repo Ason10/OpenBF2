@@ -160,6 +160,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/ClassicList.h"
     "${BF2_EDITOR_ROOT}/App/ClassicMenus.cpp"
     "${BF2_EDITOR_ROOT}/App/ClassicTweaker.cpp"
+    "${BF2_EDITOR_ROOT}/App/ColorDialog.cpp"
+    "${BF2_EDITOR_ROOT}/App/ColorDialog.h"
     "${BF2_EDITOR_ROOT}/App/RetailIcons.cpp"
     "${BF2_EDITOR_ROOT}/App/RetailIcons.h"
     "${BF2_EDITOR_ROOT}/App/EditorWindow.cpp"

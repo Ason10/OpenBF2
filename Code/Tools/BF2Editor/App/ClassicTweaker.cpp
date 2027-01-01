@@ -6,6 +6,7 @@
 #include "App/ClassicLayout.h"
 
 #include "App/ClassicList.h"
+#include "App/ColorDialog.h"
 #include "App/EditSession.h"
 #include "App/EditableTerrain.h"
 #include "App/LevelDocument.h"
@@ -23,12 +24,6 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"     // GetActiveID
-
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <commdlg.h>
 
 #include <algorithm>
 #include <cctype>
@@ -127,32 +122,14 @@ bool textCell(const std::string& value, float width, std::string& typed)
 // A colour's swatch, which opens Windows' own colour dialog as the original did; true when a colour was chosen there.
 bool colorCell(const std::string& value, float scale, std::string& typed)
 {
-    static COLORREF custom[16] = {};
     const std::vector<std::string> parts = numbersOf(value);
-    int color[3] = { 0, 0, 0 };
-    for (size_t i = 0; i < 3 && i < parts.size(); ++i)
-        color[i] = std::min(std::max(static_cast<int>(std::atof(parts[i].c_str()) * 255.0 / scale + 0.5), 0), 255);
-    const ImVec4 shown(color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1.0f);
+    const DialogColor color = dialogColor(parts, scale);
+    const ImVec4 shown(color.parts[0] / 255.0f, color.parts[1] / 255.0f, color.parts[2] / 255.0f, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
     const bool pressed = ImGui::ColorButton("##color", shown, ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_NoTooltip,
                                             ImVec2(15.0f, 15.0f));
     ImGui::PopStyleVar();
-    if (!pressed)
-        return false;
-    CHOOSECOLORA dialog = {};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.hwndOwner = static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandleRaw);
-    dialog.rgbResult = RGB(color[0], color[1], color[2]);
-    dialog.lpCustColors = custom;
-    dialog.Flags = CC_FULLOPEN | CC_RGBINIT;
-    if (!ChooseColorA(&dialog) || dialog.rgbResult == RGB(color[0], color[1], color[2]))
-        return false;
-    const float part = scale / 255.0f;
-    char text[96];
-    std::snprintf(text, sizeof(text), "%.4g/%.4g/%.4g", GetRValue(dialog.rgbResult) * part,
-                  GetGValue(dialog.rgbResult) * part, GetBValue(dialog.rgbResult) * part);
-    typed = text;
-    return true;
+    return pressed && chooseColor(ImGui::GetMainViewport()->PlatformHandleRaw, parts, scale, typed);
 }
 
 // The list: groups of rows, a name and a value to a row.

@@ -1544,7 +1544,9 @@ void SessionPanels::drawLevelSettings(EditSession& session)
             readNumbers(value, numbers);
             const float scale = spec.kind == SettingKind::Color255 ? 255.0f : 1.0f;
             float colour[3] = { numbers[0] / scale, numbers[1] / scale, numbers[2] / scale };
-            ImGui::ColorEdit3(spec.label, colour, ImGuiColorEditFlags_Float);
+            // A light may be brighter than white.
+            ImGui::ColorEdit3(spec.label, colour, ImGuiColorEditFlags_Float
+                                                      | (spec.kind == SettingKind::Color ? ImGuiColorEditFlags_HDR : 0));
             if (ImGui::IsItemDeactivatedAfterEdit())
             {
                 for (int k = 0; k < 3; ++k)
