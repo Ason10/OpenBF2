@@ -2422,7 +2422,7 @@ void EditableTerrain::loadGround(const std::string& levelPath, const std::vector
         if (!missing.empty())
             notApplied += (notApplied.empty() ? "" : "; ") + std::string("layer ") + std::to_string(it->first) + ": " + missing;
     }
-    m_editable->setLodSwitchDistance(m_ground.misc.lodSwitchDistance);
+    applyGroundMisc(m_editable, m_ground.misc);
     logLine(LogLevel::Info, "terrain: ground properties from %s: %u layer%s%s%s", m_groundSource.c_str(),
             static_cast<unsigned>(m_ground.layers.size()), m_ground.layers.size() == 1 ? "" : "s",
             notApplied.empty() ? "" : ", not applied: ", notApplied.c_str());
@@ -2522,11 +2522,10 @@ bool EditableTerrain::setGround(int layer, const std::string& name, const std::s
             result = error;
             return false;
         }
-        m_editable->setLodSwitchDistance(m_ground.misc.lodSwitchDistance);
+        applyGroundMisc(m_editable, m_ground.misc);
         std::string now;
         m_ground.getMisc(name, now);
-        result = name + " " + now + (lowered(name) == "lodswitchdistance" ? std::string()
-                 : std::string(" (kept in GroundProperties.con: the renderer's far tiling has no host interface)"));
+        result = name + " " + now;
         return true;
     }
     if (!m_ground.setLayer(layer, name, value, error))

@@ -394,8 +394,8 @@ EditorGround.layers | set <layer> <property> <value> | misc <property> <value> |
               <value> is the replay. Layer properties: detailTexture, colorTexture, color <r/g/b>,
               material, topTiling, sideTiling <x/y>, yOffset, planeMap <0|1>, colorTiling <x/y>,
               lowDetailType, envMap <0|1>; misc, or layer -1: farTopTilingHi, farTopTilingLow,
-              farSideTiling <x/y>, farYOffset, lodSwitchDistance. The far settings are written to
-              the file but not yet applied to the renderer. Painting colour from a
+              farSideTiling <x/y>, farYOffset, lodSwitchDistance. farTopTilingLow shows at low terrain
+              quality, farTopTilingHi at the others. Painting colour from a
               layer's texture, and erasing colour, need the layer's colour texture. lowDetailType: 0
               none, 1 red, 2 blue of the low-detail map. Added: when no layer has a low-detail type
               (the compiled terrain holds none, and no stock level ships the file), the open recovers

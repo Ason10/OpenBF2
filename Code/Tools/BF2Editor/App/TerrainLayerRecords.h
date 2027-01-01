@@ -19,10 +19,13 @@ namespace bf2editor
 {
 
 struct GroundLayer;
+struct GroundMisc;
 
 // Applies `settings` to `layer` (0..5). Answers what it could not apply (empty when all was): a material the engine does
 // not know leaves the layer with material 0.
 std::string applyGroundLayer(dice::hfe::geom::ITerrainEditable* editable, int layer, const GroundLayer& settings);
+// Applies the far tiling and the LOD switch distance, which every layer shares.
+void applyGroundMisc(dice::hfe::geom::ITerrainEditable* editable, const GroundMisc& settings);
 
 } // namespace bf2editor
 

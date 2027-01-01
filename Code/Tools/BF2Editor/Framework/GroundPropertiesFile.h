@@ -29,13 +29,13 @@ struct GroundLayer
     bool operator==(const GroundLayer& other) const;
 };
 
-struct GroundMisc
+struct GroundMisc   // starts with the renderer's defaults, for a file without the line
 {
-    float farTopTilingHi    = 0.0f;
-    float farTopTilingLow   = 0.0f;
-    float farSideTiling[2]  = { 0.0f, 0.0f };
+    float farTopTilingHi    = 16.0f;
+    float farTopTilingLow   = 32.0f;
+    float farSideTiling[2]  = { 2.0f, 2.0f };
     float farYOffset        = 0.0f;
-    float lodSwitchDistance = 0.0f;
+    float lodSwitchDistance = 75.0f;
     bool operator==(const GroundMisc& other) const;
 };
 

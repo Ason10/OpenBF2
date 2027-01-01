@@ -177,7 +177,6 @@ void drawGroundProperties(EditSession& session, const EditableTerrain& editable)
         groundPair(session, -1, "farSideTiling", "Far side tiling", m.farSideTiling);
         groundNumber(session, -1, "farYOffset", "Far Y offset", m.farYOffset);
         groundNumber(session, -1, "lodSwitchDistance", "LOD switch distance", m.lodSwitchDistance);
-        ImGui::TextDisabled("The far settings are kept in the file; the renderer takes them from Terrain.con.");
         ImGui::TreePop();
     }
 }
