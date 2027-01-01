@@ -655,6 +655,8 @@ public:
     bool levelSetting(const std::string& key, std::string& value, std::string& error) const;
     bool setLevelSetting(const std::string& key, const std::string& value, std::string& result);
     bool applyLevelSetting(const std::string& key, const std::string& value, std::string& error);
+    // Whether the engine can be asked for the setting, or given it: without a sun light its own sun commands crash.
+    static bool engineHasSetting(const SettingSpec& spec);
     bool unsetLevelSetting(const std::string& key, std::string& error);
     bool listLevelSettings(const std::string& group, std::string& result);
     bool spawnCameraFromView(std::string& result);

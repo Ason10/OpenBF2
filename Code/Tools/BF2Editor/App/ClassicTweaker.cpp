@@ -869,7 +869,7 @@ void ClassicLayout::tweakSetting(EditSession& session, List& grid, const char* l
     const bool known = session.levelSetting(spec.key, value, ignored) && !value.empty();
     if (!known && kind != Kind::Check)
         kind = Kind::Text;
-    if (!known && spec.live)
+    if (!known && spec.live && EditSession::engineHasSetting(spec))
     {
         const ConsoleLineResult now = runConsoleLine(spec.command);
         value = now.failed ? std::string() : now.output;

@@ -45,6 +45,7 @@ struct SettingSpec
     int                       components;   // Numbers: how many
     bool                      live;         // run in the engine when it changes
     const char*               alsoSets = 0; // the engine's value that the command sets besides its own, or 0
+    bool                      ofSun = false; // a value of the sun light, which Sky.con's Lightmanager.init makes
 };
 
 const std::vector<SettingSpec>& levelSettingSpecs();
