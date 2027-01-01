@@ -528,6 +528,8 @@ public:
     // is a line of the template and does not change.
     bool renameLevelTemplate(const std::string& from, const std::string& to, std::string& result);
     bool applyTemplateRename(const std::string& from, const std::string& to, std::string& error);
+    // The spawners and spawn points whose names go on from the control point's.
+    std::vector<std::string> namedAfter(const std::string& controlPoint) const;
     // Whether `name` can be an effect area's linked effect: the client's AmbientEffectArea constructor
     // stops the game on anything but a Bundle or EffectBundle template.
     static bool validEffectContainer(const std::string& name, std::string& error);

@@ -80,32 +80,87 @@ bool EditSession::renameLevelTemplate(const std::string& from, const std::string
                             : "the engine compares template names without case: a rename must change more than the case";
         return false;
     }
-    size_t otherFile = 0;
-    std::string otherClass;
-    if (m_document->templateFile(to, otherFile, otherClass) || m_removedTemplates.count(lowerName(to)))
-    {
-        result = "a template named '" + to + "' is in the level files already";
-        return false;
-    }
-    // The engine keeps every template it loaded; only one a rename of this session left behind, of the
-    // same class, can take the name back.
-    IObjectTemplate* existing =
-        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(to) : 0;
-    if (existing && (!m_renamedAway.count(lowerName(to)) || _stricmp(className(existing->getClassID()).c_str(), cls.c_str()) != 0))
-    {
-        result = "the engine has a template named '" + to + "' already (" + className(existing->getClassID())
-               + "); choose another name";
-        return false;
-    }
+    // A control point's spawners and spawn points are named after it, and follow it as in the retail editor.
+    std::vector<std::string> renamed(1, from);
+    if (_stricmp(cls.c_str(), "ControlPoint") == 0)
+        for (const std::string& follower : namedAfter(from))
+            renamed.push_back(follower);
     HistoryEntry entry;
     entry.label = "Rename " + from + " to " + to;
-    entry.doScript = "EditorGameplay.applyRename " + from + " " + to + "\n";
-    entry.undoScript = "EditorGameplay.applyRename " + to + " " + from + "\n";
+    if (renamed.size() > 1)
+        entry.label += " and " + std::to_string(renamed.size() - 1) + " named after it";
+    for (const std::string& name : renamed)
+    {
+        const std::string wanted = to + name.substr(from.size());
+        size_t otherFile = 0;
+        std::string otherClass;
+        if (m_document->templateFile(wanted, otherFile, otherClass) || m_removedTemplates.count(lowerName(wanted)))
+        {
+            result = "a template named '" + wanted + "' is in the level files already";
+            return false;
+        }
+        // The engine keeps every template it loaded; only one a rename of this session left behind, of the
+        // same class, can take the name back.
+        m_document->templateFile(name, file, cls);
+        IObjectTemplate* existing =
+            dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(wanted) : 0;
+        if (existing && (!m_renamedAway.count(lowerName(wanted)) || _stricmp(className(existing->getClassID()).c_str(), cls.c_str()) != 0))
+        {
+            result = "the engine has a template named '" + wanted + "' already (" + className(existing->getClassID())
+                   + "); choose another name";
+            return false;
+        }
+        entry.doScript += "EditorGameplay.applyRename " + name + " " + wanted + "\n";
+        entry.undoScript = "EditorGameplay.applyRename " + wanted + " " + name + "\n" + entry.undoScript;
+    }
     if (!m_history.execute(entry, result))
+    {
+        // All of them or none: those renamed before the one that failed get their names back.
+        std::string error;
+        for (const std::string& name : renamed)
+            if (m_document->templateFile(to + name.substr(from.size()), file, cls)
+                && !applyTemplateRename(to + name.substr(from.size()), name, error))
+                logLine(LogLevel::Warning, "rename: %s", error.c_str());
         return false;
+    }
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
     result = entry.label;
     return true;
+}
+
+std::vector<std::string> EditSession::namedAfter(const std::string& controlPoint) const
+{
+    // Each level file's templates with objects, by class.
+    std::map<std::string, std::string> names;
+    std::vector<std::string> controlPoints;
+    for (size_t f = 0; f < m_document->fileCount(); ++f)
+    {
+        const LevelObjectFile& objects = m_document->objects(f);
+        for (size_t r = 0; r < objects.recordCount(); ++r)
+        {
+            const std::string& name = objects.placement(r).templateName;
+            size_t file = 0;
+            std::string cls;
+            if (objects.isDeleted(r) || !m_document->templateFile(name, file, cls))
+                continue;
+            if (_stricmp(cls.c_str(), "ControlPoint") == 0)
+                controlPoints.push_back(lowerName(name));
+            else if (_stricmp(cls.c_str(), "ObjectSpawner") == 0 || _stricmp(cls.c_str(), "SpawnPoint") == 0)
+                names[lowerName(name)] = name;
+        }
+    }
+    std::vector<std::string> found;
+    for (const std::pair<const std::string, std::string>& name : names)
+    {
+        // The longest control point's name that the name goes on from is its own.
+        std::string own;
+        for (const std::string& point : controlPoints)
+            if (point.size() > own.size() && name.first.compare(0, point.size() + 1, point + "_") == 0)
+                own = point;
+        if (own == lowerName(controlPoint))
+            found.push_back(name.second);
+    }
+    return found;
 }
 
 bool EditSession::applyTemplateRename(const std::string& from, const std::string& to, std::string& error)
