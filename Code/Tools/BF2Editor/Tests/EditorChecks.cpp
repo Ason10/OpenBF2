@@ -5748,6 +5748,14 @@ void checkSavePlan()
     CHECK(twice.plans(level + "/Twice.con") && !twice.plans(level + "/thrice.con"));
     CHECK(writeSavePlan(twice, policy, written) && written.error.empty() && written.written.size() == 1
           && written.written[0] == level + "/twice.con" && read(level + "/twice.con") == "two");
+    // A file planned in other letters keeps its name.
+    SavePlan spelled;
+    spelled.part("x").add(level + "/Twice.con", "three");
+    WIN32_FIND_DATAA found;
+    CHECK(writeSavePlan(spelled, policy, written) && read(level + "/twice.con") == "three");
+    const HANDLE search = FindFirstFileA((level + "/twice.con").c_str(), &found);
+    CHECK(search != INVALID_HANDLE_VALUE && std::strcmp(found.cFileName, "twice.con") == 0);
+    FindClose(search);
     removeCheckTree(root);
 }
 

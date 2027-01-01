@@ -127,6 +127,17 @@ std::string folderOf(const std::string& path)
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
 
+// The path of a file that exists with the file's name spelled as it is on disk: a replaced file keeps its name.
+std::string spelledAsOnDisk(const std::string& path)
+{
+    WIN32_FIND_DATAA found;
+    const HANDLE search = FindFirstFileA(path.c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE)
+        return path;
+    FindClose(search);
+    return path.substr(0, path.find_last_of("/\\") + 1) + found.cFileName;
+}
+
 void removeTree(const std::string& path)
 {
     WIN32_FIND_DATAA found;
@@ -488,6 +499,8 @@ bool writeSavePlan(SavePlan& plan, const SaveBackupPolicy& policy, SaveWriteResu
             item.file = &part.files()[i];
             item.target = item.file->target;
             item.existed = isFile(item.target);
+            if (item.existed)
+                item.target = spelledAsOnDisk(item.target);
             items.push_back(item);
             keys.push_back(key);
         }
