@@ -1789,6 +1789,8 @@ std::string modRemoveDescription(const std::string& which, const std::string& fi
 std::string viewRecord(const std::string& path) { return hostToolAction("record", path); }
 std::string viewStopRecording() { return hostToolAction("stopRecord", ""); }
 std::string viewRecording() { return hostToolAction("recordStatus", ""); }
+std::string viewTextureSets() { return hostToolAction("textureSets", ""); }
+std::string viewTextureSet(const std::string& name) { return hostToolAction("textureSet", name); }
 std::string viewOverlayLinks() { return hostToolAction("overlayLinks", ""); }
 std::string viewOverlay(const std::string& name, const std::string& value) { return hostToolAction("overlay", name + " " + value); }
 std::string helpDocumentsList() { return hostToolAction("helpDocuments", ""); }
@@ -3041,6 +3043,8 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(pauseUpdate, viewPauseUpdate, std::string, g_vie
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(levelViewDistance, viewLevelViewDistance, std::string, g_viewHandler != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(wireframe, viewWireframe, std::string, g_viewHandler != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(overlays, viewOverlays, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(textureSets, viewTextureSets, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(textureSet, viewTextureSet, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(record, viewRecord, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(stopRecording, viewStopRecording, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(recording, viewRecording, std::string, g_commands != 0, kEditorConsoleTag)

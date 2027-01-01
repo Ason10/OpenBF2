@@ -9,9 +9,11 @@
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
 #include "App/ViewRecorder.h"
+#include "Framework/ArchiveRewrite.h"
 #include "Framework/EditorLog.h"
 #include "Framework/HelpDocuments.h"
 #include "Framework/LevelEditorDefs.h"
+#include "Framework/LevelSettingsFile.h"
 #include "Framework/ObjectLibrary.h"
 
 #include "Core/Ids.h"
@@ -19,6 +21,7 @@
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectSpawner.h"
 #include "Game/Objects/IObjectTemplate.h"
+#include "IO/File/FileManager.h"
 #include "Physics/Material.h"
 #include "Physics/MaterialManager.h"
 #include "Scene/Object/ObjectManager.h"
@@ -30,6 +33,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <list>
 #include <map>
 #include <set>
 #include <sstream>
@@ -807,6 +811,16 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         }
         return setOverlay(argument.substr(0, blank), argument.substr(argument.find_first_not_of(' ', blank)), result);
     }
+    if (action == "textureSets")
+    {
+        const std::vector<std::string>& sets = textureSets();
+        result = "default";
+        for (size_t i = 0; i < sets.size(); ++i)
+            result += ", " + sets[i];
+        return true;
+    }
+    if (action == "textureSet")
+        return showTextureSet(argument, result);
     if (action == "helpDocuments" || action == "helpOpen")
     {
         const std::vector<HelpDocument> documents = helpDocuments(kHelpFolder);
@@ -874,23 +888,7 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return pasteCombatArea(argument, result);
     if (action == "levels" || action == "open")
     {
-        const std::string levels = m_modFolder + "/Levels";
-        std::vector<std::string> names;
-        WIN32_FIND_DATAA found;
-        HANDLE h = FindFirstFileA((levels + "/*").c_str(), &found);
-        if (h != INVALID_HANDLE_VALUE)
-        {
-            do
-            {
-                const std::string name = found.cFileName;
-                if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && name != "." && name != ".."
-                    && (GetFileAttributesA((levels + "/" + name + "/server.zip").c_str()) != INVALID_FILE_ATTRIBUTES
-                        || GetFileAttributesA((levels + "/" + name + "/Init.con").c_str()) != INVALID_FILE_ATTRIBUTES))
-                    names.push_back(name);
-            } while (FindNextFileA(h, &found));
-            FindClose(h);
-        }
-        std::sort(names.begin(), names.end());
+        const std::vector<std::string> names = levelFolders();
         if (action == "levels")
         {
             result.clear();
@@ -924,6 +922,94 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
     }
     result = "no such tool '" + action + "'";
     return false;
+}
+
+std::vector<std::string> EditSession::levelFolders() const
+{
+    const std::string levels = m_modFolder + "/Levels";
+    std::vector<std::string> names;
+    WIN32_FIND_DATAA found;
+    HANDLE h = FindFirstFileA((levels + "/*").c_str(), &found);
+    if (h == INVALID_HANDLE_VALUE)
+        return names;
+    do
+    {
+        const std::string name = found.cFileName;
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && name != "." && name != ".."
+            && (GetFileAttributesA((levels + "/" + name + "/server.zip").c_str()) != INVALID_FILE_ATTRIBUTES
+                || GetFileAttributesA((levels + "/" + name + "/Init.con").c_str()) != INVALID_FILE_ATTRIBUTES))
+            names.push_back(name);
+    } while (FindNextFileA(h, &found));
+    FindClose(h);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+const std::vector<std::string>& EditSession::textureSets()
+{
+    if (m_textureSetsListed)
+        return m_textureSets;
+    m_textureSetsListed = true;
+    const auto setOf = [](const LevelSettingsFile& init) {
+        std::string value;
+        if (!init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::GameBranch, value))
+            init.value("texturemanager.customTextureSuffix", "", LevelSettingsFile::Always, value);
+        value.erase(std::remove(value.begin(), value.end(), '"'), value.end());
+        return lowerText(value);
+    };
+    std::set<std::string> named, used;
+    for (const std::string& level : levelFolders())
+    {
+        const std::string folder = m_modFolder + "/Levels/" + level;
+        std::string text, error;
+        if (!ObjectLibrary::readTextFile(folder + "/Init.con", text, error)
+            && !readArchiveEntry(folder + "/server.zip", "Init.con", text, error))
+            continue;
+        LevelSettingsFile init;
+        init.parse(text);
+        const std::string set = setOf(init);
+        if (!set.empty())
+            named.insert(set);
+    }
+    std::list<dice::hfe::io::FileInfo> files;
+    if (dice::hfe::io::fileManager)
+        dice::hfe::io::fileManager->findFiles("Objects/", true, files);
+    for (const dice::hfe::io::FileInfo& file : files)
+    {
+        const std::string name = lowerText(file.name);
+        for (const std::string& set : named)
+        {
+            const std::string end = "_" + set + ".dds";
+            if (name.size() > end.size() && name.compare(name.size() - end.size(), end.size(), end) == 0)
+                used.insert(set);
+        }
+    }
+    std::string own, ignored;
+    if (levelSetting("textureSuffix", own, ignored) && !own.empty())
+        used.insert(lowerText(own));
+    m_textureSets.assign(used.begin(), used.end());
+    return m_textureSets;
+}
+
+std::string EditSession::shownTextureSet()
+{
+    return lowerText(runConsoleLine("texturemanager.customTextureSuffix").output);
+}
+
+bool EditSession::showTextureSet(const std::string& name, std::string& result)
+{
+    const std::string wanted = lowerText(name);
+    const bool none = wanted == "default";
+    const std::vector<std::string>& sets = textureSets();
+    if (!none && std::find(sets.begin(), sets.end(), wanted) == sets.end())
+    {
+        result = "no texture set '" + name + "' (EditorView.textureSets lists them)";
+        return false;
+    }
+    runConsoleLine("texturemanager.customTextureSuffix \"" + (none ? std::string() : wanted) + "\"");
+    runConsoleLine("texturemanager.updateCustomTextures");
+    result = "the view shows the texture set " + wanted + "; the level keeps its own";
+    return true;
 }
 
 } // namespace bf2editor

@@ -20,6 +20,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"     // MenuItemEx, BeginMenuEx: the room on the left; RenderCheckMark
 
+#include <cctype>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -238,7 +239,20 @@ void ClassicLayout::renderMenu()
         m_shell.m_wireframe = !m_shell.m_wireframe;
     ImGui::SetItemTooltip("The whole world drawn as lines, not only the objects.");
     unavailable("Object Color Mode");
-    unavailable("Object Custom Texture Mode");
+    if (submenu("Object Custom Texture Mode", s != 0))
+    {
+        const std::string shown = EditSession::shownTextureSet();
+        if (item("Default", "", shown.empty()))
+            run("EditorView.textureSet default", "view");
+        for (const std::string& set : s->textureSets())
+        {
+            std::string label = set;
+            label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+            if (item(label.c_str(), "", shown == set))
+                run("EditorView.textureSet " + set, "view");
+        }
+        ImGui::EndMenu();
+    }
     ImGui::Separator();
 
     static const EditSession::OverlayOptions kNone;

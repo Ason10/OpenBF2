@@ -144,6 +144,10 @@ EditorView.overlay captureRoutes <0 off | 1 one route | 2 every route> | capture
              Flags, places and numbers are those of Editor/GamePlayObjects.con, of the active layer when it is
              visible, else of the visible layer with the most players)
 
+EditorView.textureSets | textureSet <default | name>
+             (the view with another set of textures, such as woodland: those the mod's levels name and its objects have
+             textures for. Nothing is saved; the level's own is EditorLevelSettings' textureSuffix)
+
 EditorView.overlay collisionMeshes <0 off | 1 decal | 2 physic | 3 soldier | 4 AI> |
              collisionDistance <0 200 m | 1 500 m | 2 1000 m | 3 all>
              (the collision meshes of the objects near the camera, coloured by material. 200 m is the retail

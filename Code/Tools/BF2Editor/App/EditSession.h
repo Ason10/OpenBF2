@@ -477,6 +477,11 @@ public:
     };
     const OverlayOptions& overlays() const { return m_overlays; }
     bool setOverlay(const std::string& name, const std::string& value, std::string& result);
+    // The texture sets to choose from: those the mod's levels name and its objects have textures for, and the level's own.
+    const std::vector<std::string>& textureSets();
+    // The view with another texture set, "default" for none. The level keeps its own.
+    bool showTextureSet(const std::string& name, std::string& result);
+    static std::string shownTextureSet();
     std::string overlayList() const;
     // Each spawn point's and spawner's line to its control point (its template's setControlPointId, or
     // the spawner object's), and each control point's radius (its template's); read from the level files
@@ -1566,6 +1571,9 @@ private:
     bool mayRelaunch(const std::string& level, std::string& result) const;
     std::string m_relaunchMode;         // the layer a relaunch opens; "" for none
     std::string m_relaunchLevel;        // the level it opens; "" for the open one
+    std::vector<std::string> levelFolders() const;      // the names of the mod's levels, sorted
+    bool                     m_textureSetsListed = false;
+    std::vector<std::string> m_textureSets;
     std::string m_modFolder;            // "mods/<mod>"
     std::string m_relaunchMod;          // the mod it opens; "" for the open one
     int         m_relaunchSize;
