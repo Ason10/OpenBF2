@@ -44,6 +44,16 @@ std::string engineLine(const std::string& line)
     return answer.substr(begin, answer.find_last_not_of(" \t\r\n") - begin + 1);
 }
 
+// A trace's light blockers: listed anew for each, as objects change between two traces.
+struct LightBlockers
+{
+    LightBlockers() { forget(); }
+    ~LightBlockers() { forget(); }
+
+private:
+    static void forget() { runConsoleLine("lightmapGeneration.forgetBlockers"); }
+};
+
 bool fileThere(const std::string& path)
 {
     return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -277,6 +287,7 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
             return false;
         }
     }
+    const LightBlockers blockers;
     std::string summary;
     if (terrain && !traceTerrainLightmaps(quality, primary, surrounding, nearest, resume, levelDir, levelPath, summary))
     {

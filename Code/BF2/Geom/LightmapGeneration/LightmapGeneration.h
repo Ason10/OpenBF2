@@ -337,6 +337,13 @@ static_assert(offsetof(LightmapGeneration, m_waterSunIntensity) == 0x148, "+0x14
 static_assert(sizeof(LightmapGeneration) == 0x14C, "the creator allocates 0x14C - see 0x100A870F");
 #endif
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The editor's traces.
+// Drops the list of objects that block light: the next trace makes it again from the level as it is then. To be called
+// before an object of the last trace is destroyed.
+void forgetLightBlockers();
+#endif
+
 // The singleton the creator makes; the terrain sampler's lightmap writer reads its format.
 extern LightmapGeneration* g_LightmapGeneration;
 

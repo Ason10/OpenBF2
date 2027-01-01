@@ -1177,6 +1177,20 @@ void createLightmapGenerationSingleton()
         ::renddx9abi::HostString("LightmapGeneration"), g_LightmapGeneration);  // ClassManager +0x50
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void forgetLightBlockers()
+{
+    LightmapGeneration* const generator = g_LightmapGeneration;
+    if (!generator || !generator->m_occluderTree)
+        return;
+    generator->m_occluderTree->~OccluderNode();
+    ::renddx9abi::engineFree(generator->m_occluderTree);
+    generator->m_occluderTree = 0;
+    generator->m_occluders.clear();
+    generator->m_occluderList.clear();
+}
+#endif
+
 // The registration is left in place, as shipped.
 void destroyLightmapGenerationSingleton()
 {
