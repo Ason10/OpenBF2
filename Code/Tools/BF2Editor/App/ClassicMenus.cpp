@@ -979,6 +979,14 @@ void ClassicLayout::viewportMenu()
     }
 
     spawnerEntries(*s, controlPoints);
+    if (EditSession::propertiesOf(EditSession::object(s->selection().primary())).isTarget)
+    {
+        if (item("Set Secondary POSITION"))
+            run("EditorSelection.setProperty absolutePositionSecondary here", "triggerables");
+        if (item("Set Secondary ROTATION"))
+            run("EditorSelection.setProperty rotationSecondary here", "triggerables");
+        ImGui::Separator();
+    }
 
     if (submenu("Duplicate Layer"))
     {

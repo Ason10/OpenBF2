@@ -75,9 +75,13 @@ struct ObjectProperties
     bool generateLightmap;
     bool isSpawner;
     int  controlPointId;
+    bool isTarget;              // a triggerable target: its movement ends at the two below
+    dice::hfe::Vec3 positionSecondary;
+    dice::hfe::Vec3 rotationSecondary;
     ObjectProperties()
         : group(0), disableChildren(false), notInAI(false), isOvergrowth(false), lightSourceMask(0),
-          hasLightmapFlag(false), generateLightmap(false), isSpawner(false), controlPointId(-1)
+          hasLightmapFlag(false), generateLightmap(false), isSpawner(false), controlPointId(-1),
+          isTarget(false), positionSecondary(dice::hfe::Vec3()), rotationSecondary(dice::hfe::Vec3())
     {
     }
 };
@@ -406,6 +410,8 @@ public:
     bool setCameraSpeed(float metresPerSecond, std::string& result);
     bool cameraInfo(std::string& result);
     bool setSelectionProperty(const std::string& name, const std::string& value, std::string& result);
+    // Where the movement of the selected triggerable targets ends: "x/y/z", or "here" for where they stand now.
+    bool setSecondPlace(bool rotation, const std::string& value, std::string& result);
 
     // Markers (phase C)
     // Objects of these template classes have no geometry to see or click, so the view draws a marker
@@ -521,6 +527,8 @@ public:
     bool createEffectArea(const std::string& name, const std::string& effect, const dice::hfe::Vec3& position,
                           std::string& result);
     bool createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result);
+    // The switches whose lines name this moving part.
+    std::vector<std::string> switchesOf(const std::string& target) const;
     // A template a level file defines renamed, with its objects (App/EditSessionRename.cpp): the user's
     // edit, one undoable entry whose scripts are the replay both ways. The objects are made again from
     // the new template where they stood, with their properties, and every older id follows them
@@ -1406,6 +1414,7 @@ private:
     // A new record of a gameplay class: host-only where the file has no records of the class to follow
     // (spawners, control points), and no zero rotation for a control point (the stock layers write none).
     static void setGameplayFlags(const std::string& className, ObjectPlacement& placement);
+    static void relistTriggerables();
     // The area may be edited and saved: the gameplay layer is open, the name is one, the area exists
     // (when `mustExist`; `current` is then filled) and its block is one the editor writes.
     bool combatAreaEditable(const std::string& name, bool mustExist, LevelObjectFile::CombatAreaData& current,

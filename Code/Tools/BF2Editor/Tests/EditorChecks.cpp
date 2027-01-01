@@ -571,6 +571,36 @@ void checkLevelObjectFile()
     expected.replace(expected.find("Object.layer 1"), 14, "Object.layer 4");
     CHECK(file.render() == expected);
 
+    // A triggerable target's second place: changed in its own lines, in the file's order and indentation.
+    const std::string target = "\trem [TriggerableTarget Object: gate]\r\n\tObject.create gate\r\n\tObject.name gate\r\n"
+                               "\tObject.absolutePosition 630.879/29.3562/-15.4623\r\n"
+                               "\tObject.absolutePositionSecondary 621.378/29.1815/-9.97744\r\n"
+                               "\tObject.rotation 120/0/0\r\n\tObject.rotationSecondary 0/0/0\r\n\tObject.layer 1\r\n";
+    LevelObjectFile targets;
+    targets.parse(target);
+    p = placementOf(targets, 0);
+    CHECK(p.positionSecondary[0] == 621.378f && p.rotation[0] == 120.0f && p.rotationSecondary[0] == 0.0f
+          && targets.render() == target);
+    p.positionSecondary[0] = 620.5f;
+    p.rotationSecondary[0] = 90.0f;
+    targets.setPlacement(0, p);
+    std::string moved = target;
+    moved.replace(moved.find("621.378/29.1815/-9.97744"), 24, "620.500/29.181/-9.977");
+    moved.replace(moved.find("Secondary 0/0/0"), 15, "Secondary 90.0/0.0/0.0");
+    CHECK(targets.render() == moved);
+
+    // A switch has one line for each of its targets.
+    const std::string gate = "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.events 1\r\n"
+                             "ObjectTemplate.addTriggerableTarget left\r\nObjectTemplate.addTriggerableTarget right\r\n";
+    LevelObjectFile switches;
+    switches.parse(gate);
+    switches.setTemplateValue("gate", "addTriggerableTarget", "right");
+    CHECK(switches.render() == gate);
+    switches.setTemplateValue("gate", "addTriggerableTarget", "top");
+    switches.setTemplateValue("gate", "addTriggerableTarget left", std::string());
+    CHECK(switches.render() == "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.events 1\r\n"
+                               "ObjectTemplate.addTriggerableTarget right\r\nObjectTemplate.addTriggerableTarget top\r\n");
+
     // A new record goes last, in the retail form; a deleted one leaves with its separator.
     ObjectPlacement added;
     added.templateName = "delta";

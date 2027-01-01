@@ -65,6 +65,12 @@ public:
     bool gameplayFile(size_t& file) const;
     // AmbientObjects.con, where triggers and effect areas are made; false when it is not open.
     bool ambientFile(size_t& file) const;
+    // Triggerables.con, where triggerable objects are made; false when it or TriggerableTemplates.con is not open.
+    bool triggerablesFile(size_t& file) const;
+    // The file that defines the templates of this file's objects, and the other way round: the file itself but for the two
+    // of the triggerable objects.
+    size_t templatesOf(size_t file) const { return m_triggerables && file == m_triggerables ? file + 1 : file; }
+    size_t recordsOf(size_t file) const { return m_triggerables && file == m_triggerables + 1 ? file - 1 : file; }
     // The level's gameplay layers on disk (GameModes/<mode>/<size>/GamePlayObjects.con), the mode as its
     // folder is spelled, sorted.
     std::vector<std::pair<std::string, int> > layersOnDisk() const;
@@ -184,6 +190,8 @@ private:
         bool            isOvergrowth;
         int             lightSourceMask;
         int             controlPointId;     // a spawner's; -1 for other objects
+        dice::hfe::Vec3 positionSecondary;  // a triggerable target's
+        dice::hfe::Vec3 rotationSecondary;
     };
     static Snapshot snapshotOf(dice::hfe::world::IObject* object);
     struct File
@@ -215,6 +223,7 @@ private:
     bool                           m_open;
     std::string                    m_levelDirectory;
     std::vector<File>              m_files;
+    size_t                         m_triggerables;      // Triggerables.con, its templates' file right after it; 0 for none
     std::map<unsigned, RecordRef>  m_recordById;
     std::map<std::string, int>     m_missingTemplates;
     std::vector<std::string>       m_modeFilesLeft;

@@ -64,6 +64,12 @@ bool EditSession::renameLevelTemplate(const std::string& from, const std::string
                + "' (the Objects tree's templates are the object editor's, WP7)";
         return false;
     }
+    if (_stricmp(cls.c_str(), "Triggerable") == 0 || _stricmp(cls.c_str(), "TriggerableTarget") == 0)
+    {
+        result = "'" + from + "' is a triggerable object: its name stands in both of its files, in the switches that use it and "
+                 "in its sounds, and this editor does not rename those yet: refused";
+        return false;
+    }
     if (m_document->objects(file).isTemplateDeleted(from))
     {
         result = "'" + from + "' went with its last object";

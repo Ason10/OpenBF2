@@ -129,6 +129,7 @@ int removeGameModeObjects(const std::string& path, const std::function<void(cons
 
 LevelDocument::LevelDocument()
     : m_open(false)
+    , m_triggerables(0)
 {
 }
 
@@ -145,6 +146,8 @@ LevelDocument::Snapshot LevelDocument::snapshotOf(IObject* object)
     snapshot.isOvergrowth = p.isOvergrowth;
     snapshot.lightSourceMask = p.lightSourceMask;
     snapshot.controlPointId = p.controlPointId;
+    snapshot.positionSecondary = p.positionSecondary;
+    snapshot.rotationSecondary = p.rotationSecondary;
     return snapshot;
 }
 
@@ -195,6 +198,12 @@ bool LevelDocument::ambientFile(size_t& file) const
         }
     }
     return false;
+}
+
+bool LevelDocument::triggerablesFile(size_t& file) const
+{
+    file = m_triggerables;
+    return file != 0;
 }
 
 std::vector<std::pair<std::string, int> > LevelDocument::layersOnDisk() const
@@ -451,6 +460,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
 {
     m_open = false;
     m_files.clear();
+    m_triggerables = 0;
     m_settings.clear();
     m_recordById.clear();
     m_snapshot.clear();
@@ -496,6 +506,14 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     std::string warning;
     if (!openFile("AmbientObjects.con", false, warning))
         logLine(LogLevel::Warning, "document: %s", warning.c_str());
+    // The triggerable objects, in two files.
+    if (openFile("Triggerables.con", false, warning))
+    {
+        if (openFile("TriggerableTemplates.con", false, warning))
+            m_triggerables = m_files.size() - 2;
+        else
+            logLine(LogLevel::Warning, "document: %s", warning.c_str());
+    }
     // The gameplay objects: the retail layer model's editor file when it holds (E14), else the loaded game-mode file.
     bool editorFile = false;
     if (layers && !gameMode.empty() && layerSize > 0)
@@ -666,8 +684,8 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             logLine(LogLevel::Info, "document: %s: records with no loaded object: %s%s", file.name.c_str(),
                     names.c_str(), ranked.size() > 8 ? ", ..." : "");
     }
-    // What is left in the scene is in no file the editor writes: the other files Init.con runs, in their order, and the
-    // triggerable objects the engine loads by itself.
+    // What is left in the scene is in no file the editor writes: the other files Init.con runs, in their order, and a
+    // Triggerables.con it cannot write back unchanged.
     std::string initFile, initText, line;
     if (onDisk(m_levelDirectory + "Init.con", initFile))
         readWhole(initFile, initText);
@@ -873,7 +891,9 @@ bool LevelDocument::changedSinceOpen(unsigned id) const
         || now.disableChildren != then.disableChildren || now.notInAI != then.notInAI
         || now.generateLightmap != then.generateLightmap
         || now.isOvergrowth != then.isOvergrowth || now.lightSourceMask != then.lightSourceMask
-        || now.controlPointId != then.controlPointId;
+        || now.controlPointId != then.controlPointId
+        || std::memcmp(&now.positionSecondary, &then.positionSecondary, sizeof(now.positionSecondary)) != 0
+        || std::memcmp(&now.rotationSecondary, &then.rotationSecondary, sizeof(now.rotationSecondary)) != 0;
 }
 
 void LevelDocument::pullFromEngine()
@@ -925,6 +945,13 @@ void LevelDocument::pullFromEngine()
             // The record keeps its line where the flag cannot be read, as on an object without a loaded mesh.
             if (snapshot == m_snapshot.end() || p.generateLightmap != snapshot->second.generateLightmap)
                 placement.generateLightmap = p.generateLightmap;
+            if (p.isTarget)
+            {
+                const float position[3] = { p.positionSecondary.x, p.positionSecondary.y, p.positionSecondary.z };
+                const float rotation[3] = { p.rotationSecondary.x, p.rotationSecondary.y, p.rotationSecondary.z };
+                std::copy(position, position + 3, placement.positionSecondary);
+                std::copy(rotation, rotation + 3, placement.rotationSecondary);
+            }
             // A spawner's control point, written unless it is -1 (ObjectSpawner::makeScript's rule).
             if (p.isSpawner)
             {

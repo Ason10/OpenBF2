@@ -102,6 +102,8 @@ EditorClipboard.copy | cut | paste | pasteAt <x/y/z>
 
 EditorSelection.setProperty <group | disableChildren | notInAI | isOvergrowth | lightSourceMask |
                              controlPointId> <value>
+EditorSelection.setProperty <absolutePositionSecondary | rotationSecondary> <x/y/z | here>
+                (where the movement of a triggerable target ends; here is where it stands now)
 
 EditorSelection.groupNew | ungroup | selectGroup   (Object.group; the first two undoable)
 

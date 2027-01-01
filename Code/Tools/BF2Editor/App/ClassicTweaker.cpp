@@ -548,7 +548,10 @@ void ClassicLayout::tweakSelection(EditSession& session)
             const auto fixed = [&](const char* key, const std::string& value, Kind kind) { grid.row(key, value, kind, typed, true); };
             const auto secondary = [&](const char* key, const dice::hfe::Vec3& v) {
                 const float parts[3] = { v.x, v.y, v.z };
-                fixed(key, tripleText(parts), Kind::Numbers);
+                if (p.isTarget)
+                    property(key, tripleText(parts), Kind::Numbers);
+                else
+                    fixed(key, tripleText(parts), Kind::Numbers);
             };
             const unsigned flags = object->getFlags();
             // A spawner belongs to the control point its object names, not its template.

@@ -1147,7 +1147,7 @@ void SessionPanels::drawLevelTemplate(EditSession& session, LevelDocument& docum
         }
         if (shown.size() >= 2 && shown[0] == '"' && shown[shown.size() - 1] == '"')
             shown = shown.substr(1, shown.size() - 2);
-        if (_stricmp(line.property.c_str(), "modifiedByUser") == 0)
+        if (_stricmp(line.property.c_str(), "modifiedByUser") == 0 || (indexed && shown.empty()))
         {
             ImGui::TextDisabled("%s  %s", label.c_str(), shown.c_str());
             ImGui::PopID();

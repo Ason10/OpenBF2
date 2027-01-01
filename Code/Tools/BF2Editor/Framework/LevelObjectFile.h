@@ -23,6 +23,8 @@ struct ObjectPlacement
     std::string templateName;
     float       position[3];
     float       rotation[3];    // yaw / pitch / roll in degrees, as Object.rotation
+    float       positionSecondary[3];   // where a triggerable target's movement ends; no line is added for zeros
+    float       rotationSecondary[3];
     int         layer;
     bool        hasLayer;
     int         group;          // Object.group; 0 is not written
@@ -39,6 +41,7 @@ struct ObjectPlacement
     // left out even where the file writes zeros (control points: the stock layers give them none).
     bool        hostOnly;
     bool        omitZeroRotation;
+    bool        named;          // a new triggerable target's: the switches find it by its Object.name line
     // For a new record only: in an editor block of its own, for an object the game has no use for.
     bool        editorOnly;
     ObjectPlacement();
@@ -210,7 +213,9 @@ private:
     enum Slot
     {
         SlotPosition,
+        SlotPositionSecondary,
         SlotRotation,
+        SlotRotationSecondary,
         SlotControlPointId,
         SlotLayer,
         SlotGroup,

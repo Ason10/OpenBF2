@@ -206,10 +206,11 @@ ObjectPlacement::ObjectPlacement()
     , hasControlPointId(false)
     , hostOnly(false)
     , omitZeroRotation(false)
+    , named(false)
     , editorOnly(false)
 {
     for (int i = 0; i < 3; ++i)
-        position[i] = rotation[i] = 0.0f;
+        position[i] = rotation[i] = positionSecondary[i] = rotationSecondary[i] = 0.0f;
 }
 
 LevelObjectFile::CombatAreaData::CombatAreaData()
@@ -442,6 +443,16 @@ void LevelObjectFile::parse(const std::string& text)
                 if (triple[0] == 0.0f && triple[1] == 0.0f && triple[2] == 0.0f)
                     m_style.keepZeroRotation = true;
             }
+            else if (startsWithCommand(m_lines[j].text, "Object.absolutePositionSecondary", value) && parseTriple(value, triple))
+            {
+                record.slotLine[SlotPositionSecondary] = j;
+                std::copy(triple, triple + 3, record.loaded.positionSecondary);
+            }
+            else if (startsWithCommand(m_lines[j].text, "Object.rotationSecondary", value) && parseTriple(value, triple))
+            {
+                record.slotLine[SlotRotationSecondary] = j;
+                std::copy(triple, triple + 3, record.loaded.rotationSecondary);
+            }
             else if (startsWithCommand(m_lines[j].text, "Object.setControlPointId", value) && parseInteger(value, number))
             {
                 record.slotLine[SlotControlPointId] = j;
@@ -631,8 +642,8 @@ void LevelObjectFile::parse(const std::string& text)
 std::string LevelObjectFile::templateKey(const std::string& property, const std::string& value)
 {
     const std::string low = lowered(property);
-    // The indexed properties: the first word of the value is part of the key.
-    if (low == "setobjecttemplate" || low == "mapmaterial")
+    // The indexed properties: the first word of the value is part of the key. A triggerable has one line for each target.
+    if (low == "setobjecttemplate" || low == "mapmaterial" || low == "addtriggerabletarget")
     {
         const std::string first = value.substr(0, value.find_first_of(" \t"));
         return low + " " + first;
@@ -1018,6 +1029,11 @@ bool LevelObjectFile::slotDiffers(int slot, const ObjectPlacement& a, const Obje
     {
     case SlotPosition:
         return formatPosition(a.position, m_style.positionDecimals) != formatPosition(b.position, m_style.positionDecimals);
+    case SlotPositionSecondary:
+        return formatPosition(a.positionSecondary, m_style.positionDecimals) != formatPosition(b.positionSecondary, m_style.positionDecimals);
+    case SlotRotationSecondary:
+        // Not modulo 360: a target may turn all the way round.
+        return formatRotation(a.rotationSecondary, m_style.rotationDecimals) != formatRotation(b.rotationSecondary, m_style.rotationDecimals);
     case SlotRotation:
         for (int i = 0; i < 3; ++i)
             if (anglesDiffer(a.rotation[i], b.rotation[i], m_style.rotationDecimals))
@@ -1051,6 +1067,12 @@ std::string LevelObjectFile::slotText(int slot, const ObjectPlacement& p, bool l
     {
     case SlotPosition:
         return "Object.absolutePosition " + formatPosition(p.position, m_style.positionDecimals);
+    case SlotPositionSecondary:
+        return lineExists || !rotationPrintsAsZero(p.positionSecondary, m_style.positionDecimals)
+                   ? "Object.absolutePositionSecondary " + formatPosition(p.positionSecondary, m_style.positionDecimals) : std::string();
+    case SlotRotationSecondary:
+        return lineExists || !rotationPrintsAsZero(p.rotationSecondary, m_style.rotationDecimals)
+                   ? "Object.rotationSecondary " + formatRotation(p.rotationSecondary, m_style.rotationDecimals) : std::string();
     case SlotRotation:
     {
         // A zero rotation: a file that writes zeros keeps the record's rotation line, but no line is
@@ -1780,6 +1802,8 @@ void LevelObjectFile::renderNewRecord(const Record& record, const std::string& i
         appendLine(out, indent + (block ? "rem [" + block->className + ": " + p.templateName + "]"
                                         : "rem *** " + p.templateName + " ***"), m_crlf);
     appendLine(out, indent + "Object.create " + p.templateName, m_crlf);
+    if (p.named)
+        appendLine(out, indent + "Object.name " + p.templateName, m_crlf);
     for (int s = SlotPosition; s < SlotCount; ++s)
     {
         std::string text;

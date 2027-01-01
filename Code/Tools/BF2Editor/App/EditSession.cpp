@@ -23,6 +23,8 @@
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectSpawner.h"
 #include "Game/Objects/IObjectTemplate.h"
+#include "Game/Objects/Game/Triggerable.h"
+#include "Game/Objects/Game/TriggerableManager.h"
 #include "Game/GameLogic/CombatArea.h"
 #include "Game/GameLogic/CombatAreaManager.h"
 #include "Math/LocalBoundingBox.h"
@@ -368,6 +370,12 @@ ObjectProperties EditSession::propertiesOf(IObject* o)
         properties.isSpawner = true;
         properties.controlPointId = spawner->getControlPointId();
     }
+    properties.isTarget = o->getTemplate() && o->getTemplate()->getClassID() == dice::hfe::world::CID_TriggerableTargetTemplate;
+    if (properties.isTarget)
+    {
+        properties.positionSecondary = o->getAbsolutePositionSecondary();
+        properties.rotationSecondary = o->getRotationSecondary();
+    }
     return properties;
 }
 
@@ -384,6 +392,13 @@ std::string EditSession::propertiesScript(unsigned id, const ObjectProperties& p
     if (p.isSpawner)
     {
         std::snprintf(text, sizeof(text), "Object.setControlPointId %d\n", p.controlPointId);
+        script += text;
+    }
+    if (p.isTarget)
+    {
+        std::snprintf(text, sizeof(text), "Object.absolutePositionSecondary %.9g/%.9g/%.9g\nObject.rotationSecondary %.9g/%.9g/%.9g\n",
+                      p.positionSecondary.x, p.positionSecondary.y, p.positionSecondary.z,
+                      p.rotationSecondary.x, p.rotationSecondary.y, p.rotationSecondary.z);
         script += text;
     }
     return script;
@@ -1727,8 +1742,64 @@ bool EditSession::cameraInfo(std::string& result)
     return true;
 }
 
+bool EditSession::setSecondPlace(bool rotation, const std::string& value, std::string& result)
+{
+    float typed[3];
+    const bool here = _stricmp(value.c_str(), "here") == 0;
+    if (!here && !LevelObjectFile::parseTriple(value, typed))
+    {
+        result = "the value is x/y/z, or here";
+        return false;
+    }
+    HistoryEntry entry;
+    size_t targets = 0;
+    for (unsigned id : m_selection.ids())
+    {
+        IObject* const o = object(id);
+        LevelDocument::RecordRef record;
+        const ObjectProperties now = propertiesOf(o);
+        if (!now.isTarget || !m_document || !m_document->recordOf(id, record))
+            continue;
+        ++targets;
+        const Mat4& place = o->getAbsoluteTransformation();
+        const Vec3 wanted = !here ? makeVec3(typed[0], typed[1], typed[2])
+                          : rotation ? rotationOf(place) : makeVec3(place.m[12], place.m[13], place.m[14]);
+        const Vec3& old = rotation ? now.rotationSecondary : now.positionSecondary;
+        const auto line = [&](const Vec3& v) {
+            char text[160];
+            std::snprintf(text, sizeof(text), "EditorObject.activate %u\nObject.%s %.9g/%.9g/%.9g\n", id,
+                          rotation ? "rotationSecondary" : "absolutePositionSecondary", v.x, v.y, v.z);
+            return std::string(text);
+        };
+        if (line(wanted) == line(old))
+            continue;
+        entry.doScript += line(wanted);
+        entry.undoScript = line(old) + entry.undoScript;
+    }
+    if (!targets)
+    {
+        result = "nothing selected is a triggerable target of the level: refused";
+        return false;
+    }
+    if (entry.doScript.empty())
+    {
+        result = "the selection has that value already";
+        return true;
+    }
+    entry.label = std::string("Set the secondary ") + (rotation ? "rotation" : "position") + " of "
+                + (targets == 1 && m_selection.size() == 1 ? describe(m_selection.primary()) : std::to_string(targets) + " objects");
+    if (!m_history.execute(entry, result))
+        return false;
+    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    result = entry.label;
+    return true;
+}
+
 bool EditSession::setSelectionProperty(const std::string& name, const std::string& value, std::string& result)
 {
+    const bool secondRotation = _stricmp(name.c_str(), "rotationSecondary") == 0;
+    if (secondRotation || _stricmp(name.c_str(), "absolutePositionSecondary") == 0)
+        return setSecondPlace(secondRotation, value, result);
     // The console line each property is set by, and how its value reads.
     struct Property { const char* name; const char* command; bool flag; const char* label; };
     static const Property kProperties[] = {
@@ -1747,7 +1818,7 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
     if (!property)
     {
         result = "no property '" + name + "': group, disableChildren, notInAI, isOvergrowth, lightSourceMask, "
-                 "generateLightmap or controlPointId";
+                 "generateLightmap, controlPointId, absolutePositionSecondary or rotationSecondary";
         return false;
     }
     char* end = 0;
@@ -2037,7 +2108,7 @@ bool EditSession::recreateObject(unsigned originalId, const std::string& templat
         m_document->rebind(record, id);
         m_document->setRecordDeleted(record, false);
         // Its template, if it went with the object (a no-op for the Objects tree's templates).
-        m_document->setTemplateDeleted(record.file, templateName, false);
+        m_document->setTemplateDeleted(m_document->templatesOf(record.file), templateName, false);
     }
     else if (m_document && m_document->isOpen())
     {
@@ -2062,7 +2133,7 @@ bool EditSession::recreateObject(unsigned originalId, const std::string& templat
         ObjectPlacement placement = placementFor(templateName, transform, layer);
         setGameplayFlags(className, placement);
         placement.editorOnly = markerKind(object(id)) == MarkerEnvMap;
-        m_document->addRecord(file, id, placement);
+        m_document->addRecord(m_document->recordsOf(file), id, placement);
     }
     m_selection.set(id);
     return true;
@@ -2090,13 +2161,15 @@ bool EditSession::removeObject(unsigned id, std::string& error)
     // active object if it was this one. The editor's frame never drains it (only updateObjects does).
     doomed->forceDestroy();
     dice::hfe::world::objectManager->destroyObjects();
+    if (m_document->templatesOf(record.file) != record.file)
+        relistTriggerables();
     m_document->setRecordDeleted(record, true);
     // A template of the file's own goes with its last object, and is kept here so the object can be
     // made again after a save took the block out. The engine keeps the template until the level loads
     // again.
     size_t file = 0;
     std::string className;
-    if (m_document->templateFile(templateName, file, className) && file == record.file
+    if (m_document->templateFile(templateName, file, className) && file == m_document->templatesOf(record.file)
         && m_document->liveRecords(templateName) == 0)
     {
         RemovedTemplate removed;
@@ -2114,6 +2187,37 @@ bool EditSession::removeObject(unsigned id, std::string& error)
         return false;
     }
     return true;
+}
+
+std::vector<std::string> EditSession::switchesOf(const std::string& target) const
+{
+    std::vector<std::string> found;
+    size_t file = 0;
+    if (!m_document || !m_document->triggerablesFile(file))
+        return found;
+    const LevelObjectFile& templates = m_document->objects(m_document->templatesOf(file));
+    for (const std::string& name : templates.templateNamesOf("Triggerable"))
+        for (const LevelObjectFile::TemplateLine& line : templates.templateLines(name))
+            if (line.key == LevelObjectFile::templateKey("addTriggerableTarget", target))
+                found.push_back(name);
+    return found;
+}
+
+void EditSession::relistTriggerables()
+{
+    // The engine keeps a destroyed moving part in its list, as shipped, so the list is made again from what is left.
+    dice::hfe::world::TriggerableManager* const manager = dice::hfe::world::triggerableManager;
+    if (!manager || !dice::hfe::world::objectManager)
+        return;
+    manager->reset();
+    for (const std::pair<const unsigned int, IObject*>& root : dice::hfe::world::objectManager->getAllObjectsFromGrid())
+    {
+        const unsigned classId = root.second && root.second->getTemplate() ? root.second->getTemplate()->getClassID() : 0;
+        if (classId == dice::hfe::world::CID_TriggerableTemplate)
+            manager->addTriggerable(static_cast<dice::hfe::world::Triggerable*>(root.second));
+        else if (classId == dice::hfe::world::CID_TriggerableTargetTemplate)
+            manager->addTriggerableTarget(static_cast<dice::hfe::world::TriggerableTarget*>(root.second));
+    }
 }
 
 bool EditSession::deleteSelection(std::string& result)
@@ -2242,7 +2346,7 @@ bool EditSession::deletable(unsigned id, std::string& error) const
     const std::string& templateName = m_document->objects(record.file).placement(record.record).templateName;
     size_t file = 0;
     std::string className;
-    if (m_document->templateFile(templateName, file, className) && file == record.file)
+    if (m_document->templateFile(templateName, file, className) && file == m_document->templatesOf(record.file))
         return true;
     error = describe(id) + " belongs to " + m_document->fileName(record.file) + ", which does not define its template "
           + templateName + "; only objects whose template their file defines are deleted from it: refused";
