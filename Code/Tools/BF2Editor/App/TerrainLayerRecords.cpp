@@ -48,4 +48,17 @@ std::string applyGroundLayer(dice::hfe::geom::ITerrainEditable* editable, int la
     return settings.material.empty() ? std::string() : std::string("the material");
 }
 
+void applyGroundMisc(dice::hfe::geom::ITerrainEditable* editable, const GroundMisc& settings)
+{
+    editable->setLodSwitchDistance(settings.lodSwitchDistance);
+    const unsigned int kIID_ITerrain = 820004u;
+    dice::hfe::geom::Terrain* const terrain = static_cast<dice::hfe::geom::Terrain*>(editable->queryInterface(kIID_ITerrain));
+    if (!terrain)
+        return;
+    terrain->setFarSideTiling(settings.farSideTiling[0], settings.farSideTiling[1]);
+    terrain->setFarTopTilingHi(settings.farTopTilingHi);
+    terrain->setFarTopTilingLow(settings.farTopTilingLow);
+    terrain->setFarYOffset(settings.farYOffset);
+}
+
 } // namespace bf2editor
