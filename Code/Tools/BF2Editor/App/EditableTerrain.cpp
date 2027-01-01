@@ -172,7 +172,8 @@ void setGroundMaterials(dice::hfe::world::IHeightmap* heightmap, const std::vect
 }
 
 // Marks the squares of the ground whose middle lies in the circle; x, z, radius and a square's side in metres.
-void markSquares(std::vector<char>& squares, int sizeX, int sizeZ, float side, float x, float z, float radius)
+template <class Squares>
+void markSquares(Squares& squares, int sizeX, int sizeZ, float side, float x, float z, float radius)
 {
     x = x / side + sizeX / 2 - 0.5f;
     z = z / side + sizeZ / 2 - 0.5f;
@@ -842,7 +843,12 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
     if (colour)
         m_colorAreas.push_back(area);
     if (detail)
+    {
         m_detailAreas.push_back(area);
+        // The renderer's brush fades with the cosine of the distance and drops what rounds to nothing.
+        if (amount > 0)
+            coverSquares(x, z, radius * 0.25f * std::acos(1.0f / static_cast<float>(amount)) / 1.5707964f);
+    }
     if (patchWorld > 0.0f)
     {
         const int x0 = static_cast<int>(std::floor((x - reach) / patchWorld));
@@ -866,6 +872,14 @@ bool EditableTerrain::paint(const TerrainBrushSettings& brush, float x, float z,
     }
     m_painted = true;
     return true;
+}
+
+void EditableTerrain::coverSquares(float x, float z, float radius)
+{
+    int sizeX = 0, sizeZ = 0;
+    primaryHeightmap()->getSize(sizeX, sizeZ);
+    m_covered.resize(static_cast<size_t>(sizeX) * sizeZ);
+    markSquares(m_covered, sizeX, sizeZ, m_editable->getPrimaryWorldScale().x, x, z, radius);
 }
 
 void EditableTerrain::refreshMaterialView()
@@ -911,6 +925,7 @@ bool EditableTerrain::mergeEdits(TerrainPaintMode mode, std::string& result)
     if (mode != TerrainPaintMode::Color)
     {
         m_editable->commitDetailLayers();
+        m_mergedCovered = m_covered;
         m_detailUnmerged.clear();
     }
     if (mode != TerrainPaintMode::Detail)
@@ -932,6 +947,7 @@ bool EditableTerrain::clearEdits(TerrainPaintMode mode, std::string& result)
         if (!m_detailUnmerged.empty())
             keepLayerMaterials();
         m_editable->revertDetailLayers();
+        m_covered = m_mergedCovered;
         if (!m_detailUnmerged.empty())
         {
             m_detailReplaced.insert(m_detailUnmerged.begin(), m_detailUnmerged.end());
@@ -1122,6 +1138,7 @@ bool EditableTerrain::keepMaps(GroundMaps& maps, std::string& error)
     maps.folder = root + "/" + folderOf(base);
     maps.painted = maps.detail ? m_detailPainted : m_colorPainted;
     maps.replaced = m_colorReplaced;
+    maps.covered = m_covered;
     maps.compiles = m_compiles;
     return true;
 }
@@ -1137,6 +1154,7 @@ bool EditableTerrain::restoreMaps(const GroundMaps& maps, std::string& error)
         keepLayerMaterials();
         m_editable->importAllDetailLayers(target);
         m_detailUnmerged.clear();
+        m_covered = m_mergedCovered = maps.covered;
         for (int z = 0; z < patches; ++z)
             for (int x = 0; x < patches; ++x)
                 m_materialStale.insert(std::make_pair(x - patches / 2, z - patches / 2));
@@ -1248,6 +1266,7 @@ void EditableTerrain::markMapsSaved()
         setGroundMaterials(primaryHeightmap(), m_savedMaterials);
     m_savedMaterials.clear();
     m_painted = false;
+    m_savedCovered = m_covered;
     m_layerMaterials.clear();
     m_detailAreas.clear();
     m_detailReplaced.clear();
@@ -1260,13 +1279,14 @@ bool EditableTerrain::stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeig
 {
     int sizeX = 0, sizeZ = 0;
     heightmap->getSize(sizeX, sizeZ);
+    const auto covered = [](const std::vector<bool>& squares, size_t i) { return i < squares.size() && squares[i]; };
     // The kept materials have the roads as they are shown, most of them as ghosts, so the comparison has too.
     const std::vector<unsigned char> shown = groundMaterials(heightmap);
     std::vector<char> squares = detailSquares(sizeX, sizeZ);
     bool changed = false;
     for (size_t i = 0; i < squares.size(); ++i)
     {
-        squares[i] = squares[i] && shown[i] != m_layerMaterials[i];
+        squares[i] = squares[i] && (shown[i] != m_layerMaterials[i] || covered(m_covered, i) != covered(m_savedCovered, i));
         changed = changed || squares[i];
     }
     if (!changed)
@@ -1302,7 +1322,9 @@ bool EditableTerrain::stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeig
             char& inFile = materials[static_cast<size_t>(scale) * gz * scale * sizeX + static_cast<size_t>(scale) * gx];
             const unsigned char was = static_cast<unsigned char>(inFile);
             // Layers back as they were first, by an undo after a save: the square gets the level's own material again.
-            const unsigned char now = shown[square] == m_firstLayerMaterials[square] ? m_firstMaterials[square] : built[square];
+            // Ground a stroke covered gets its strongest layer's, also when that is the one it had.
+            const unsigned char now = shown[square] == m_firstLayerMaterials[square] && !covered(m_covered, square)
+                                    ? m_firstMaterials[square] : built[square];
             if (!squares[square] || now == was || (besideRoad[square] && was != m_layerMaterials[square]))
                 continue;
             inFile = static_cast<char>(now);

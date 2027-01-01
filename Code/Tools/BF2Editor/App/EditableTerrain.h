@@ -71,6 +71,7 @@ public:
         std::string                    folder;                 // empty: not kept yet
         std::set<std::pair<int, int> > painted;                // the patches painted since the last compile
         std::set<std::pair<int, int> > replaced;               // and those whose colormap an import replaced
+        std::vector<bool>              covered;                // the squares detail strokes covered
         int                            compiles = 0;           // the compiles so far
     };
     bool keepMaps(GroundMaps& maps, std::string& error);
@@ -210,6 +211,8 @@ private:
     struct PaintArea { float x, z, radius; };
     // Before the detail layers change for the first time since a save: the materials they give the ground.
     void keepLayerMaterials();
+    // Adds the squares whose middle lies in the circle (metres) to those the detail strokes covered.
+    void coverSquares(float x, float z, float radius);
     // For each square of the ground, whether a detail stroke, an import, Clear or an undo reached it.
     std::vector<char> detailSquares(int sizeX, int sizeZ) const;
     // saveMaps' material file: the changed materials of painted ground in a staged copy, when there are any. `held` is
@@ -222,6 +225,9 @@ private:
     std::vector<unsigned char>         m_firstMaterials;        // and the level's own materials then
     std::vector<unsigned char>         m_savedMaterials;        // the heightmap's once saveMaps' files are written; empty without a change
     std::vector<PaintArea>             m_detailAreas;           // the ground the detail strokes reached
+    std::vector<bool>                  m_covered;               // the squares detail strokes covered since the open; empty without any
+    std::vector<bool>                  m_mergedCovered;         // the same at the last merge (Clear goes back to it)
+    std::vector<bool>                  m_savedCovered;          // and at the last save
     std::set<std::pair<int, int> >     m_detailReplaced;        // the patches whose whole detail layers changed
     std::vector<PaintArea>             m_colorAreas;            // the ground those colour strokes reached
     std::set<std::pair<int, int> >     m_colorReplaced;         // the patches whose whole colormap changed (an import)
