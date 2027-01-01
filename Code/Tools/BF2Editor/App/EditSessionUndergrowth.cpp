@@ -625,6 +625,7 @@ bool EditSession::beginUndergrowthStroke(bool erase, std::string& error)
         return false;
     }
     m_undergrowthStroke = true;
+    m_undergrowthFailureLogged = false;
     m_undergrowthStrokeErase = erase;
     m_undergrowthStrokeStart = m_undergrowth.bytes();
     return true;
