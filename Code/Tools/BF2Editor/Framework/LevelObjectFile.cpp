@@ -1252,12 +1252,15 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
         for (size_t a = 0; a < m_areas.size(); ++a)
             if (m_areas[a].isNew && !m_areas[a].deleted)
                 areas.text += formatCombatArea(m_areas[a].current, newline) + newline;
-        // The first area follows the manager's lines directly, as in the original's files: after a blank line the gameplay
-        // layers could not be read from the file.
+        // With none of its areas kept, the first follows the manager's lines directly, as in the original's files: after a
+        // blank line the gameplay layers could not be read from the file.
+        bool kept = false;
+        for (size_t a = 0; a < m_areas.size(); ++a)
+            kept = kept || (!m_areas[a].isNew && !m_areas[a].deleted);
         for (int s = 0; s < 3 && lastArea == npos; ++s)
             if (m_settingLine[s] != npos && (areas.at == npos || areas.at <= m_settingLine[s]))
                 areas.at = m_settingLine[s] + 1;
-        areas.opensSection = lastArea == npos && areas.at != npos;
+        areas.opensSection = !kept && areas.at != npos;
         // Manager lines the file lacks: before the first manager line that follows them in the stock
         // order, else after the last that precedes them, else before the first block, else at the end.
         std::string settingsText;

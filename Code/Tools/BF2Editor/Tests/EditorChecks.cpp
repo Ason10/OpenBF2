@@ -1210,6 +1210,13 @@ void checkLevelObjectFileCombatAreas()
     empty.appendCombatArea(fresh);
     const std::string areaText = LevelObjectFile::formatCombatArea(fresh, "\r\n") + "\r\n";
     CHECK(empty.render() == "endIf\r\n\r\nCombatAreaManager.use 1\r\n" + time + areaText);
+    // The same when the areas it has are deleted before the new one.
+    LevelObjectFile redrawn;
+    redrawn.parse(text);
+    redrawn.setCombatAreaDeleted(0, true);
+    redrawn.setCombatAreaDeleted(1, true);
+    redrawn.appendCombatArea(fresh);
+    CHECK(redrawn.render() == text.substr(0, text.size() - first.size() - second.size() - 4) + areaText);
     LevelObjectFile lacking;
     lacking.parse("endIf\r\n\r\n" + use + "\r\n");
     switched.hasTimeAllowedOutside = true;
@@ -3161,6 +3168,22 @@ void checkAnimationSystemFile()
 namespace
 {
 
+// The gameplay layers read a file whose only area was deleted and another one drawn.
+bool readsRedrawnArea(const std::string& text)
+{
+    LevelObjectFile file;
+    file.parse(text);
+    if (file.combatAreaCount() != 1)
+        return false;
+    LevelObjectFile::CombatAreaData area = file.combatArea(0);
+    area.name = "CA_drawn";
+    file.setCombatAreaDeleted(0, true);
+    file.appendCombatArea(area);
+    GameplaySet set;
+    std::string error;
+    return set.parse(file.render(), error);
+}
+
 std::string gameplayFile(const std::string& spawner, const std::string& area, int layer)
 {
     char layerLine[32];
@@ -3235,6 +3258,7 @@ void checkGameplayMerge()
     CHECK(placedObjectsNotIn(made, made) == 0 && placedObjectsNotIn(disk, made) == 1
           && placedObjectsNotIn(disk, std::string()) == placedObjectsNotIn(made, std::string()) + 1);
     // Taken away, and put back where it stood.
+    CHECK(readsRedrawnArea(gameplayFile("sp_a", "area_d", 4)));
     const std::string without = gameplayFile("", "area_d", 4);
     CHECK(mergeBucket(made, without, disk, merge) && merge.text.find("sp_a") == std::string::npos
           && merge.text.find("sp_hand") != std::string::npos && merge.text.find("CombatAreaPython.team 1") != std::string::npos);
