@@ -1015,7 +1015,8 @@ void EditSession::runRedo()
 
 void EditSession::runSave()
 {
-    if (m_previewBeforeSave || (m_document && otherEditorRuns(m_document->levelDirectory())))
+    // A full rebuild of the ground is shown first: it can take ground away.
+    if (m_previewBeforeSave || m_editableTerrain.compileAll() || (m_document && otherEditorRuns(m_document->levelDirectory())))
     {
         m_saveRequested = true;
         return;

@@ -188,8 +188,8 @@ public:
     // what happened.
     void runUndo();
     void runRedo();
-    // File > Save and Ctrl+S: with the preview option on the shell shows the save first (takeSaveRequest, App/
-    // SavePreviewPanel), else the level is saved at once.
+    // File > Save and Ctrl+S: with the preview option on, or Rebuild All Ground chosen, the shell shows the save first
+    // (takeSaveRequest, App/SavePreviewPanel), else the level is saved at once.
     void runSave();
     void setPreviewBeforeSave(bool on) { m_previewBeforeSave = on; }
     bool takeSaveRequest()
