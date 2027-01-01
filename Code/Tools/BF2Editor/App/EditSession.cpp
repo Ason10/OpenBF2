@@ -3758,6 +3758,65 @@ bool EditSession::levelSetting(const std::string& key, std::string& value, std::
     return true;
 }
 
+void EditSession::rememberViewValue(const SettingSpec& spec)
+{
+    for (const char* command : { spec.command, spec.alsoSets })
+    {
+        // The first answer counts: the flare keeps its texture's name when it is emptied.
+        if (!command || m_valuesWithoutLine.count(command))
+            continue;
+        const ConsoleLineResult now = runConsoleLine(command);
+        if (now.failed)
+            continue;
+        const bool ownTexture = now.output.empty() && spec.kind == SettingKind::Texture;
+        m_valuesWithoutLine[command] = ownTexture ? skyMeshTexture(std::strcmp(spec.key, "sky.texture") == 0 ? 0 : 1) : now.output;
+    }
+}
+
+void EditSession::showValueWithoutLine(const SettingSpec& spec, const LevelSettingsFile& file)
+{
+    for (const char* command : { spec.command, spec.alsoSets })
+    {
+        if (!command)
+            continue;
+        std::string value;
+        if (command == spec.command || !file.value(command, "", spec.branch, value))
+            value = m_valuesWithoutLine[command];
+        if (!value.empty())
+            engineLine(std::string(command) + " " + value);
+        else if (spec.kind == SettingKind::OptionalTexture)
+            engineLine(std::string(command) + " \"\"");
+    }
+}
+
+std::string EditSession::skyMeshTexture(size_t index) const
+{
+    const std::string name = engineLine("Skydome.skyTemplate");
+    const std::string path = "Common/Sky/" + name + "/Meshes/" + name + ".staticmesh";
+    dice::hfe::io::IStream* const stream =
+        dice::hfe::io::fileManager->open(path, dice::hfe::io::FILEMODE_READ, static_cast<dice::hfe::io::FileAccess>(0), 0);
+    std::string bytes, error = "no such file";
+    if (stream)
+    {
+        char buffer[65536];
+        while (const unsigned got = stream->read(buffer, sizeof(buffer)))
+            bytes.append(buffer, got);
+        stream->release();
+    }
+    VisibleMesh mesh;
+    if (stream && mesh.read(bytes, false, error) && !mesh.geoms().empty() && !mesh.geoms()[0].materials.empty()
+        && index < mesh.geoms()[0].materials[0].maps.size())
+        return mesh.geoms()[0].materials[0].maps[index];
+    logLine(LogLevel::Warning, "level settings: %s: %s; its texture is not known", path.c_str(), error.c_str());
+    return std::string();
+}
+
+bool EditSession::shownAfterReopening(const SettingSpec& spec) const
+{
+    const auto before = m_valuesWithoutLine.find(spec.command);
+    return spec.kind == SettingKind::Texture && before != m_valuesWithoutLine.end() && before->second.empty();
+}
+
 bool EditSession::applyLevelSetting(const std::string& key, const std::string& value, std::string& error)
 {
     const SettingSpec* spec = findLevelSetting(key);
@@ -3771,10 +3830,16 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
         return false;
     const std::string fileValue = settingToFile(*spec, value);
     // The view first, with the engine's own line; the file only once the engine took it.
-    if (spec->live)
+    const bool texture = spec->kind == SettingKind::Texture || spec->kind == SettingKind::OptionalTexture;
+    std::string ignored;
+    if (spec->live && (!file->value(spec->command, spec->index, spec->branch, ignored) || (texture && ignored.empty())))
+        rememberViewValue(*spec);
+    if (texture && fileValue.empty())
+        showValueWithoutLine(*spec, *file);
+    else if (spec->live && !shownAfterReopening(*spec))
     {
         const std::string line = std::string(spec->command) + (spec->index[0] ? " " : "") + spec->index + " "
-                               + (spec->kind == SettingKind::Texture ? "\"" + fileValue + "\"" : fileValue);
+                               + (texture ? "\"" + fileValue + "\"" : fileValue);
         const std::string answer = engineLine(line);
         if (!answer.empty())
         {
@@ -3815,6 +3880,8 @@ bool EditSession::unsetLevelSetting(const std::string& key, std::string& error)
         error = std::string(spec->file) + "'s own " + spec->command + " line is not taken out; set a value instead";
         return false;
     }
+    if (spec->live)
+        showValueWithoutLine(*spec, *file);
     return true;
 }
 
@@ -3840,11 +3907,13 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
         result = "the level has that " + std::string(spec->label) + " already";
         return true;
     }
-    // Asked here only: an undo may go back to a name the level had without the file.
+    // Asked here only: an undo may go back to a name the level had without the file, or to an empty one.
     const auto exists = [](const std::string& path) { return !dice::hfe::io::fileManager->fileExistsEx(path, false).empty(); };
-    if (spec->kind == SettingKind::Texture && !value.empty() && !exists(value) && !exists(value + ".dds"))
+    const bool texture = spec->kind == SettingKind::Texture || spec->kind == SettingKind::OptionalTexture;
+    const bool off = value.empty() && spec->kind == SettingKind::OptionalTexture;
+    if (texture && !off && !exists(value) && !exists(value + ".dds"))
     {
-        result = "there is no texture " + value;
+        result = value.empty() ? "a texture's path is needed" : "there is no texture " + value;
         return false;
     }
     HistoryEntry entry;
@@ -3852,20 +3921,10 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
     entry.doScript = "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + value + "\"\n";
     entry.undoScript = had ? "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + old + "\"\n"
                            : "EditorLevelSettings.unset " + std::string(spec->key) + "\n";
-    // Undone, the line is gone from the file, and the view goes back to the value it had without it.
-    if (!had && spec->live && !spec->index[0])
-    {
-        for (const char* command : { spec->command, spec->alsoSets })
-        {
-            const ConsoleLineResult now = command ? runConsoleLine(command) : ConsoleLineResult();
-            if (!now.failed && !now.output.empty())
-                entry.undoScript += std::string(command) + " " + now.output + "\n";
-        }
-    }
     if (!m_history.execute(entry, result))
         return false;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
-    result = entry.label + " (" + spec->file + ")";
+    result = entry.label + " (" + spec->file + ")" + (shownAfterReopening(*spec) ? "; shown when the level is opened again" : "");
     return true;
 }
 

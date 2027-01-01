@@ -57,7 +57,9 @@ namespace bf2editor
 class EditorLevel;
 class FreeCamera;
 class LevelDocument;
+class LevelSettingsFile;
 struct ObjectPlacement;
+struct SettingSpec;
 
 // The per-object properties the level files keep after the layer (Framework/LevelObjectFile), as the
 // engine holds them (IObject's getters), and a spawner's control point (IObjectSpawner, phase C: the
@@ -201,6 +203,7 @@ public:
     {
         dropPendingSave();
         m_document = document;
+        m_valuesWithoutLine.clear();
         m_terrain.markSaved();
         m_verticalScaleAtLoad = m_terrain.verticalScale();
         adoptLayerModel();
@@ -647,7 +650,8 @@ public:
     // Init.con, Sky.con and Water.con's settings (App/LevelSettings: which statement, what kind of value).
     // `set` is the undoable edit; `apply` its replay, which writes the file (and the editor-branch twin
     // where the file has one) and, for a live setting, first runs the engine's own line so the view shows
-    // it; `unset` takes out a statement the edit added. The camera before spawning can be the view's.
+    // it; `unset` takes out a statement the edit added, and the view goes back to what it showed without
+    // it. The camera before spawning can be the view's.
     bool levelSetting(const std::string& key, std::string& value, std::string& error) const;
     bool setLevelSetting(const std::string& key, const std::string& value, std::string& result);
     bool applyLevelSetting(const std::string& key, const std::string& value, std::string& error);
@@ -1462,6 +1466,14 @@ private:
     bool                      m_compareLayerSet;
     bool                  m_countsStale;
     unsigned              m_seenHistoryRevision;
+    std::map<std::string, std::string> m_valuesWithoutLine; // the engine's answer per command before the level had the setting
+    void rememberViewValue(const SettingSpec& spec);
+    void showValueWithoutLine(const SettingSpec& spec, const LevelSettingsFile& file);
+    // The `index`th texture of the sky dome's own mesh, which the dome shows until it is given another; "" when the mesh
+    // cannot be read.
+    std::string skyMeshTexture(size_t index) const;
+    // Whether the view could not go back to the sky mesh's texture: the setting then only changes the level's file.
+    bool shownAfterReopening(const SettingSpec& spec) const;
 
     // The terrain module (parity phase E). Each recorded stroke keeps its change here, named by the id
     // its history scripts carry (EditorTerrain.applyChange <id> before|after).

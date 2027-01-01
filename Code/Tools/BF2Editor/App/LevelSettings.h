@@ -20,7 +20,9 @@ enum class SettingKind
     Quoted,         // "text" (the command takes the text without the quotes)
     QuotedPair,     // "a" "b" (the command takes "a b")
     Word,           // text as it is (a texture path)
-    Texture,        // the same for a texture the engine takes without looking for it: a path without .dds, or empty
+    Texture,        // the same for a texture the engine takes without looking for it: a path without .dds. In the file
+                    // it may be empty: the view then shows what it does without the line
+    OptionalTexture, // a Texture that is nothing when it is empty
     Integer,
     Number,
     Numbers,        // a/b[/c[/d]]: `components` numbers

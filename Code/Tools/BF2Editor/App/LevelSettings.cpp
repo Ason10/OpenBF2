@@ -90,18 +90,18 @@ const SettingSpec kSettings[] = {
     { "sky.texture", "Fog and sky", "Sky texture", "Sky.con", "Skydome.skyTexture", "", LSF::Always, 0, SettingKind::Texture, 0, true },
     { "sky.rotation", "Fog and sky", "Dome rotation", "Sky.con", "Skydome.domeRotation", "", LSF::Always, 0, SettingKind::Number, 0, true },
     { "sky.cloudTexture", "Fog and sky", "Cloud texture", "Sky.con", "Skydome.cloudTexture", "", LSF::Always, 0, SettingKind::Texture, 0, true },
-    { "sky.cloudLayer", "Fog and sky", "Cloud layer (0/1)", "Sky.con", "Skydome.hasCloudLayer", "", LSF::Always, 0, SettingKind::Integer, 0, true },
+    { "sky.cloudLayer", "Fog and sky", "Cloud layer (0/1)", "Sky.con", "Skydome.hasCloudLayer", "", LSF::Always, 0, SettingKind::Integer, 0, true, "Skydome.hasCloudLayer2" },
     // The rest of the stock Sky.con's dome lines (all bound in the rebuilt engine's skyDome object): the
     // templates are written for the next load, the others run live.
     { "sky.template", "Fog and sky", "Sky dome template", "Sky.con", "Skydome.skyTemplate", "", LSF::Always, 0, SettingKind::Word, 0, false },
     { "sky.cloudTemplate", "Fog and sky", "Cloud layer template", "Sky.con", "Skydome.cloudTemplate", "", LSF::Always, 0, SettingKind::Word, 0, false },
     { "sky.cloudLayer2", "Fog and sky", "Second cloud layer (0/1)", "Sky.con", "Skydome.hasCloudLayer2", "", LSF::Always, 0, SettingKind::Integer, 0, true },
-    { "sky.cloudTexture2", "Fog and sky", "Second cloud texture", "Sky.con", "Skydome.cloudTexture2", "", LSF::Always, 0, SettingKind::Texture, 0, true },
+    { "sky.cloudTexture2", "Fog and sky", "Second cloud texture", "Sky.con", "Skydome.cloudTexture2", "", LSF::Always, 0, SettingKind::OptionalTexture, 0, true },
     { "sky.scroll", "Fog and sky", "Cloud scroll direction", "Sky.con", "Skydome.scrolldirection", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
     { "sky.scroll2", "Fog and sky", "Second layer scroll direction", "Sky.con", "Skydome.scrolldirection2", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
     { "sky.cloudFade", "Fog and sky", "Cloud fade distances", "Sky.con", "Skydome.fadeCloudsDistances", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
     { "sky.cloudLerp", "Fog and sky", "Cloud lerp factors", "Sky.con", "Skydome.cloudLerpFactors", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
-    { "sky.flareTexture", "Fog and sky", "Flare texture", "Sky.con", "Skydome.flareTexture", "", LSF::Always, 0, SettingKind::Texture, 0, true },
+    { "sky.flareTexture", "Fog and sky", "Flare texture", "Sky.con", "Skydome.flareTexture", "", LSF::Always, 0, SettingKind::OptionalTexture, 0, true },
     { "sky.flareDirection", "Fog and sky", "Flare direction", "Sky.con", "Skydome.flareDirection", "", LSF::Always, 0, SettingKind::Numbers, 3, true },
     // Water.con
     { "water.color", "Water", "Water colour", "Water.con", "renderer.waterColor", "", LSF::Always, 0, SettingKind::Color, 0, true },
@@ -250,6 +250,7 @@ bool validSetting(const SettingSpec& spec, const std::string& value, std::string
         return true;
     case SettingKind::Word:
     case SettingKind::Texture:
+    case SettingKind::OptionalTexture:
         if (v.find_first_of(" \t\"") != std::string::npos)
         {
             error = "the value is one word (a path without spaces)";

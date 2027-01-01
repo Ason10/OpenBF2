@@ -1477,6 +1477,7 @@ void SessionPanels::drawLevelSettings(EditSession& session)
         case SettingKind::Quoted:
         case SettingKind::Word:
         case SettingKind::Texture:
+        case SettingKind::OptionalTexture:
             std::snprintf(buffer, sizeof(buffer), "%s", value.c_str());
             if (ImGui::InputText(spec.label, buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue))
             {
