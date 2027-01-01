@@ -196,8 +196,9 @@ public:
     // (takeSaveRequest, App/SavePreviewPanel), else the level is saved at once.
     void runSave();
     void setPreviewBeforeSave(bool on) { m_previewBeforeSave = on; }
-    // Asks for the preview when the save would replace a file that another program changed; true when it does.
-    bool previewChangedFiles();
+    // Saves the level, or asks for the preview when the save would replace a file that another program changed: then
+    // false with an empty result.
+    bool saveUnlessChangedOutside(std::string& result);
     bool takeSaveRequest()
     {
         const bool requested = m_saveRequested;

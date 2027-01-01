@@ -314,12 +314,16 @@ void EditSession::warnOfChangedFiles(SavePlan& plan) const
     }
 }
 
-bool EditSession::previewChangedFiles()
+bool EditSession::saveUnlessChangedOutside(std::string& result)
 {
-    std::string planned;
-    m_saveRequested = previewSave(false, planned) && !changedOutside(*m_pendingSave).empty();
+    if (!previewSave(false, result))
+        return false;
+    if (changedOutside(*m_pendingSave).empty())
+        return writePendingSave(result);
     dropPendingSave();
-    return m_saveRequested;
+    result.clear();
+    m_saveRequested = true;
+    return false;
 }
 
 bool EditSession::previewSave(bool everything, std::string& result)

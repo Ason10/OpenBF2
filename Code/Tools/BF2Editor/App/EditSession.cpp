@@ -1043,10 +1043,10 @@ void EditSession::runSave()
         m_saveRequested = true;
         return;
     }
-    if (previewChangedFiles())
-        return;
-    const ConsoleLineResult r = runConsoleLine("EditorLevel.save");
-    logLine(r.failed ? LogLevel::Error : LogLevel::Info, "save: %s", r.output.c_str());
+    std::string result;
+    const bool saved = saveUnlessChangedOutside(result);
+    if (!result.empty())
+        logLine(saved ? LogLevel::Info : LogLevel::Error, "save: %s", result.c_str());
 }
 
 namespace
