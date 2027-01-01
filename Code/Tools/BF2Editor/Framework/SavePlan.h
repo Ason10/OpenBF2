@@ -113,6 +113,8 @@ public:
     size_t fileCount() const;
     // Whether a part not refused writes `target` already (compared as SavePart::add compares).
     bool plans(const std::string& target) const;
+    // Whether the plan makes `target`, or gives it other content than it has.
+    bool changes(const std::string& target) const;
     bool anyRefused() const;
 
     // The new content of a planned file.

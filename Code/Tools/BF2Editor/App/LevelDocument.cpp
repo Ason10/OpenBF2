@@ -1067,7 +1067,7 @@ bool LevelDocument::planSave(SavePlan& plan, Report& report, bool always, std::s
     return true;
 }
 
-void LevelDocument::planLoadLines(SavePlan& plan)
+void LevelDocument::planLoadLines(SavePlan& plan, bool settings)
 {
     typedef LevelSettingsFile::Branch Branch;
     size_t index = 0;
@@ -1097,20 +1097,37 @@ void LevelDocument::planLoadLines(SavePlan& plan)
         { "AmbientObjects.con", "AmbientObjects", LevelSettingsFile::GameBranch, { "run AmbientObjects.con" },
           { "Water.con", "TriggerableTemplates" } },
     };
-    LevelSettingsFile init = m_settings[index].file;
+    const auto add = [&](LevelSettingsFile& init) {
+        std::string noPlace;
+        for (const auto& load : kLoads)
+            if (plan.changes(m_levelDirectory + load.file) && !init.mentions(load.word, load.branch)
+                && !init.insertBefore(load.before, load.branch, load.lines))
+                noPlace += (noPlace.empty() ? "" : ", ") + load.lines.back();
+        return noPlace;
+    };
+    LevelSettingsFile edited = m_settings[index].file;
+    const bool unsaved = !settings && edited.hasChanges();
+    LevelSettingsFile init = edited;
+    if (unsaved)
+        init.parse(edited.text());      // the changed settings wait for the level's save
     const std::string before = init.render();
-    for (const auto& load : kLoads)
-        if (plan.plans(m_levelDirectory + load.file) && !init.mentions(load.word, load.branch)
-            && !init.insertBefore(load.before, load.branch, load.lines))
-            logLine(LogLevel::Warning, "document: %s has no place for '%s', so the game will not load %s",
-                    m_settings[index].path.c_str(), load.lines.back().c_str(), load.file);
+    const std::string noPlace = add(init);
+    if (!noPlace.empty())
+        logLine(LogLevel::Warning, "document: %s has no place for what loads the saved files: %s",
+                m_settings[index].path.c_str(), noPlace.c_str());
     const std::string text = init.render();
     if (text == before)
         return;
+    add(edited);
     // A change of its settings is planned already: the later text has both, and a target planned twice is written once.
     SavePart& part = plan.part("Init.con's load lines");
     part.add(m_settings[index].path, text);
-    part.onWritten([this, index, text]() { m_settings[index].file.parse(text); });
+    part.onWritten([this, index, text, unsaved, edited]() {
+        if (unsaved)
+            m_settings[index].file = edited;
+        else
+            m_settings[index].file.parse(text);
+    });
     part.onReport([](const SavePart&) { return std::string("Init.con got the lines that load them"); });
 }
 

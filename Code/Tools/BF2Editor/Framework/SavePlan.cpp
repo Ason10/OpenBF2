@@ -315,6 +315,14 @@ SavePart& SavePlan::part(const std::string& name)
     return m_parts.back();
 }
 
+// The file as planned is other than the target as it is.
+static bool changesTarget(const PlannedFile& file)
+{
+    if (file.remove || !isFile(file.target))
+        return file.remove == isFile(file.target);
+    return !(file.staged.empty() ? holds(file.target, file.bytes) : sameFiles(file.staged, file.target));
+}
+
 void SavePlan::dropUnchanged()
 {
     for (size_t p = 0; p < m_parts.size(); ++p)
@@ -325,20 +333,12 @@ void SavePlan::dropUnchanged()
         for (size_t i = 0; i < files.size() && !part.refused(); ++i)
         {
             const PlannedFile& file = files[i];
-            if (file.remove)
-            {
-                if (isFile(file.target))
-                    kept.push_back(file);
-                continue;
-            }
-            if (!file.staged.empty() && !isFile(file.staged))
+            if (!file.remove && !file.staged.empty() && !isFile(file.staged))
             {
                 part.refuse(part.name() + " NOT saved: " + file.staged + " cannot be read");
                 break;
             }
-            const bool same = isFile(file.target) && (file.staged.empty() ? holds(file.target, file.bytes)
-                                                                          : sameFiles(file.staged, file.target));
-            if (file.always || !same)
+            if (file.always || changesTarget(file))
                 kept.push_back(file);
         }
         if (!part.refused())
@@ -366,6 +366,16 @@ bool SavePlan::plans(const std::string& target) const
             if (lowered(fullSavePath(m_parts[p].files()[i].target)) == key)
                 return true;
     }
+    return false;
+}
+
+bool SavePlan::changes(const std::string& target) const
+{
+    const std::string key = lowered(fullSavePath(target));
+    for (size_t p = m_parts.size(); p-- > 0;)
+        for (size_t i = 0; i < m_parts[p].files().size() && !m_parts[p].refused(); ++i)
+            if (lowered(fullSavePath(m_parts[p].files()[i].target)) == key)
+                return changesTarget(m_parts[p].files()[i]);
     return false;
 }
 

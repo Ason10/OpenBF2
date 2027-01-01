@@ -1263,7 +1263,7 @@ bool EditSession::saveRoads(bool force, std::string& result)
     SavePlan plan;
     planRoads(plan, force, planGround(plan));
     if (m_document)
-        m_document->planLoadLines(plan);
+        m_document->planLoadLines(plan, false);
     plan.dropUnchanged();
     return writeSave(plan, "roads", result) && !plan.anyRefused();
 }
