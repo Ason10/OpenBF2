@@ -1511,6 +1511,11 @@ void LightmapGeneration::rebuildOccluders()
         {
             if (static_cast<StaticMeshTemplate*>(tmpl)->m_isRoad)
                 continue;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            // [CHOSEN, not recovered] Water lets the light through, as in the retail editor.
+            if (static_cast<StaticMeshTemplate*>(tmpl)->m_isWater)
+                continue;
+#endif
             if (tmpl->getDoNotGenerateLightmaps())                          // +0x64
                 continue;
         }
