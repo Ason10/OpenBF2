@@ -192,6 +192,8 @@ public:
     // (takeSaveRequest, App/SavePreviewPanel), else the level is saved at once.
     void runSave();
     void setPreviewBeforeSave(bool on) { m_previewBeforeSave = on; }
+    // Asks for the preview when the save would replace a file that another program changed; true when it does.
+    bool previewChangedFiles();
     bool takeSaveRequest()
     {
         const bool requested = m_saveRequested;
@@ -1338,6 +1340,12 @@ private:
     bool onlyInArchive(const std::string& file) const;
     // A warning on the plan when another editor has the level open.
     void warnOfOtherEditor(SavePlan& plan) const;
+    // The files of the plan that another program changed since the level was opened, and a warning that names them.
+    std::vector<std::string> changedOutside(const SavePlan& plan) const;
+    void warnOfChangedFiles(SavePlan& plan) const;
+    static unsigned long long fileTimeNow();
+    unsigned long long                        m_openedTime = 0;     // when the session began, as a file time
+    std::map<std::string, unsigned long long> m_savedTimes;         // the files it wrote, and their change times then
     // A plan written with the level's backup (`label` names what wrote it in the backup); `result` gets the parts'
     // answers. False, with why in `result`, when nothing could be written; a refused part is among the answers, and
     // the caller asks the plan (anyRefused) whether everything was saved.

@@ -1015,6 +1015,12 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         case EditorShell::CloseChoice::Save:
         {
             askToClose = false;
+            if (session.previewChangedFiles())
+            {
+                session.cancelRelaunch();
+                relaunchAsked = false;
+                break;
+            }
             std::string report;
             const bool saved = session.saveLevel(report);
             logLine(saved ? LogLevel::Info : LogLevel::Error, "save: %s", report.c_str());

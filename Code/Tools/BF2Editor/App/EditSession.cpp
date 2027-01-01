@@ -291,6 +291,7 @@ EditSession::EditSession(EditorLevel& level, FreeCamera& camera)
     m_history.setRunner(&consoleScriptRunner, 0);
     m_viewCentre[0] = m_viewCentre[1] = 0.0f;
     m_lastStamp[0] = m_lastStamp[1] = 0.0f;
+    m_openedTime = fileTimeNow();
 }
 
 void EditSession::setViewSize(int width, int height)
@@ -1024,6 +1025,8 @@ void EditSession::runSave()
         m_saveRequested = true;
         return;
     }
+    if (previewChangedFiles())
+        return;
     const ConsoleLineResult r = runConsoleLine("EditorLevel.save");
     logLine(r.failed ? LogLevel::Error : LogLevel::Info, "save: %s", r.output.c_str());
 }
@@ -1105,6 +1108,7 @@ bool EditSession::saveLevelFiles(std::string& result, bool everything)
         return false;
     plan.dropUnchanged();
     warnOfOtherEditor(plan);
+    warnOfChangedFiles(plan);
     return writeLevelSave(plan, everything, result);
 }
 

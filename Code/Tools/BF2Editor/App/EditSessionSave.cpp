@@ -43,6 +43,29 @@ bool fileSize(const std::string& path, unsigned long long& size)
     return true;
 }
 
+// When the file's content, name or attributes last changed, which a program that keeps the written time still moves;
+// 0 when it cannot be read.
+unsigned long long changeTime(const std::string& path)
+{
+    const HANDLE file = CreateFileA(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
+                                    OPEN_EXISTING, 0, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return 0;
+    FILE_BASIC_INFO info;
+    const bool read = GetFileInformationByHandleEx(file, FileBasicInfo, &info, sizeof(info)) != 0;
+    CloseHandle(file);
+    return read ? static_cast<unsigned long long>(info.ChangeTime.QuadPart) : 0;
+}
+
+// One spelling for each file.
+std::string fileKey(const std::string& path)
+{
+    std::string key = fullSavePath(path);
+    for (size_t i = 0; i < key.size(); ++i)
+        key[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[i])));
+    return key;
+}
+
 std::string bytes(unsigned long long size)
 {
     char text[32];
@@ -171,6 +194,8 @@ bool EditSession::writeSave(SavePlan& plan, const std::string& label, std::strin
         result = "NOT saved: " + written.error;
         return false;
     }
+    for (size_t i = 0; i < written.written.size(); ++i)
+        m_savedTimes[fileKey(written.written[i])] = changeTime(written.written[i]);
     result = plan.answers();
     if (!written.backup.empty())
         logLine(LogLevel::Info, "save: %s written; what they replaced is kept in %s",
@@ -246,6 +271,57 @@ void EditSession::warnOfOtherEditor(SavePlan& plan) const
     }
 }
 
+unsigned long long EditSession::fileTimeNow()
+{
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    return (static_cast<unsigned long long>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
+}
+
+std::vector<std::string> EditSession::changedOutside(const SavePlan& plan) const
+{
+    std::vector<std::string> files;
+    for (size_t p = 0; p < plan.parts().size(); ++p)
+        for (size_t i = 0; i < plan.parts()[p].files().size() && !plan.parts()[p].refused(); ++i)
+        {
+            const std::string& target = plan.parts()[p].files()[i].target;
+            const std::map<std::string, unsigned long long>::const_iterator saved = m_savedTimes.find(fileKey(target));
+            if (changeTime(target) > (saved == m_savedTimes.end() ? m_openedTime : saved->second))
+                files.push_back(target);
+        }
+    return files;
+}
+
+void EditSession::warnOfChangedFiles(SavePlan& plan) const
+{
+    const std::vector<std::string> files = changedOutside(plan);
+    if (files.empty())
+        return;
+    std::string text = "another program changed " + count(files.size(), "file", "files") + " since the level was opened or saved, and this "
+                       "save replaces that change: ";
+    for (size_t i = 0; i < files.size() && i < 5; ++i)
+        text += (i ? ", " : "") + files[i];
+    if (files.size() > 5)
+        text += " and " + std::to_string(files.size() - 5) + " more";
+    for (size_t p = 0; p < plan.parts().size(); ++p)
+    {
+        SavePart& part = plan.parts()[p];
+        if (part.refused() || !part.changed())
+            continue;
+        part.warn(part.warning().empty() ? text : part.warning() + "; " + text);
+        logLine(LogLevel::Warning, "save: %s", text.c_str());
+        return;
+    }
+}
+
+bool EditSession::previewChangedFiles()
+{
+    std::string planned;
+    m_saveRequested = previewSave(false, planned) && !changedOutside(*m_pendingSave).empty();
+    dropPendingSave();
+    return m_saveRequested;
+}
+
 bool EditSession::previewSave(bool everything, std::string& result)
 {
     dropPendingSave();
@@ -254,6 +330,7 @@ bool EditSession::previewSave(bool everything, std::string& result)
         return false;
     plan->dropUnchanged();
     warnOfOtherEditor(*plan);
+    warnOfChangedFiles(*plan);
     m_pendingSave = std::move(plan);
     m_pendingEverything = everything;
     m_pendingRevision = m_history.revision();
