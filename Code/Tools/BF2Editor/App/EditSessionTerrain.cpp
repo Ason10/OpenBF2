@@ -373,7 +373,8 @@ bool EditSession::terrainApplySector(int x, int z, bool active, std::string& err
 
 bool EditSession::terrainImportSurrounding(const std::string& path, std::string& result)
 {
-    if (!beginTerrainStroke(result))
+    // A stroke of the heights, whatever the brush is set to.
+    if (!m_terrain.beginStroke(result))
         return false;
     const bool ok = m_terrain.importSurrounding(path, result);
     TerrainChange change;
@@ -393,7 +394,7 @@ bool EditSession::terrainImportSurrounding(const std::string& path, std::string&
 
 bool EditSession::terrainSmoothEdges(int width, float amplitude, float falloff, std::string& result)
 {
-    if (!beginTerrainStroke(result))
+    if (!m_terrain.beginStroke(result))
         return false;
     const bool ok = m_terrain.smoothEdges(width, amplitude, falloff, result);
     TerrainChange change;
