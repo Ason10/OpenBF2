@@ -624,7 +624,7 @@ void TerrainPanel::undergrowthContents(EditSession& session)
         ImGui::TextDisabled("%dx%d cells, %.2f m each; %d without undergrowth%s", map->size(), map->size(),
                             session.undergrowthScale(), counts[0],
                             session.undergrowthChanged() ? "; painted - saved with the level" : "");
-        ImGui::TextWrapped("What is painted grows when the stroke ends. The tool's dots show the map as painted.");
+        ImGui::TextWrapped("The tool's dots show the map as painted.");
     }
 }
 

@@ -1725,6 +1725,8 @@ private:
     bool                          m_undergrowthStroke;
     bool                          m_undergrowthStrokeErase;
     std::string                   m_undergrowthStrokeStart;
+    unsigned long                 m_undergrowthGrownAt = 0;     // when the plants were last made, in milliseconds
+    unsigned long                 m_undergrowthGrowTime = 0;    // and how long it took
     void recordUndergrowthChange(const UndergrowthChange& change, const std::string& label);
     std::map<int, UndergrowthChange> m_undergrowthChanges;
     int                           m_nextUndergrowthChange;

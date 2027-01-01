@@ -1894,7 +1894,6 @@ void ClassicLayout::undergrowthSection(EditSession& session)
     if (fullButton("Generate All##undergrowth"))
         run("EditorUndergrowth.generateAll", "undergrowth");
     ImGui::EndDisabled();
-    ImGui::TextWrapped("Painted undergrowth grows when the stroke ends.");
 }
 
 void ClassicLayout::overgrowthSection(EditSession& session)

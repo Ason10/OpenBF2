@@ -195,6 +195,7 @@ bool EditSession::remakeUndergrowth(bool refuseMissing, std::string& error)
 // they are until it is saved.
 void EditSession::growUndergrowth()
 {
+    const unsigned long start = GetTickCount();
     std::string levelDirectory, levelPath, error;
     if (!lightingLevel(levelDirectory, levelPath, error)
         || (m_undergrowthStaging.empty() && !makeStagingFolder("undergrowth", m_undergrowthStaging, error)))
@@ -230,6 +231,8 @@ void EditSession::growUndergrowth()
     const ConsoleLineResult loaded = runConsoleLine("undergrowth.load " + levelPath + "/");
     if (loaded.failed)
         logLine(LogLevel::Warning, "undergrowth: undergrowth.load: %s", loaded.output.c_str());
+    m_undergrowthGrownAt = GetTickCount();
+    m_undergrowthGrowTime = m_undergrowthGrownAt - start;
 }
 
 const UndergrowthMap* EditSession::undergrowthMap()
@@ -632,6 +635,10 @@ bool EditSession::undergrowthStrokeTick(float x, float z, std::string& error)
     char line[96];
     std::snprintf(line, sizeof(line), "undergrowth.paint %f %f %f %d", x, z, m_undergrowthRadius, material);
     runConsoleLine(line);
+    // The plants follow the stroke, as in the retail editor, with enough time between for the stroke to stay smooth.
+    const unsigned long pause = 10 * m_undergrowthGrowTime;
+    if (GetTickCount() - m_undergrowthGrownAt > (pause > 250 ? pause : 250))
+        growUndergrowth();
     return true;
 }
 
