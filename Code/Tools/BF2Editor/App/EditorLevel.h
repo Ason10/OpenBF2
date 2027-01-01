@@ -54,8 +54,9 @@ public:
     // Object lines run through the engine's console: the
     // objects made; the first line that answered with text in `firstComplaint`.
     int runObjectLines(const std::vector<std::string>& lines, std::string& firstComplaint);
-    // The objects of a script made for a short time, outside the level's own: their ids. removeObjects takes them out again.
-    std::vector<unsigned> placeObjects(const std::string& script);
+    // The objects of a script made for a short time, outside the level's own: their ids, and in `wanted` how many it
+    // asks for. removeObjects takes them out again.
+    std::vector<unsigned> placeObjects(const std::string& script, size_t& wanted);
     void removeObjects(const std::vector<unsigned>& ids);
     // The level's Overgrowth/OvergrowthCollision.con, from the folder or an archive; empty without one.
     std::string overgrowthCollision() const;

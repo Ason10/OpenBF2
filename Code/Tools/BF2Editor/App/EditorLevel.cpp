@@ -751,8 +751,9 @@ int EditorLevel::runObjectLines(const std::vector<std::string>& lines, std::stri
     return run.made;
 }
 
-std::vector<unsigned> EditorLevel::placeObjects(const std::string& script)
+std::vector<unsigned> EditorLevel::placeObjects(const std::string& script, size_t& wanted)
 {
+    wanted = 0;
     std::vector<unsigned> made;
     if (!m_open || !io::mainConsole || !world::objectManager)
         return made;
@@ -763,6 +764,7 @@ std::vector<unsigned> EditorLevel::placeObjects(const std::string& script)
         const std::string line = trimmedLower(script.substr(start, end - start));
         if (!line.empty() && line.compare(0, 3, "rem") != 0)
             lines.push_back(line);
+        wanted += line.compare(0, 14, "object.create ") == 0;
         start = end + 1;
     }
     world::IObject* const active = world::objectManager->getActiveObject();

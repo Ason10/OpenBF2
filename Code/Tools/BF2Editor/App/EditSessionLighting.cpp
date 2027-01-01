@@ -366,10 +366,12 @@ bool EditSession::placeLightBlockers(std::vector<unsigned>& ids, std::string& er
     }
     else
         script = m_level.overgrowthCollision();
-    ids = m_level.placeObjects(script);
+    size_t wanted = 0;
+    ids = m_level.placeObjects(script, wanted);
     for (size_t i = 0; i < ids.size(); ++i)
         runConsoleLine("lightmapGeneration.blockerOnly " + std::to_string(ids[i]));
-    logLine(LogLevel::Info, "lighting: %u plants of the overgrowth block light in this trace", static_cast<unsigned>(ids.size()));
+    logLine(ids.size() < wanted ? LogLevel::Warning : LogLevel::Info, "lighting: %u of %u plants of the overgrowth block light "
+            "in this trace", static_cast<unsigned>(ids.size()), static_cast<unsigned>(wanted));
     return true;
 }
 
