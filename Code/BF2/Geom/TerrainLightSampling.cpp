@@ -209,8 +209,15 @@ unsigned int TerrainLightSampler::getSamples(unsigned int block, unsigned int ma
 
     TerrainLightBlock* const current = m_current;
     const Vec3& extent = boxExtent(current->bounds);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] As in the retail editor the first and the last texel lie on the block's edges: the ground
+    // shader stretches the lightmap from texel centre to texel centre, so neighbours meet on the same line.
+    const float stepX = 1.0f / static_cast<float>(current->width - 1);
+    const float stepZ = 1.0f / static_cast<float>(current->height - 1);
+#else
     const float stepX = 1.0f / static_cast<float>(current->width);
     const float stepZ = 1.0f / static_cast<float>(current->height);
+#endif
 
     world::IHeightmapCluster* const cluster = heightmapClusterByName();
     cluster->setUsePhongNormalInterpolation(true);                            // +0xA8
@@ -226,8 +233,10 @@ unsigned int TerrainLightSampler::getSamples(unsigned int block, unsigned int ma
         sample->position.y = 100000.0f;
         sample->position.x = x;
         sample->position.z = z;
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
         sample->position.x = stepX * 0.5f + sample->position.x;
         sample->position.z = stepZ * 0.5f + sample->position.z;
+#endif
 
         unsigned char material;
         const float height = cluster->getHeightAndNormalInWorldCoords(
