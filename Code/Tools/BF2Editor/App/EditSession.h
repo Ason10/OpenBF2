@@ -1329,6 +1329,8 @@ private:
     // Says, in the save's answer, that the level's lightmaps no longer match what the save changed.
     void planLightmapNotice(SavePlan& plan, bool objectsChanged);
     bool hasLevelFile(const char* pattern) const;
+    // Whether the game finds the level's file in an archive and the level's folder has none: a new one would hide it.
+    bool onlyInArchive(const std::string& file) const;
     // A warning on the plan when another editor has the level open.
     void warnOfOtherEditor(SavePlan& plan) const;
     // A plan written with the level's backup (`label` names what wrote it in the backup); `result` gets the parts'
@@ -1717,6 +1719,7 @@ private:
     std::vector<std::string>      m_undergrowthMissing;         // what the plants need and neither a file nor the level has
     std::vector<std::string>      m_undergrowthBare;            // the meshes the level's own file already had no shape for
     bool                          m_undergrowthMade = false;
+    bool                          m_undergrowthNew = false;     // the level has no Undergrowth.raw yet
     int                           m_undergrowthAtlasEdits = 0;  // how often it was packed again
     int                           m_undergrowthAtlasSaved = 0;
     std::string                   m_undergrowthConfigFault;     // why the plants cannot be edited, "" when they can

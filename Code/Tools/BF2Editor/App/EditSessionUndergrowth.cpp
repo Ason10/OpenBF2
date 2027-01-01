@@ -80,13 +80,19 @@ bool EditSession::loadUndergrowth(std::string& error)
     }
     const std::string folder = m_document->levelDirectory();
     std::string raw, config;
-    if (!ObjectLibrary::readTextFile(folder + "Undergrowth.raw", raw, error))
+    if (!readLevelFile(folder + "Undergrowth.raw", raw, error) && error.empty())
     {
-        error = "the level has no Undergrowth.raw";
-        logLine(LogLevel::Info, "undergrowth: %s", error.c_str());
-        return false;
+        // A level without undergrowth: a map with none anywhere, one byte for each point (two bytes) of the heightmap.
+        WIN32_FILE_ATTRIBUTE_DATA heights;
+        if (onlyInArchive("Undergrowth.raw"))
+            error = "Undergrowth.raw is in an archive, not in the level's folder: it is not edited";
+        else if (GetFileAttributesExA((folder + "HeightmapPrimary.raw").c_str(), GetFileExInfoStandard, &heights))
+            raw.assign(heights.nFileSizeLow / 2, '\0');
+        else
+            error = "the level has neither Undergrowth.raw nor HeightmapPrimary.raw";
+        m_undergrowthNew = error.empty();
     }
-    if (!m_undergrowth.load(raw, error))
+    if (!error.empty() || !m_undergrowth.load(raw, error))
     {
         logLine(LogLevel::Warning, "undergrowth: %s", error.c_str());
         return false;
@@ -95,7 +101,9 @@ bool EditSession::loadUndergrowth(std::string& error)
     // for an empty one: the next save would write the rest without what it held.
     std::string& fault = m_undergrowthConfigFault;
     const bool hasConfig = readLevelFile(folder + "Undergrowth.cfg", config, fault);
-    if (hasConfig && !m_undergrowthConfig.parse(config, fault))
+    if (!hasConfig)
+        m_undergrowthConfig.setDefaults();
+    else if (!m_undergrowthConfig.parse(config, fault))
         fault = "Undergrowth.cfg: " + fault;
     std::string data, why;
     const bool hasData = readLevelFile(folder + "Undergrowth.dat", data, why);
@@ -120,8 +128,9 @@ bool EditSession::loadUndergrowth(std::string& error)
     m_undergrowthConfigSaved = m_undergrowthConfig.render();
     m_undergrowthLoaded = true;
     char text[160];
-    std::snprintf(text, sizeof(text), "Undergrowth.raw %dx%d, %u materials in Undergrowth.cfg", m_undergrowth.size(),
-                  m_undergrowth.size(), static_cast<unsigned>(m_undergrowthConfig.materials.size()));
+    std::snprintf(text, sizeof(text), "%s %dx%d, %u materials in Undergrowth.cfg",
+                  m_undergrowthNew ? "none yet, a map of" : "Undergrowth.raw", m_undergrowth.size(), m_undergrowth.size(),
+                  static_cast<unsigned>(m_undergrowthConfig.materials.size()));
     logLine(LogLevel::Info, "undergrowth: %s", text);
     return true;
 }
@@ -142,7 +151,9 @@ bool EditSession::loadEditableUndergrowth(std::string& error)
 bool EditSession::remakeUndergrowth(bool refuseMissing, std::string& error)
 {
     UndergrowthAtlas atlas = m_undergrowthAtlas;
-    const std::vector<std::string> textures = UndergrowthData::texturesOf(m_undergrowthConfig);
+    std::vector<std::string> textures = UndergrowthData::texturesOf(m_undergrowthConfig);
+    if (textures.empty())
+        textures.push_back("default");          // the page of undergrowth without a type
     // A missing texture can have been added to the folder since.
     const bool pack = !m_undergrowthMade || textures != m_undergrowthTextures || !m_undergrowthMissing.empty();
     if (pack)
@@ -349,7 +360,11 @@ bool EditSession::addUndergrowthMaterial(int id, const std::string& name, std::s
     added.name = name;
     added.id = id;
     m_undergrowthConfig.materials.push_back(added);
-    return recordUndergrowthConfig(before, "Add the undergrowth material " + name, result);
+    if (!recordUndergrowthConfig(before, "Add the undergrowth material " + name, result))
+        return false;
+    if (!m_undergrowthConfig.materialById(m_undergrowthMaterial))
+        m_undergrowthMaterial = id;
+    return true;
 }
 
 // The places painted with it keep its number: nothing grows there until a material has that number again.
@@ -592,6 +607,11 @@ bool EditSession::beginUndergrowthStroke(bool erase, std::string& error)
         error = "no heightmap to lay the undergrowth map on";
         return false;
     }
+    if (!erase && !m_undergrowthConfig.materialById(m_undergrowthMaterial))
+    {
+        error = "No material selected!";
+        return false;
+    }
     m_undergrowthStroke = true;
     m_undergrowthStrokeErase = erase;
     m_undergrowthStrokeStart = m_undergrowth.bytes();
@@ -722,9 +742,12 @@ bool EditSession::applyUndergrowthChange(int id, const std::string& state, std::
 
 void EditSession::planUndergrowth(SavePlan& plan)
 {
-    if (undergrowthConfigChanged())
+    const std::string raw = m_document ? m_document->levelDirectory() + "Undergrowth.raw" : std::string();
+    const std::string cells = m_undergrowth.bytes();
+    const bool first = m_undergrowthNew && undergrowthChanged();
+    if (undergrowthConfigChanged() || first)
     {
-        // The atlas, the shapes and the settings belong together: all of them are saved, or none.
+        // The atlas, the shapes and the settings belong together: all of them are saved, or none. The first time the map too.
         SavePart& part = plan.part("undergrowth plants");
         std::string levelDirectory, levelPath, error;
         if (!m_undergrowthMissing.empty())
@@ -737,26 +760,29 @@ void EditSession::planUndergrowth(SavePlan& plan)
             const int edits = m_undergrowthAtlasEdits;
             part.add(levelDirectory + "Undergrowth.cfg", text);
             part.add(levelDirectory + "Undergrowth.dat", m_undergrowthData.render());
+            if (first)
+                part.add(raw, cells);
             if (edits != m_undergrowthAtlasSaved)
             {
                 part.add(levelDirectory + "UndergrowthAtlas.tai", m_undergrowthAtlas.index(levelPath, kPageFile));
                 part.add(levelDirectory + kPageFile, m_undergrowthAtlas.page());
             }
-            part.onWritten([this, text, edits]() {
+            part.onWritten([this, text, edits, first, cells]() {
                 m_undergrowthConfigSaved = text;
                 m_undergrowthAtlasSaved = edits;
+                if (first)
+                    m_undergrowthSaved = cells;
+                m_undergrowthNew = false;
             });
             part.onReport([levelDirectory](const SavePart&) { return "saved " + levelDirectory + "Undergrowth.cfg"; });
         }
     }
-    if (m_undergrowth.bytes() != m_undergrowthSaved)
+    if (cells != m_undergrowthSaved && !first)
     {
         SavePart& part = plan.part("undergrowth");
-        const std::string path = m_document->levelDirectory() + "Undergrowth.raw";
-        const std::string bytes = m_undergrowth.bytes();
-        part.add(path, bytes);
-        part.onWritten([this, bytes]() { m_undergrowthSaved = bytes; });
-        part.onReport([path](const SavePart&) { return "saved " + path; });
+        part.add(raw, cells);
+        part.onWritten([this, cells]() { m_undergrowthSaved = cells; });
+        part.onReport([raw](const SavePart&) { return "saved " + raw; });
     }
 }
 

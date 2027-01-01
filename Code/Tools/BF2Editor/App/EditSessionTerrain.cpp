@@ -361,7 +361,7 @@ bool EditSession::terrainApplyHeightRange(float metres, float surrounding, std::
     std::string grown;
     if (overgrowthGrows() && !applyOvergrowthOrRestore(m_overgrowth, grown))
         logLine(LogLevel::Warning, "terrain: the overgrowth does not stand on the new height: %s", grown.c_str());
-    if (undergrowthMap())
+    if (undergrowthMap() && (!m_undergrowthNew || undergrowthChanged()))
         growUndergrowth();
     return true;
 }

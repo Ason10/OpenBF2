@@ -63,6 +63,14 @@ UndergrowthType::UndergrowthType()
     randomSizeScale[0] = randomSizeScale[1] = 1.0f;
 }
 
+void UndergrowthConfig::setDefaults()
+{
+    settings = { { "ViewDistance", 50.0f }, { "ViewDistanceFadeScale", 0.5f }, { "ViewDistanceHeightScale", 0.4f },
+                 { "ViewDistanceHeight2Scale", 0.4f }, { "ViewDistanceStreamingScale", 1.0f }, { "PatchSubdivide", 15.0f },
+                 { "SwayScale", 0.15f }, { "LightingScale", 1.8f }, { "AlphaRef", 0.15f } };
+    materials.clear();
+}
+
 bool UndergrowthConfig::parse(const std::string& text, std::string& error)
 {
     settings.clear();

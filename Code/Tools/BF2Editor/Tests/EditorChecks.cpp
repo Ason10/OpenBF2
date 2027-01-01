@@ -1954,6 +1954,11 @@ void checkUndergrowthData()
         content = meshes;
         return name == "leaf";
     };
+    UndergrowthConfig none;     // a level without the file
+    none.setDefaults();
+    CHECK(none.render().find("ViewDistance 50\r\nViewDistanceFadeScale 0.5\r\nViewDistanceHeightScale 0.4\r\nViewDistanceHeight2Scale 0.4\r\n"
+                             "ViewDistanceStreamingScale 1\r\nPatchSubdivide 15\r\nSwayScale 0.15\r\nLightingScale 1.8\r\n"
+                             "AlphaRef 0.15\r\n") == 0);
     UndergrowthConfig plain;    // a type without the lines has the engine's values
     CHECK(plain.parse("Material grass 3\r\n{\r\n\tType tuft\r\n\t{\r\n\t\tMesh blade\r\n\t}\r\n}\r\n", error)
           && plain.materials[0].types[0].density == 0.01f && plain.materials[0].types[0].variation == 0.2f);

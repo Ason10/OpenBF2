@@ -45,6 +45,8 @@ public:
     // ViewDistanceHeightScale, ViewDistanceHeight2Scale, ViewDistanceStreamingScale, PatchSubdivide,
     // SwayScale, LightingScale, AlphaRef.
     std::vector<std::pair<std::string, float> > settings;
+    // The engine's start values: what a level without the file has.
+    void setDefaults();
     std::vector<UndergrowthMaterial>            materials;
 
     // False with `error` (and the line) for a line it does not understand.

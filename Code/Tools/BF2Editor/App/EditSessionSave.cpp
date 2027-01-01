@@ -12,6 +12,8 @@
 #include "Framework/SavePlan.h"
 #include "Framework/TextDiff.h"
 
+#include "IO/File/FileManager.h"
+
 #include <windows.h>
 
 #include <algorithm>
@@ -204,6 +206,13 @@ bool EditSession::hasLevelFile(const char* pattern) const
     if (search != INVALID_HANDLE_VALUE)
         FindClose(search);
     return search != INVALID_HANDLE_VALUE;
+}
+
+bool EditSession::onlyInArchive(const std::string& file) const
+{
+    const std::string mod = modFolder();
+    return m_document && !hasLevelFile(file.c_str()) && !mod.empty()
+        && dice::hfe::io::fileManager->fileExists(m_document->levelDirectory().substr(mod.size() + 1) + file);
 }
 
 void EditSession::planLightmapNotice(SavePlan& plan, bool objectsChanged)
