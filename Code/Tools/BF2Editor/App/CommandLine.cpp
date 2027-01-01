@@ -462,6 +462,8 @@ EditorOptions parseCommandLine(const std::string& commandLine)
         }
         }
     }
+    if (options.objectList.empty() && (options.updateObjectList || !options.checkObjectList.empty()))
+        options.errors.push_back("+updateObjectList and +checkObjectList need +objectList <file>");
     return options;
 }
 
@@ -499,7 +501,6 @@ std::string usageText()
         "  (editor) +layerSize 16|32|64|128    its size: the largest layer up to it loads (default 64)\n"
         "  (editor) +looseObjects 0|1          1: mount the mod's archives but those at Objects, so templates are\n"
         "                                      read from (and saved to) the mod's loose Objects folder\n"
-        "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +updateObjectList          bring that list up to date with the mod's files, then exit\n"
         "  (editor) +checkObjectList <file>    the same, then load every object alone and write what it became there\n"

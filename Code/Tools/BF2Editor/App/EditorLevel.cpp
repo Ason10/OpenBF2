@@ -359,8 +359,7 @@ bool EditorLevel::updateObjects(const std::string& checkFile)
         return false;
     if (!checkFile.empty())
         return loadEachObjectAlone(checkFile);
-    updateObjectList();
-    return true;
+    return updateObjectList();
 }
 
 bool EditorLevel::ensureGameObjects()

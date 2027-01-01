@@ -152,12 +152,21 @@ void beforeExecute(ConsoleObject& method, const std::string*, int arguments)
 
 std::string g_listFile;
 
+const char* const kObjects = "Objects/";
+
+bool isObjectFile(const std::string& path)
+{
+    return _strnicmp(path.c_str(), kObjects, std::strlen(kObjects)) == 0;
+}
+
 // Fills a list while scripts of the mod run.
 class IndexRecorder
 {
 public:
-    explicit IndexRecorder(ObjectIndex& index)
+    IndexRecorder(ObjectIndex& index, FileStates& read)
         : m_index(index)
+        , m_read(read)
+        , m_mod(settings->stringGet("GSModDirectory", "") + "/")
     {
         s_this = this;
         io::editorBeforeExecute = &command;
@@ -199,6 +208,9 @@ private:
             s_this->m_index.beginScript(file);
         }
         s_this->m_index.addFile(file);
+        const std::string key = stateKey(file);
+        if (!isObjectFile(key) && s_this->m_seen.insert(key).second)
+            addFileState(s_this->m_mod + key, key, s_this->m_read);
     }
 
     static void command(ConsoleObject& method, const std::string* args, int arguments)
@@ -232,12 +244,13 @@ private:
 
     static IndexRecorder* s_this;
     ObjectIndex& m_index;
+    FileStates&  m_read;            // the files outside the objects' folder, as they were when first read
+    std::string  m_mod;
+    std::set<std::string> m_seen;
     size_t       m_known;
     Names        m_objects, m_geometries, m_newGeometries;
 };
 IndexRecorder* IndexRecorder::s_this = 0;
-
-const char* const kObjects = "Objects/";
 
 bool runObjectScript(const std::string& file)
 {
@@ -251,14 +264,22 @@ void runObjectScripts(const std::vector<std::string>& files)
         runObjectScript(files[i]);
 }
 
-void recordAll(ObjectIndex& index)
+void recordAll(ObjectIndex& index, FileStates& read)
 {
     index.clear();
-    const IndexRecorder recorder(index);
+    const IndexRecorder recorder(index, read);
     static_cast<GameLogic*>(gameLogic)->loadAllConFiles(kObjects);
 }
 
-// The state of everything the list depends on: the loose scripts, the mod's archives, and the files outside the objects'
+// The name of an archive's state: its place among the mounted ones counts, as the first that holds a file wins.
+std::string archiveKey(size_t place, const std::string& file)
+{
+    char number[16];
+    std::snprintf(number, sizeof(number), "%03u ", static_cast<unsigned>(place));
+    return number + file;
+}
+
+// The state of everything the list depends on: the loose scripts, the mounted archives, and the files outside the objects'
 // folder that the listed scripts read.
 FileStates currentFiles(const ObjectIndex& index)
 {
@@ -268,27 +289,37 @@ FileStates currentFiles(const ObjectIndex& index)
     endings.push_back(".tweak");
     endings.push_back(".inc");
     listFileStates(mod + "/" + kObjects, kObjects, endings, true, states);
-    if (io::fileManager->hasMountedArchives())
-        listFileStates(mod, "", std::vector<std::string>(1, ".zip"), false, states);
+    std::vector<io::IArchive*> archives;
+    io::fileManager->getAllArchives(archives);
+    for (size_t a = 0; a < archives.size(); ++a)
+        addFileState(archives[a]->getFilename(), archiveKey(a, archives[a]->getFilename()), states);
     std::set<std::string> others;
     for (ObjectIndex::Scripts::const_iterator s = index.scripts().begin(); s != index.scripts().end(); ++s)
         for (size_t i = 0; i < s->second.files.size(); ++i)
-            if (_strnicmp(s->second.files[i].c_str(), kObjects, std::strlen(kObjects)) != 0)
-                others.insert(stateKey(s->second.files[i]));
+        {
+            const std::string key = stateKey(s->second.files[i]);       // "Objects/A/../../Common/b.con" is outside
+            if (!isObjectFile(key))
+                others.insert(key);
+        }
     for (std::set<std::string>::const_iterator o = others.begin(); o != others.end(); ++o)
         addFileState(mod + "/" + *o, *o, states);
     return states;
 }
 
-void saveList(ObjectIndex& index)
+// `files` is from before the scripts ran and `read` from while they did, so a file edited since then is another the next time.
+bool saveList(ObjectIndex& index, FileStates files, const FileStates& read)
 {
-    index.setFiles(currentFiles(index));
+    files.insert(read.begin(), read.end());
+    index.setFiles(files);
     std::string error;
-    if (ObjectLibrary::writeTextFile(g_listFile, index.serialize(), error))
-        logLine(LogLevel::Info, "mod: the list of its objects, %u scripts, is in %s",
-                static_cast<unsigned>(index.scripts().size()), g_listFile.c_str());
-    else
+    if (!ObjectLibrary::writeTextFile(g_listFile, index.serialize(), error))
+    {
         logLine(LogLevel::Error, "mod: the list of its objects is not saved: %s", error.c_str());
+        return false;
+    }
+    logLine(LogLevel::Info, "mod: the list of its objects, %u scripts, is in %s",
+            static_cast<unsigned>(index.scripts().size()), g_listFile.c_str());
+    return true;
 }
 
 // Adds "<script> <name>" for everything the script makes.
@@ -302,7 +333,7 @@ void madeBy(const ObjectIndex& index, const std::string& script, std::set<std::s
 
 // Runs the scripts again among those they need, in the order of the full load. What a script makes can change what others do,
 // so those that name it follow. Nothing stays loaded.
-void recordAgain(ObjectIndex& index, const std::vector<std::string>& outdated)
+void recordAgain(ObjectIndex& index, const std::vector<std::string>& outdated, FileStates& read)
 {
     std::set<std::string> done, open(outdated.begin(), outdated.end());
     while (!open.empty())
@@ -318,7 +349,7 @@ void recordAgain(ObjectIndex& index, const std::vector<std::string>& outdated)
         {
             ObjectIndex trial;
             {
-                const IndexRecorder recorder(trial);
+                const IndexRecorder recorder(trial, read);
                 if (pass == 0)
                 {
                     for (std::set<std::string>::const_iterator s = open.begin(); s != open.end(); ++s)
@@ -352,8 +383,8 @@ void recordAgain(ObjectIndex& index, const std::vector<std::string>& outdated)
     logLine(LogLevel::Info, "mod: %u scripts of its list were read again", static_cast<unsigned>(done.size()));
 }
 
-// The saved list, brought up to date with the mod's files. Nothing stays loaded.
-void openList(ObjectIndex& index)
+// The saved list, brought up to date with the mod's files. Nothing stays loaded. False when the new list cannot be saved.
+bool openList(ObjectIndex& index)
 {
     const ULONGLONG start = GetTickCount64();
     std::string text, error;
@@ -361,21 +392,23 @@ void openList(ObjectIndex& index)
     if (!ObjectLibrary::readTextFile(g_listFile, text, error) || !index.parse(text, error))
         everything = true;
     const ULONGLONG parsed = GetTickCount64();
-    const std::vector<std::string> outdated = everything ? std::vector<std::string>() : index.outdated(currentFiles(index), everything);
+    const FileStates files = currentFiles(index);
+    FileStates read;
+    const std::vector<std::string> outdated = everything ? std::vector<std::string>() : index.outdated(files, everything);
     logLine(LogLevel::Info, "mod: the list of its objects: %s (read in %.1f s, compared in %.1f s)",
             !error.empty() ? error.c_str() : everything ? "an archive is another" : outdated.empty() ? "up to date"
             : "some files are others", static_cast<double>(parsed - start) / 1000.0,
             static_cast<double>(GetTickCount64() - parsed) / 1000.0);
     if (!everything && outdated.empty())
-        return;
+        return true;
     if (everything)
     {
-        recordAll(index);
+        recordAll(index, read);
         gameLogic->unload();
     }
     else
-        recordAgain(index, outdated);
-    saveList(index);
+        recordAgain(index, outdated, read);
+    return saveList(index, files, read);
 }
 
 } // namespace
@@ -385,16 +418,17 @@ void keepObjectList(const std::string& file)
     g_listFile = file;
 }
 
-void updateObjectList()
+bool updateObjectList()
 {
     ObjectIndex index;
-    openList(index);
+    return openList(index);
 }
 
 bool loadEachObjectAlone(const std::string& results)
 {
     ObjectIndex index;
-    openList(index);
+    if (!openList(index))
+        return false;
     std::ofstream out(results.c_str(), std::ios::out | std::ios::binary);
     if (!out)
     {
@@ -478,8 +512,10 @@ void loadModObjects()
     else
     {
         ObjectIndex index;
-        recordAll(index);
-        saveList(index);
+        const FileStates files = currentFiles(index);
+        FileStates read;
+        recordAll(index, read);
+        saveList(index, files, read);
     }
 
     std::list<io::FileInfo> files;

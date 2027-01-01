@@ -286,6 +286,8 @@ void checkSwitchRules()
     CHECK(hasText(o.errors, "+settingsFile needs a file name"));
     o = parseCommandLine("+objectList C:\\t\\list.txt");
     CHECK(o.errors.empty() && o.objectList == "C:\\t\\list.txt");
+    CHECK(parseCommandLine("+objectList list.txt +updateObjectList").errors.empty());
+    CHECK(parseCommandLine("+updateObjectList").errors.size() == 1 && parseCommandLine("+checkObjectList r.txt").errors.size() == 1);
 }
 
 class TestProvider : public ISourceControl

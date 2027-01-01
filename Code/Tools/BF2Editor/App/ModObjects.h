@@ -26,7 +26,7 @@ namespace bf2editor
 void keepObjectList(const std::string& file);
 // Brings that list up to date with the mod's files: the scripts that read a changed file run again, or all of them. For a run
 // that loads no level: nothing stays loaded.
-void updateObjectList();
+bool updateObjectList();
 // The test of that list: loads every script with only what the list says it needs, and writes each object it makes as a script to
 // `results`, to be compared with the same of a full load. Nothing stays loaded. False when the file cannot be written.
 bool loadEachObjectAlone(const std::string& results);
