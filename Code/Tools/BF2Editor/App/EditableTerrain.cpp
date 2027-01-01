@@ -2367,8 +2367,10 @@ void EditableTerrain::loadGround(const std::string& levelPath, const std::vector
     const bool haveCompiled = readEngineFile(levelPath + "terraindata.raw", raw) && compiled.read(raw, rawError);
     const std::string file = levelPath + "Editor/GroundProperties.con";
     m_lowDetailTypesKnown = false;
-    if (readEngineFile(file, text) && m_ground.parse(text, error))
+    if (readEngineFile(file, text) && (m_ground.parse(text, error) || !m_ground.layers.empty()))
     {
+        if (!error.empty())
+            logLine(LogLevel::Warning, "terrain: %s: %s is not understood; a save keeps the line", file.c_str(), error.c_str());
         m_groundSource = file;
         m_lowDetailTypesKnown = true;
     }
@@ -2377,7 +2379,9 @@ void EditableTerrain::loadGround(const std::string& levelPath, const std::vector
         if (!text.empty())
             logLine(LogLevel::Warning, "terrain: %s: %s - the compiled terrain's layers are used instead", file.c_str(),
                     error.c_str());
+        const std::vector<std::string> unread = m_ground.unread;
         m_ground = GroundProperties();
+        m_ground.unread = unread;
         // The terrain's own settings as the editor branch gives them (what the retail editor wrote back), the LOD
         // distance from the renderer.
         for (size_t i = 0; i < lines.size(); ++i)

@@ -1,6 +1,6 @@
 // Reads and writes Editor/GroundProperties.con terrain detail-layer and global settings.
 // Writing uses CRLF, indexed layer order, blank separators, and default stream float
-// formatting. Parsing does not retain unrelated commands.
+// formatting. A line that is not understood is kept as written, at the end.
 #ifndef BF2EDITOR_FRAMEWORK_GROUNDPROPERTIESFILE_H
 #define BF2EDITOR_FRAMEWORK_GROUNDPROPERTIESFILE_H
 
@@ -44,9 +44,10 @@ class GroundProperties
 public:
     std::map<int, GroundLayer> layers;  // the layers present (the plugin's tree), by index
     GroundMisc                 misc;
+    std::vector<std::string>   unread;  // the file's lines that are not understood
 
     std::string render() const;
-    // False with `error` naming the first line it could not read.
+    // False with `error` naming the first line it could not read; the lines after it are read all the same.
     bool parse(const std::string& text, std::string& error);
 
     // The settings by name, as `EditorGround.set` names them: detailTexture, colorTexture, color (r/g/b), material,

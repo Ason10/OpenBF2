@@ -3462,7 +3462,11 @@ void checkGroundProperties()
     CHECK(back.parse(text, error) && back.layers == ground.layers && back.misc == ground.misc && back.render() == text);
     std::string value;
     CHECK(back.getLayer(1, "color", value) && value == "10/20/30" && back.getMisc("farSideTiling", value) && value == "5/5");
-    CHECK(!back.parse("GroundProperties.SetTopTiling 9 1\r\n", error));
+    // Lines that are not understood: the others are read, and the file keeps them.
+    const std::string odd = "GroundProperties.SetTopTiling 9 1\r\nGroundProperties.SetNothing 1 2\r\n";
+    GroundProperties partly;
+    CHECK(!partly.parse(odd + text, error) && error == "line 1: GroundProperties.SetTopTiling 9 1");
+    CHECK(partly.layers == ground.layers && partly.misc == ground.misc && partly.render() == text + odd);
     // A file without the Misc lines starts with the renderer's defaults.
     GroundProperties noMisc;
     CHECK(noMisc.parse("GroundProperties.SetTopTiling 1 64\r\n", error) && noMisc.misc.farTopTilingHi == 16.0f

@@ -3,7 +3,6 @@
 #include "Framework/GroundPropertiesFile.h"
 
 #include <cctype>
-#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 
@@ -129,6 +128,8 @@ std::string GroundProperties::render() const
     text += "MiscGroundProperties.SetFarYOffset " + number(misc.farYOffset) + "\r\n";
     text += "MiscGroundProperties.SetLodSwitchDistance " + number(misc.lodSwitchDistance) + "\r\n";
     text += "\r\n";
+    for (size_t i = 0; i < unread.size(); ++i)
+        text += unread[i] + "\r\n";
     return text;
 }
 
@@ -319,13 +320,12 @@ bool GroundProperties::parse(const std::string& text, std::string& error)
         }
         if (!ok)
         {
-            char where[32];
-            std::snprintf(where, sizeof(where), "line %d: ", number);
-            error = where + t + (why.empty() ? std::string() : " (" + why + ")");
-            return false;
+            if (unread.empty())
+                error = "line " + std::to_string(number) + ": " + t + (why.empty() ? std::string() : " (" + why + ")");
+            unread.push_back(t);
         }
     }
-    return true;
+    return unread.empty();
 }
 
 } // namespace bf2editor
