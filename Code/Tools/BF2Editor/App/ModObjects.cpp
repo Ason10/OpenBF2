@@ -23,8 +23,10 @@
 
 #include <algorithm>
 #include <cstring>
+#include <fstream>
 #include <iterator>
 #include <list>
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -387,6 +389,49 @@ void updateObjectList()
 {
     ObjectIndex index;
     openList(index);
+}
+
+bool loadEachObjectAlone(const std::string& results)
+{
+    ObjectIndex index;
+    openList(index);
+    std::ofstream out(results.c_str(), std::ios::out | std::ios::binary);
+    if (!out)
+    {
+        logLine(LogLevel::Error, "mod: cannot write %s", results.c_str());
+        return false;
+    }
+    // Scripts that need the same ones are looked at together.
+    typedef std::map<std::vector<std::string>, std::vector<const ObjectIndex::Script*>> Groups;
+    Groups groups;
+    for (ObjectIndex::Scripts::const_iterator s = index.scripts().begin(); s != index.scripts().end(); ++s)
+        groups[index.neededByScripts(std::set<std::string>(&s->first, &s->first + 1))].push_back(&s->second);
+    const ULONGLONG start = GetTickCount64();
+    size_t done = 0;
+    for (Groups::const_iterator g = groups.begin(); g != groups.end(); ++g)
+    {
+        runObjectScripts(g->first);
+        for (size_t i = 0; i < g->second.size(); ++i)
+            for (size_t m = 0; m < g->second[i]->made.size(); ++m)
+            {
+                const ObjectIndex::Made& made = g->second[i]->made[m];
+                if (made.kind != ObjectIndex::ObjectTemplate)
+                    continue;
+                out << "=== " << made.name << '\n';
+                if (world::objectTemplateManager->getTemplate(made.name))
+                    out << scriptOf(made.name) << '\n';
+                else
+                    out << "not made\n";
+            }
+        gameLogic->unload();
+        if (++done % 500 == 0)
+            logLine(LogLevel::Info, "mod: %u of %u groups loaded alone (%.0f s, %u MB of memory left)", static_cast<unsigned>(done),
+                    static_cast<unsigned>(groups.size()), static_cast<double>(GetTickCount64() - start) / 1000.0, memoryLeft());
+    }
+    out.close();
+    logLine(LogLevel::Info, "mod: %u scripts loaded alone in %u groups, %.0f s", static_cast<unsigned>(index.scripts().size()),
+            static_cast<unsigned>(groups.size()), static_cast<double>(GetTickCount64() - start) / 1000.0);
+    return !out.fail();
 }
 
 void undoLevelChanges()

@@ -71,6 +71,7 @@ enum SwitchId
     SwLooseObjects,
     SwObjectList,
     SwUpdateObjectList,
+    SwCheckObjectList,
     SwLooseCommon,
     SwEditableTerrain,
     SwHud
@@ -128,6 +129,7 @@ const SwitchSpec kSwitches[] = {
     { "looseObjects",           SwLooseObjects,     0,              0 },
     { "objectList",             SwObjectList,       0,              0 },
     { "updateObjectList",       SwUpdateObjectList, 0,              0 },
+    { "checkObjectList",        SwCheckObjectList,  0,              0 },
     { "looseCommon",            SwLooseCommon,      0,              0 },
     { "editableTerrain",        SwEditableTerrain,  0,              0 },
     { "hud",                    SwHud,              0,              0 },
@@ -342,6 +344,12 @@ EditorOptions parseCommandLine(const std::string& commandLine)
             else
                 options.objectList = value;
             break;
+        case SwCheckObjectList:
+            if (value.empty())
+                options.errors.push_back("+checkObjectList needs a file name");
+            else
+                options.checkObjectList = value;
+            break;
         case SwUpdateObjectList:
             options.updateObjectList = true;
             break;
@@ -494,6 +502,7 @@ std::string usageText()
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +updateObjectList          bring that list up to date with the mod's files, then exit\n"
+        "  (editor) +checkObjectList <file>    the same, then load every object alone and write what it became there\n"
         "  (editor) +looseCommon 0|1           1: ... nor those at Common, so the material files are read from (and\n"
         "                                      saved to) the mod's loose Common folder (EditorMaterial.extract)\n"
         "  (editor) +editableTerrain 0|1       1 (the default): once the level is open, its terrain becomes the renderer's\n"

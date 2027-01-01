@@ -67,8 +67,9 @@ public:
     // The editor's game object (the engine's `game`), once a level was opened.
     EditorGame* editorGame() const { return m_game; }
 
-    // Brings the list of the mod's objects up to date (App/ModObjects), instead of opening a level.
-    bool updateObjects();
+    // Brings the list of the mod's objects up to date (App/ModObjects), instead of opening a level; with a file, also loads
+    // each object alone and writes them there.
+    bool updateObjects(const std::string& checkFile);
 
 private:
     EditorLevel(const EditorLevel&);

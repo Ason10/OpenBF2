@@ -352,11 +352,13 @@ EditorLevel::~EditorLevel()
 // editor's (Core/ClassManager.h). Then the game logic: a ClientGameLogic (shared code casts
 // `gameLogic` to GameLogic, so it must be a real one) and its init(), which marks the template
 // manager initialised so a level's templates are the ones unload() removes.
-bool EditorLevel::updateObjects()
+bool EditorLevel::updateObjects(const std::string& checkFile)
 {
     m_loadsObjects = false;
     if (!ensureGameObjects())
         return false;
+    if (!checkFile.empty())
+        return loadEachObjectAlone(checkFile);
     updateObjectList();
     return true;
 }
