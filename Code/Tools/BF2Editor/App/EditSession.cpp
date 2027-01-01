@@ -7,6 +7,7 @@
 #include "App/LevelDocument.h"
 #include "App/LevelSettings.h"
 #include "App/ModObjects.h"
+#include "App/OtherEditors.h"
 #include "App/ShortcutKeys.h"
 #include "Framework/EditorLog.h"
 
@@ -987,7 +988,7 @@ void EditSession::runRedo()
 
 void EditSession::runSave()
 {
-    if (m_previewBeforeSave)
+    if (m_previewBeforeSave || (m_document && otherEditorRuns(m_document->levelDirectory())))
     {
         m_saveRequested = true;
         return;
@@ -1072,6 +1073,7 @@ bool EditSession::saveLevelFiles(std::string& result, bool everything)
     if (!planLevelSave(plan, everything, result))
         return false;
     plan.dropUnchanged();
+    warnOfOtherEditor(plan);
     return writeLevelSave(plan, everything, result);
 }
 

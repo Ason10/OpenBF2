@@ -1316,6 +1316,8 @@ private:
     bool planLevelSave(SavePlan& plan, bool everything, std::string& error);
     // A planned level save written; its answer to `result`.
     bool writeLevelSave(SavePlan& plan, bool everything, std::string& result);
+    // A warning on the plan when another editor has the level open.
+    void warnOfOtherEditor(SavePlan& plan) const;
     // A plan written with the level's backup (`label` names what wrote it in the backup); `result` gets the parts'
     // answers. False, with why in `result`, when nothing could be written; a refused part is among the answers, and
     // the caller asks the plan (anyRefused) whether everything was saved.

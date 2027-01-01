@@ -6,6 +6,7 @@
 
 #include "App/EditorLevel.h"
 #include "App/LevelDocument.h"
+#include "App/OtherEditors.h"
 #include "Framework/EditorLog.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SavePlan.h"
@@ -194,6 +195,22 @@ bool EditSession::writeFilesNow(const std::string& label, const std::vector<std:
     return true;
 }
 
+void EditSession::warnOfOtherEditor(SavePlan& plan) const
+{
+    if (!m_document || !otherEditorRuns(m_document->levelDirectory()))
+        return;
+    const std::string text = "another window of this editor has this level open: this save replaces what it saved since this one opened the level";
+    for (size_t p = 0; p < plan.parts().size(); ++p)
+    {
+        SavePart& part = plan.parts()[p];
+        if (part.refused() || !part.changed())
+            continue;
+        part.warn(part.warning().empty() ? text : part.warning() + "; " + text);
+        logLine(LogLevel::Warning, "save: %s", text.c_str());
+        return;
+    }
+}
+
 bool EditSession::previewSave(bool everything, std::string& result)
 {
     dropPendingSave();
@@ -201,6 +218,7 @@ bool EditSession::previewSave(bool everything, std::string& result)
     if (!planLevelSave(*plan, everything, result))
         return false;
     plan->dropUnchanged();
+    warnOfOtherEditor(*plan);
     m_pendingSave = std::move(plan);
     m_pendingEverything = everything;
     m_pendingRevision = m_history.revision();

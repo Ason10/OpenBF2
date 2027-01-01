@@ -264,6 +264,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/CaptureRouteView.cpp"
     "${BF2_EDITOR_ROOT}/App/CaptureRouteView.h"
     "${BF2_EDITOR_ROOT}/App/EditSessionSave.cpp"
+    "${BF2_EDITOR_ROOT}/App/OtherEditors.cpp"
+    "${BF2_EDITOR_ROOT}/App/OtherEditors.h"
     "${BF2_EDITOR_ROOT}/App/SavePreviewPanel.cpp"
     "${BF2_EDITOR_ROOT}/App/SavePreviewPanel.h"
     "${BF2_EDITOR_ROOT}/App/RoadPanel.cpp"

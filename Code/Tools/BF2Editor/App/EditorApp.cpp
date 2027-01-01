@@ -13,6 +13,7 @@
 #include "App/ImGuiHost.h"
 #include "App/LevelDocument.h"
 #include "App/ModObjects.h"
+#include "App/OtherEditors.h"
 #include "App/PlayTest.h"
 #include "App/PropertyPickers.h"
 #include "App/SceneOverlay.h"
@@ -659,6 +660,15 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
     // WP6: the level's object files, opened once the level has loaded. Without them the level can still
     // be edited, but not saved (the log says why).
     LevelDocument document;
+    announceEditor();
+    if (otherEditorRuns())
+    {
+        const std::string text = "Another window of this editor is open. Two of them can save over each other's work, also in files "
+                                 "that maps share.";
+        logLine(LogLevel::Warning, "start: %s", text.c_str());
+        if (!m_options.windowHidden)
+            shell.warnAboutLevel(text, "Another editor is open");
+    }
     std::unique_ptr<PlayTest> playTest;     // soldier mode (App/PlayTest.h), once a level is open
     std::unique_ptr<HudEditor> hud;         // the game's HUD and the HUD editor, once the HUD is up
     if (level.isOpen())
@@ -678,6 +688,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
                           level.layerSize(), error, &session.layerModel(), runLines))
         {
             session.setDocument(&document);
+            announceEditor(document.levelDirectory());
             const std::string missing = missingObjects(document.missingTemplates());
             if (!missing.empty())
                 logLine(LogLevel::Error, "document: %s", missing.c_str());
