@@ -286,7 +286,12 @@ private:
         }
         const bool palette = TexturePalette::serves(key);
         const bool picker = kind == Kind::Text && PropertyPickers::serves(key);
+        // Enter goes on to the next row that is typed in, as Tab does.
+        if (m_typeNext)
+            ImGui::SetKeyboardFocusHere();
         bool changed = textCell(value, palette || picker ? -26.0f : -1.0f, typed);
+        m_typeNext = ImGui::IsItemDeactivated()
+                  && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
         if (changed && (kind == Kind::Number || kind == Kind::Numbers))
         {
             const std::vector<std::string> parts = numbersOf(typed);
@@ -320,6 +325,7 @@ private:
     std::string  m_subject;
     ClassicList  m_list;
     bool         m_groupOpen = false;
+    bool         m_typeNext = false;    // the next text field takes the keyboard
 };
 
 std::string pairText(const float v[2])
