@@ -192,18 +192,12 @@ void AnimationPanel::drawPicker(EditSession& session)
     if (current < 0)
         return;
     const AnimationDocument& document = documents.document(static_cast<size_t>(current));
-    ImGui::TextDisabled("%s; %s", document.archived ? "read from a mounted archive" : ("loose, saved to " + document.writePath).c_str(),
-                        document.modified() ? "modified" : "unchanged");
-    if (document.archived)
-        ImGui::TextColored(kWarning, "Read-only: extract the Objects archives (EditorObjects.extract), then start the editor again.");
-    else
-    {
-        ImGui::BeginDisabled(!session.animationsModified());
-        if (ImGui::Button("Save the animation systems"))
-            run("EditorAnimation.save");
-        ImGui::EndDisabled();
-        ImGui::SetItemTooltip("They also save with the level (File > Save).");
-    }
+    ImGui::TextDisabled("saved to %s; %s", document.writePath.c_str(), document.modified() ? "modified" : "unchanged");
+    ImGui::BeginDisabled(!session.animationsModified());
+    if (ImGui::Button("Save the animation systems"))
+        run("EditorAnimation.save");
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("They also save with the level (File > Save).");
     ImGui::SameLine();
     ImGui::TextDisabled("(?)");
     ImGui::SetItemTooltip("Edits change the files; the engine reads them when the level loads again (a playing system\n"

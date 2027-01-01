@@ -63,17 +63,14 @@ bool AnimationDocuments::open(const std::string& path, size_t& index, std::strin
         error = "an animation system is an .inc file";
         return false;
     }
-    const std::string resolved = io::fileManager->fileExistsEx(path, false);
-    const std::string loose = io::fileManager->fileExistsEx(path, true);
     std::string text;
-    if (resolved.empty() || !readThroughEngine(path, text))
+    if (io::fileManager->fileExistsEx(path, false).empty() || !readThroughEngine(path, text))
     {
         error = "the engine finds no " + path;
         return false;
     }
     AnimationDocument document;
     document.path = path;
-    document.archived = resolved != loose;
     document.writePath = looseWritePath(path);
     document.savedText = text;
     document.file.parse(text);
@@ -91,7 +88,7 @@ std::vector<size_t> AnimationDocuments::modified() const
     return out;
 }
 
-bool AnimationDocuments::planSave(SavePart& part)
+void AnimationDocuments::planSave(SavePart& part)
 {
     std::string written;
     for (size_t i = 0; i < m_documents.size(); ++i)
@@ -99,12 +96,6 @@ bool AnimationDocuments::planSave(SavePart& part)
         AnimationDocument& d = m_documents[i];
         if (!d.modified())
             continue;
-        if (d.archived)
-        {
-            part.refuse(d.path + " is read from a mounted archive, so not saved "
-                        "(EditorObjects.extract, then start the editor again)");
-            return false;
-        }
         const std::string text = d.file.render();
         part.add(d.writePath, text);
         part.onWritten([this, i, text]() { m_documents[i].savedText = text; });
@@ -112,7 +103,6 @@ bool AnimationDocuments::planSave(SavePart& part)
     }
     if (!written.empty())
         part.onReport([written](const SavePart&) { return "saved the animation systems " + written; });
-    return true;
 }
 
 } // namespace bf2editor

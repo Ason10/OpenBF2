@@ -1,5 +1,5 @@
 // Extracts object archives for loose-mode editing and packs the Objects folder into client/server archives.
-// Extraction never overwrites existing loose files. Editing requires archives to be unmounted because they take priority.
+// Extraction never overwrites existing loose files.
 // Packing applies the editor's file-kind exclusions, compresses only when smaller and atomically replaces each zip.
 #ifndef BF2EDITOR_FRAMEWORK_OBJECTARCHIVES_H
 #define BF2EDITOR_FRAMEWORK_OBJECTARCHIVES_H

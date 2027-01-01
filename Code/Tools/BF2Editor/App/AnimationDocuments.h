@@ -2,9 +2,8 @@
 
 // The animation systems the editor has opened: each `.inc` read through the engine's file manager -
 // what the engine loads, from a mounted archive or a loose file - and kept as a Framework/AnimationSystemFile,
-// edited in place. A system read from a mounted archive is read-only (it has no loose copy), as the
-// object editor's archived files are; they are edited after EditorObjects.extract. The level save
-// plans the modified ones (Framework/SavePlan). Editor-only code (D3).
+// edited in place. The level save plans the modified ones (Framework/SavePlan) as loose files of the mod, which
+// the editor reads before its archives. Editor-only code (D3).
 #ifndef BF2EDITOR_APP_ANIMATIONDOCUMENTS_H
 #define BF2EDITOR_APP_ANIMATIONDOCUMENTS_H
 
@@ -24,7 +23,6 @@ struct AnimationDocument
 {
     std::string         path;           // the engine's name ("Objects/Weapons/Handheld/at_mine/AnimationSystem1p.inc")
     std::string         writePath;      // where a save writes it (the mod's own folder)
-    bool                archived;       // read from a mounted archive: read-only
     std::string         savedText;
     AnimationSystemFile file;
     bool modified() const { return file.render() != savedText; }
@@ -42,8 +40,7 @@ public:
     int find(const std::string& path) const;
     std::vector<size_t> modified() const;
     // The modified ones into `part`, taken as saved once written; its answer "saved the animation systems <paths>".
-    // The part is refused (false) when one of them is archived.
-    bool planSave(SavePart& part);
+    void planSave(SavePart& part);
     void clear() { m_documents.clear(); }
 
 private:

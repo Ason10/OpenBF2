@@ -72,11 +72,7 @@ size_t TemplateDocuments::open(const std::string& path)
     using namespace dice::hfe;
     TemplateDocument document;
     document.path = path;
-    // The loose copy first, as the editor's file manager resolves every read; an archive only without one.
-    const std::string resolved = io::fileManager->fileExistsEx(path, false);
-    const std::string loose = io::fileManager->fileExistsEx(path, true);
-    document.exists = !resolved.empty();
-    document.archived = document.exists && resolved != loose;
+    document.exists = !io::fileManager->fileExistsEx(path, false).empty();
     document.writePath = looseWritePath(path);
     if (document.exists && readThroughEngine(path, document.savedText))
         document.file.parse(document.loadedText = document.savedText);
@@ -145,12 +141,6 @@ int TemplateDocuments::editTarget(const std::string& templateName, const std::st
         error = document.path + " is not there";
         return -1;
     }
-    if (document.archived)
-    {
-        error = document.path + " is read from a mounted archive, so an edit could not be saved: extract the "
-                "object archives (EditorObjects.extract) and start the editor again to edit templates";
-        return -1;
-    }
     return static_cast<int>(target);
 }
 
@@ -171,20 +161,14 @@ std::vector<size_t> TemplateDocuments::modified() const
     return list;
 }
 
-bool TemplateDocuments::planSave(size_t index, SavePart& part, std::string& error)
+void TemplateDocuments::planSave(size_t index, SavePart& part)
 {
     TemplateDocument& document = m_documents[index];
     const std::string text = document.file.render();
     if (text == document.savedText)
-        return true;
-    if (document.archived)
-    {
-        error = document.path + " is read from a mounted archive: not saved";
-        return false;
-    }
+        return;
     part.add(document.writePath, text);
     part.onWritten([this, index, text]() { m_documents[index].savedText = text; });
-    return true;
 }
 
 } // namespace bf2editor

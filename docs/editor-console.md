@@ -562,8 +562,8 @@ EditorPlayTest.weapon <template>   (the retail object editor's weapon test: a so
 ```
 
 The Object templates panel shows Test this weapon, with the rate of fire, reload time, magazine size and
-number of magazines beside it, for a weapon template. Stock weapons are read-only while the object archives
-are mounted; tune a clone, or the mod's own loose weapons.
+number of magazines beside it, for a weapon template. A changed weapon from an archive is
+saved as loose files of the mod.
 
 ### The HUD and the HUD editor
 

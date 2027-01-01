@@ -238,8 +238,7 @@ bool EditSession::materialCommand(const std::string& action, const std::vector<s
         std::snprintf(counts, sizeof(counts), "%u materials, %u cells", static_cast<unsigned>(defines.ids().size()),
                       static_cast<unsigned>(cells.cells().size()));
         result = m_materials.definePath() + ", " + m_materials.cellPath() + ": " + counts + "; "
-               + (m_materials.archived() ? "read from the mounted Common archives (read-only)"
-                                         : "loose, saved to " + m_materials.defineWritePath())
+               + "saved to " + m_materials.defineWritePath()
                + (m_materials.modified() ? "; modified" : "");
         return true;
     }
@@ -329,12 +328,6 @@ bool EditSession::materialCommand(const std::string& action, const std::vector<s
         return true;
     }
     // The edits
-    if (m_materials.archived())
-    {
-        result = "the material files are read from the mounted Common archives, so an "
-                 "edit could not be saved: extract them (EditorMaterial.extract) and start the editor again";
-        return false;
-    }
     MaterialEdit edit;
     edit.defineBefore = defines.render();
     edit.cellsBefore = cells.render();

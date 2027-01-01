@@ -536,12 +536,8 @@ void ObjectTemplatePanel::draw(EditSession& session, bool* open)
                 ImGui::PopID();
                 continue;
             }
-            if (document.archived)
-                ImGui::TextColored(kNote, "read from a mounted archive: read-only (extract the object archives and "
-                                          "start the editor again to edit it)");
-            else
-                ImGui::TextDisabled("loose; saved with the level to %s%s", document.writePath.c_str(),
-                                    document.modified() ? " (modified)" : "");
+            ImGui::TextDisabled("saved with the level to %s%s", document.writePath.c_str(),
+                                document.modified() ? " (modified)" : "");
             const std::vector<TemplatePropertyLine> lines = document.file.properties(m_template);
             if (lines.empty())
                 ImGui::TextDisabled("no lines of %s here", m_template);
@@ -575,59 +571,54 @@ void ObjectTemplatePanel::draw(EditSession& session, bool* open)
                     ImGui::TableNextColumn();
                     ImGui::TextUnformatted(spec);
                     ImGui::TableNextColumn();
-                    if (document.archived)
-                        ImGui::TextUnformatted(lines[k].value.c_str());
-                    else
+                    // A typed editor when the engine's binding says what the property holds (H7), else text; a
+                    // reference property (a texture, a file, a template, a material) keeps its text with a picker.
+                    const bool palette = TexturePalette::serves(lines[k].property);
+                    const bool picker = PropertyPickers::serves(lines[k].property);
+                    std::string typedValue;
+                    bool typed = false;
+                    if (!palette && !picker
+                        && typedEditor(propertyTypes(lines[k].property), lines[k].property, lines[k].value, typedValue, typed))
+                        run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(typedValue),
+                            "template");
+                    if (!typed)
                     {
-                        // A typed editor when the engine's binding says what the property holds (H7), else text; a
-                        // reference property (a texture, a file, a template, a material) keeps its text with a picker.
-                        const bool palette = TexturePalette::serves(lines[k].property);
-                        const bool picker = PropertyPickers::serves(lines[k].property);
-                        std::string typedValue;
-                        bool typed = false;
-                        if (!palette && !picker
-                            && typedEditor(propertyTypes(lines[k].property), lines[k].property, lines[k].value, typedValue, typed))
-                            run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(typedValue),
-                                "template");
-                        if (!typed)
+                        const bool editing = m_editFile == static_cast<int>(files[f]) && m_editLine == static_cast<int>(k);
+                        char buffer[256];
+                        copyText(buffer, sizeof(buffer), editing ? std::string(m_editValue) : lines[k].value);
+                        ImGui::SetNextItemWidth(palette || picker ? -(ImGui::CalcTextSize("...").x + ImGui::GetStyle().FramePadding.x * 2.0f
+                                                                      + ImGui::GetStyle().ItemSpacing.x)
+                                                                  : -1.0f);
+                        if (ImGui::InputText("##value", buffer, sizeof(buffer)))
                         {
-                            const bool editing = m_editFile == static_cast<int>(files[f]) && m_editLine == static_cast<int>(k);
-                            char buffer[256];
-                            copyText(buffer, sizeof(buffer), editing ? std::string(m_editValue) : lines[k].value);
-                            ImGui::SetNextItemWidth(palette || picker ? -(ImGui::CalcTextSize("...").x + ImGui::GetStyle().FramePadding.x * 2.0f
-                                                                          + ImGui::GetStyle().ItemSpacing.x)
-                                                                      : -1.0f);
-                            if (ImGui::InputText("##value", buffer, sizeof(buffer)))
-                            {
-                                copyText(m_editValue, sizeof(m_editValue), buffer);
-                                m_editFile = static_cast<int>(files[f]);
-                                m_editLine = static_cast<int>(k);
-                            }
-                            if (ImGui::IsItemDeactivatedAfterEdit() && editing)
-                            {
-                                run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(m_editValue),
-                                    "template");
-                                m_editFile = m_editLine = -1;
-                            }
-                            if (palette || picker)
-                            {
-                                ImGui::SameLine();
-                                std::string picked;
-                                if (palette ? TexturePalette::button("##palette", lines[k].property, lines[k].value, picked)
-                                            : PropertyPickers::button("##picker", lines[k].property, lines[k].value, session, picked))
-                                    run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(picked),
-                                        "template");
-                            }
+                            copyText(m_editValue, sizeof(m_editValue), buffer);
+                            m_editFile = static_cast<int>(files[f]);
+                            m_editLine = static_cast<int>(k);
                         }
-                        else
-                            ImGui::SetItemTooltip("%s (%s) - as the file writes it: %s", lines[k].property.c_str(),
-                                                  propertyTypes(lines[k].property)[0].c_str(), lines[k].value.c_str());
-                        ImGui::TableNextColumn();
-                        if (ImGui::SmallButton("x"))
-                            run(std::string("EditorObjectTemplate.remove ") + m_template + " " + spec, "template");
-                        ImGui::SetItemTooltip("Take this line out of the file (the engine keeps the value until the level "
-                                              "loads again).");
+                        if (ImGui::IsItemDeactivatedAfterEdit() && editing)
+                        {
+                            run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(m_editValue),
+                                "template");
+                            m_editFile = m_editLine = -1;
+                        }
+                        if (palette || picker)
+                        {
+                            ImGui::SameLine();
+                            std::string picked;
+                            if (palette ? TexturePalette::button("##palette", lines[k].property, lines[k].value, picked)
+                                        : PropertyPickers::button("##picker", lines[k].property, lines[k].value, session, picked))
+                                run(std::string("EditorObjectTemplate.set ") + m_template + " " + spec + " " + quoted(picked),
+                                    "template");
+                        }
                     }
+                    else
+                        ImGui::SetItemTooltip("%s (%s) - as the file writes it: %s", lines[k].property.c_str(),
+                                              propertyTypes(lines[k].property)[0].c_str(), lines[k].value.c_str());
+                    ImGui::TableNextColumn();
+                    if (ImGui::SmallButton("x"))
+                        run(std::string("EditorObjectTemplate.remove ") + m_template + " " + spec, "template");
+                    ImGui::SetItemTooltip("Take this line out of the file (the engine keeps the value until the level "
+                                          "loads again).");
                     ImGui::PopID();
                 }
                 ImGui::EndTable();

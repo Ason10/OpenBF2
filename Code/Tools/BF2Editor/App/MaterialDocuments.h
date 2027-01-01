@@ -2,9 +2,7 @@
 
 // The material editor's two files: Common/Material/materialManagerDefine.con and materialManagerSettings.con, read through the engine's
 // own file manager - so exactly what the engine ran when the level loaded - and kept as Framework/MaterialFiles
-// documents, edited in place. As with the object templates (App/TemplateDocuments), a file read from a mounted
-// archive is read-only: the stock files sit in Common_server.zip and Common_client.zip, so
-// they are edited once the Common archives are extracted. A save
+// documents, edited in place. A save
 // plans the loose path the engine would write (FileManager::getWritePath: the mod's own folder), CRLF as the
 // engine's text-mode writes leave it; Framework/SavePlan writes it through source control, atomically, and
 // verifies it. Editor-only code (D3).
@@ -42,12 +40,9 @@ public:
     const std::string& cellPath() const { return m_cells.path; }
     const std::string& defineWritePath() const { return m_define.writePath; }
     const std::string& cellWritePath() const { return m_cells.writePath; }
-    // Either file read from a mounted archive (so neither can be saved where the game would read it).
-    bool archived() const { return m_define.archived || m_cells.archived; }
     bool modified() const;
-    // The modified files into `part`, taken as saved once written; nothing when none is. The part is refused
-    // (false) while the files are archived.
-    bool planSave(SavePart& part);
+    // The modified files into `part`, taken as saved once written; nothing when none is.
+    void planSave(SavePart& part);
 
 private:
     struct File
@@ -56,8 +51,7 @@ private:
         std::string writePath;
         std::string savedText;
         bool        exists;
-        bool        archived;
-        File() : exists(false), archived(false) {}
+        File() : exists(false) {}
     };
     bool read(File& file, const std::string& path, std::string& text);
 

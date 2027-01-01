@@ -1,5 +1,5 @@
 // Edits a selected or named template's properties, children and components through undoable console actions.
-// Repeated properties use property#index. Mounted archive documents are read-only.
+// Repeated properties use property#index.
 // Also exposes object-archive extraction and packing for loose-object editing.
 #ifndef BF2EDITOR_APP_OBJECTTEMPLATEPANEL_H
 #define BF2EDITOR_APP_OBJECTTEMPLATEPANEL_H

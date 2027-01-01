@@ -318,8 +318,7 @@ bool EditSession::objectTemplateFiles(const std::string& name, std::string& resu
                       name.c_str());
         result += (i ? "; " : "") + document.path
                 + (!document.exists ? std::string(" (none)")
-                                    : document.archived ? std::string(" (from a mounted archive: read-only)")
-                                                        : " (loose, saved to " + document.writePath + ")")
+                                    : " (saved to " + document.writePath + ")")
                 + (document.exists ? std::string(blocks) : std::string()) + (document.modified() ? ", modified" : "");
     }
     return true;
@@ -440,7 +439,7 @@ std::vector<EditSession::TemplateProperty> EditSession::templateProperties(const
     std::string error;
     if (readOnly && m_templateDocuments.filesOf(objectTemplate->getName(), files, error))
         for (size_t i = 0; i < files.size(); ++i)
-            readOnly = readOnly && (!m_templateDocuments.document(files[i]).exists || m_templateDocuments.document(files[i]).archived);
+            readOnly = readOnly && !m_templateDocuments.document(files[i]).exists;
 
     // The groups in the order they first come up.
     std::vector<std::string> groups;
@@ -822,12 +821,7 @@ void EditSession::planObjectTemplates(SavePlan& plan)
     std::string answer;
     for (size_t i = 0; i < modified.size(); ++i)
     {
-        std::string error;
-        if (!m_templateDocuments.planSave(modified[i], part, error))
-        {
-            part.refuse("object template NOT saved: " + error);
-            return;
-        }
+        m_templateDocuments.planSave(modified[i], part);
         answer += (i ? ", " : "saved the object template files ") + m_templateDocuments.document(modified[i]).writePath;
     }
     part.onReport([answer](const SavePart&) { return answer; });
@@ -885,7 +879,7 @@ bool EditSession::objectArchivesStatus(std::string& result)
 {
     const std::string mod = modDirectory();
     const std::vector<std::string> zips = objectArchivesOf(mod);
-    result = m_objectArchivesMounted ? "the object archives are mounted (templates only they hold are read-only): "
+    result = m_objectArchivesMounted ? "the object archives are mounted (the mod's loose files are read before them, and saves go there): "
                                      : "loose objects (+looseObjects 1): the object archives are not mounted: ";
     for (size_t i = 0; i < zips.size(); ++i)
         result += (i ? ", " : "") + zips[i];
@@ -1134,12 +1128,6 @@ bool findChildTarget(TemplateDocuments& documents, const std::string& name, cons
     {
         error = "no file of " + target.templateName + " adds the child " + child + " (a component or the engine made it): "
                 "refused";
-        return false;
-    }
-    if (documents.document(target.file).archived)
-    {
-        error = documents.document(target.file).path + " is read from a mounted archive, so the change could not be "
-                "saved: refused";
         return false;
     }
     return true;
@@ -1556,11 +1544,6 @@ bool EditSession::addTemplateComponent(const std::string& name, const std::strin
         }
     }
     TemplateDocument& document = m_templateDocuments.document(static_cast<size_t>(target));
-    if (document.archived)
-    {
-        result = document.path + " is read from a mounted archive, so the change could not be saved: refused";
-        return false;
-    }
     TemplateEdit edit;
     edit.file = static_cast<size_t>(target);
     edit.before = document.file.render();
@@ -1642,11 +1625,6 @@ bool EditSession::removeTemplateComponent(const std::string& name, const std::st
         return false;
     }
     TemplateDocument& document = m_templateDocuments.document(static_cast<size_t>(target));
-    if (document.archived)
-    {
-        result = document.path + " is read from a mounted archive, so the change could not be saved: refused";
-        return false;
-    }
     TemplateEdit edit;
     edit.file = static_cast<size_t>(target);
     edit.before = document.file.render();
@@ -2186,20 +2164,6 @@ bool EditSession::renameObjectTemplate(const std::string& name, const std::strin
     }
     std::sort(files.begin(), files.end());
     files.erase(std::unique(files.begin(), files.end()), files.end());
-    for (size_t i = 0; i < files.size(); ++i)
-    {
-        const TemplateDocument& document = m_templateDocuments.document(files[i]);
-        if (document.exists && document.archived)
-        {
-            TemplateFile probe = document.file;
-            if (probe.renameTemplateLines(realName, newName))
-            {
-                result = document.path + " names " + realName + " and is read from a mounted archive, so it could not "
-                         "follow the rename: refused";
-                return false;
-            }
-        }
-    }
     // One batch: each file that names it, then the engine and the level.
     m_templateBatching = true;
     m_templateBatch.clear();
@@ -2318,11 +2282,6 @@ bool EditSession::changeTemplateType(const std::string& name, const std::string&
         TemplateDocument& document = m_templateDocuments.document(files[i]);
         if (!document.exists)
             continue;
-        if (document.archived)
-        {
-            result = document.path + " is read from a mounted archive, so the change could not be saved: refused";
-            return false;
-        }
         const std::string before = document.file.render();
         TemplateFile probe = document.file;
         const bool renamed = probe.setBlockClass(realName, realClass);
@@ -2875,11 +2834,6 @@ bool EditSession::geometryCommand(const std::string& action, const std::string& 
         if (lines.empty())
             result += " no geometry lines";
         return true;
-    }
-    if (document.archived)
-    {
-        result = document.path + " is read from a mounted archive, so the change could not be saved: refused";
-        return false;
     }
     std::string property;
     int which = -1;

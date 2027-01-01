@@ -4,8 +4,7 @@
 // database of Common/Material/ - a filtered material list, the selected material's properties, the pair matrix
 // for any attacker and defender types (no retail restriction, census §7.5) showing the damage modifier or one
 // template slot, and the selected cell's damage modifier and templates. Every change runs its EditorMaterial
-// console line, so each is one undoable edit; the files save with the level. Read-only while the Common
-// archives are mounted (the panel says how to edit). Editor-only code (D3).
+// console line, so each is one undoable edit; the files save with the level. Editor-only code (D3).
 #ifndef BF2EDITOR_APP_MATERIALPANEL_H
 #define BF2EDITOR_APP_MATERIALPANEL_H
 

@@ -98,9 +98,6 @@ const SystemSpec kSystemProperties[] = {
     { "cameraSpring.fire", ValueType::Vec3 }, { "cameraSpring.look", ValueType::Vec2 },
 };
 
-const char kReadOnly[] = " is read from a mounted archive, so an edit could not be saved: "
-                         "extract the Objects archives (EditorObjects.extract) and start the editor again";
-
 // Small helpers
 
 std::string lower(std::string text)
@@ -765,7 +762,7 @@ bool EditSession::animationCommand(const std::string& action, const std::vector<
         char text[160];
         std::snprintf(text, sizeof(text), ": %d animations, %d bundles, %d triggers", counts[0], counts[1], counts[2]);
         result = document.path + text + (counts[3] ? ", " + number(counts[3]) + " value holders" : std::string()) + "; "
-               + (document.archived ? std::string("read from a mounted archive (read-only)") : "loose, saved to " + document.writePath)
+               + "saved to " + document.writePath
                + (document.modified() ? "; modified" : "");
         return true;
     }
@@ -965,11 +962,6 @@ bool EditSession::animationEdit(const std::string& action, const std::vector<std
             result = a1 + "'s files name no animationSystem1P or animationSystem3P";
             return false;
         }
-        if (targetFiles.empty() || m_templateDocuments.document(targetFiles[0]).archived)
-        {
-            result = a0 + "'s files are read from a mounted archive: its folder cannot take new files";
-            return false;
-        }
         const std::string targetFolder = folderOf(slashes(m_templateDocuments.document(targetFiles[0]).path));
         const std::string targetWrite = folderOf(slashes(m_templateDocuments.document(targetFiles[0]).writePath));
         const std::string sourceFolder = folderOf(slashes(m_templateDocuments.document(sourceFiles[0]).path));
@@ -1075,11 +1067,6 @@ bool EditSession::animationEdit(const std::string& action, const std::vector<std
                 result = "no value holders";
             return true;
         }
-        if (d.archived)
-        {
-            result = d.path + kReadOnly;
-            return false;
-        }
         std::string values;
         if (!oneWord(a0))
         {
@@ -1133,11 +1120,6 @@ bool EditSession::animationEdit(const std::string& action, const std::vector<std
     if (!known)
     {
         result = "no animation action '" + action + "'";
-        return false;
-    }
-    if (d.archived)
-    {
-        result = d.path + kReadOnly;
         return false;
     }
     if ((needsBundle && (!selected || kind != AnimationKind::Bundle || !object))

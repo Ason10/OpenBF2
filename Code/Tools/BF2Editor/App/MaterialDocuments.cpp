@@ -59,11 +59,7 @@ bool MaterialDocuments::read(File& file, const std::string& path, std::string& t
 {
     using namespace dice::hfe;
     file.path = path;
-    // The loose copy first, as the editor's file manager resolves every read; an archive only without one.
-    const std::string resolved = io::fileManager->fileExistsEx(path, false);
-    const std::string loose = io::fileManager->fileExistsEx(path, true);
-    file.exists = !resolved.empty();
-    file.archived = file.exists && resolved != loose;
+    file.exists = !io::fileManager->fileExistsEx(path, false).empty();
     file.writePath = looseWritePath(path);
     text.clear();
     if (file.exists && readThroughEngine(path, text))
@@ -99,16 +95,10 @@ bool MaterialDocuments::modified() const
     return m_loaded && (m_defineFile.render() != m_define.savedText || m_cellFile.render() != m_cells.savedText);
 }
 
-bool MaterialDocuments::planSave(SavePart& part)
+void MaterialDocuments::planSave(SavePart& part)
 {
     if (!modified())
-        return true;
-    if (archived())
-    {
-        part.refuse("the material files are read from the mounted Common archives, so not saved "
-                    "(EditorMaterial.extract, then start the editor again)");
-        return false;
-    }
+        return;
     std::string written;
     const std::string defineText = m_defineFile.render();
     const std::string cellText = m_cellFile.render();
@@ -125,7 +115,6 @@ bool MaterialDocuments::planSave(SavePart& part)
         written += (written.empty() ? "" : ", ") + m_cells.writePath;
     }
     part.onReport([written](const SavePart&) { return "saved the material files " + written; });
-    return true;
 }
 
 } // namespace bf2editor

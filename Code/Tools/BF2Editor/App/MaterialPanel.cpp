@@ -107,28 +107,15 @@ void MaterialPanel::draw(EditSession& session, bool* open)
     const MaterialDefineFile& defines = documents.defines();
     const MaterialCellFile& cells = documents.cells();
     const std::vector<int> ids = defines.ids();
-    const bool readOnly = documents.archived();
 
     // The files
-    ImGui::TextDisabled("%u materials, %u cells; %s%s", static_cast<unsigned>(ids.size()),
-                        static_cast<unsigned>(cells.cells().size()),
-                        readOnly ? "read from the mounted Common archives" : "loose files", documents.modified() ? "; modified" : "");
-    if (readOnly)
-    {
-        ImGui::TextColored(kWarning, "Read-only: the mod has no unpacked copy.");
-        if (ImGui::Button("Extract the Common archives"))
-            run("EditorMaterial.extract");
-        ImGui::SameLine();
-        ImGui::TextDisabled("then start the editor again");
-    }
-    else
-    {
-        ImGui::BeginDisabled(!documents.modified());
-        if (ImGui::Button("Save the material files"))
-            run("EditorMaterial.save");
-        ImGui::EndDisabled();
-        ImGui::SetItemTooltip("They also save with the level (File > Save).");
-    }
+    ImGui::TextDisabled("%u materials, %u cells%s", static_cast<unsigned>(ids.size()),
+                        static_cast<unsigned>(cells.cells().size()), documents.modified() ? "; modified" : "");
+    ImGui::BeginDisabled(!documents.modified());
+    if (ImGui::Button("Save the material files"))
+        run("EditorMaterial.save");
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("They also save with the level (File > Save).");
     if (!m_message.empty())
         ImGui::TextColored(m_failed ? kWarning : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s", m_message.c_str());
 
@@ -162,7 +149,6 @@ void MaterialPanel::draw(EditSession& session, bool* open)
         }
     }
     ImGui::EndChild();
-    ImGui::BeginDisabled(readOnly);
     ImGui::SetNextItemWidth(150.0f);
     ImGui::InputTextWithHint("##newName", "new material's name", m_newName, sizeof(m_newName));
     ImGui::SameLine();
@@ -178,7 +164,6 @@ void MaterialPanel::draw(EditSession& session, bool* open)
             m_material = -1;
     }
     ImGui::SetItemTooltip("The selected material and every cell it is in (one undoable edit).");
-    ImGui::EndDisabled();
 
     // The selected material
     if (m_material >= 0 && defines.has(m_material))
@@ -200,9 +185,7 @@ void MaterialPanel::draw(EditSession& session, bool* open)
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(properties[i].c_str());
                 ImGui::TableNextColumn();
-                if (readOnly)
-                    ImGui::TextUnformatted(value.c_str());
-                else if (properties[i] == "type")
+                if (properties[i] == "type")
                 {
                     int type = std::atoi(value.c_str());
                     ImGui::SetNextItemWidth(-1.0f);
@@ -326,7 +309,6 @@ void MaterialPanel::draw(EditSession& session, bool* open)
         char title[96];
         std::snprintf(title, sizeof(title), "Cell %d %d", m_cellA, m_cellB);
         ImGui::SeparatorText(title);
-        ImGui::BeginDisabled(readOnly);
         std::string damage;
         if (!cells.damageMod(m_cellA, m_cellB, damage))
         {
@@ -396,7 +378,6 @@ void MaterialPanel::draw(EditSession& session, bool* open)
                 run(line);
             }
         }
-        ImGui::EndDisabled();
     }
     ImGui::End();
 }
