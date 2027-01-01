@@ -10,6 +10,7 @@
 #include "Overgrowth/OverGrowth.h"            // the whole-map overlay exports 0x100C8F40 / 0x100C9250
 
 #include "../RendDX9/RendDX9Base.h"           // readStringSettingDefault, textureManagerGetTexture
+#include "../RendDX9/Texture.h"
 #include "../../RendDX9Abi/PluginAbi.h"
 #include "../../RendDX9Abi/Vc71String.h"
 
@@ -323,6 +324,8 @@ TerrainEditableString TerrainEditable::getLevelSavePath() const
 // (E+0x94) - only a changed name: the record's main texture reference dropped (not
 // nulled), the name stored straight into the record (+0x2C; NOT through its setName slot) and the
 // texture fetched again. The other three textures are left alone. The layer is not bounded.
+// [CHOSEN, not recovered] BF2_IMAGE_EDITOR gives the side projection the same texture, with its own reference, as
+// Terrain::loadDetailTextures does without a side pair: a null one draws the side-projected layers black.
 void TerrainEditable::setDetailTextureName(int layer, const TerrainEditableString& name)
 {
     TerrainDetailTextureEditable* const record = static_cast<TerrainDetailTextureEditable*>(
@@ -334,6 +337,12 @@ void TerrainEditable::setDetailTextureName(int layer, const TerrainEditableStrin
     terrainReleaseTexture(record->texture);
     record->name = newName;
     record->texture = dx9rend::textureManagerGetTexture(newName);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    terrainReleaseTexture(record->sideTexture);
+    record->sideTexture = record->texture;
+    if (record->sideTexture)
+        dx9rend::textureAddRef(static_cast<dx9rend::EngineTexture*>(record->sideTexture));
+#endif
 }
 
 // the record's material byte (+0x14), read and written directly.
