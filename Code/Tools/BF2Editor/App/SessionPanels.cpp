@@ -199,7 +199,7 @@ void SessionPanels::draw(EditSession& session)
     }
     if (ImGui::BeginPopupModal("Snap all objects", 0, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::TextUnformatted("Every object of the level's files goes down onto the terrain (one undoable edit).");
+        ImGui::TextUnformatted("Every object of the level's files is snapped as the snap options say (one undoable edit).");
         if (ImGui::Button("Snap them"))
         {
             session.runCommand("EditorLevel.snapAllToGround", "snap");

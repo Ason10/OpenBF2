@@ -178,29 +178,25 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
             change.id = it->first;
             if (!transformOf(change.id, change.before))
                 continue;
-            float anchor[3] = { change.before.m[12], change.before.m[13], change.before.m[14] };
-            worldAnchorOf(change.id, anchor);
-            float ground = 0.0f;
-            if (!m_level.groundHeight(anchor[0], anchor[2], ground))
-            {
-                ++offMap;
-                continue;
-            }
-            const float y = snapPivotHeight(object(change.id), ground);
-            if (change.before.m[13] == y)
-                continue;
             change.after = change.before;
-            change.after.m[13] = y;
-            changes.push_back(change);
+            if (!snapPlacement(change.id, change.after))
+                ++offMap;
+            else if (std::memcmp(change.after.m, change.before.m, sizeof(change.after.m)) != 0)
+                changes.push_back(change);
+        }
+        if (snapsNothing())
+        {
+            result = kSnapsOff;
+            return true;
         }
         char text[160];
         if (changes.empty())
         {
-            std::snprintf(text, sizeof(text), "every object is on the ground already%s", offMap ? " (some lie off the terrain)" : "");
+            std::snprintf(text, sizeof(text), "every object is snapped already%s", offMap ? " (some lie off the terrain)" : "");
             result = text;
             return true;
         }
-        std::snprintf(text, sizeof(text), "Snap all %u objects to the ground", static_cast<unsigned>(changes.size()));
+        std::snprintf(text, sizeof(text), "Snap all %u objects", static_cast<unsigned>(changes.size()));
         if (!applyTransforms(changes, text, result))
             return false;
         result = text;

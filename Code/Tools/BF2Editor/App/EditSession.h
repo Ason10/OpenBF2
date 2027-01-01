@@ -426,8 +426,13 @@ public:
     void snapGrid(float& x, float& z) const;
     // The height a free move sets an object down on at (x, z): the terrain or the water, or another object's
     // top when snapping onto objects is on (the selection itself left out). False off the terrain.
-    bool snapSurface(float x, float z, float& height) const;
+    bool snapSurface(float x, float z, float& height, unsigned object = 0, bool* onObject = 0) const;
+    // The object's placement moved as the snap options say: onto the grid, and on the object below or the ground. False
+    // where there is no terrain.
+    bool snapPlacement(unsigned id, dice::hfe::Mat4& placement) const;
     bool hasLightmaps() const { return hasLevelFile("Lightmaps/*.dds") || hasLevelFile("Lightmaps/Objects/*.dds"); }
+    bool snapsNothing() const { return !m_snapModes.ground && !m_snapModes.objects && !m_snapModes.grid; }
+    static const char* const kSnapsOff;
 
     // View overlays
     // What the view draws besides the level: the gameplay markers by kind, the lines from spawn points and

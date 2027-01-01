@@ -58,10 +58,12 @@ namespace
 class PickPredicator : public dice::hfe::world::ObjectPredicator
 {
 public:
-    explicit PickPredicator(const EditSession& session, bool ignoreSelection = false, const std::set<IObject*>* roots = 0)
+    explicit PickPredicator(const EditSession& session, bool ignoreSelection = false, const std::set<IObject*>* roots = 0,
+                            unsigned ignored = 0)
         : m_session(session)
         , m_ignoreSelection(ignoreSelection)
         , m_roots(roots)
+        , m_ignored(ignored)
     {
     }
     virtual bool predicate(IObject* object)
@@ -72,6 +74,8 @@ public:
         if (!root)
             root = object;
         if (m_ignoreSelection && m_session.selection().contains(root->getObjectId()))
+            return false;
+        if (m_ignored && root->getObjectId() == m_ignored)
             return false;
         if (m_roots && !m_roots->count(root))
             return false;
@@ -85,6 +89,7 @@ private:
     const EditSession& m_session;
     bool               m_ignoreSelection;
     const std::set<IObject*>* m_roots;
+    unsigned           m_ignored;
 };
 
 // Where the ray first enters the object's bounds, in world units along the (unit) ray: its local box
@@ -698,7 +703,7 @@ bool EditSession::templateEdit(size_t file, const std::string& className, const 
     return true;
 }
 
-bool EditSession::snapSurface(float x, float z, float& height) const
+bool EditSession::snapSurface(float x, float z, float& height, unsigned object, bool* onObject) const
 {
     float terrain = 0.0f, water = 0.0f;
     const bool onTerrain = m_level.groundHeight(x, z, terrain);
@@ -711,7 +716,7 @@ bool EditSession::snapSurface(float x, float z, float& height) const
     {
         // A ray straight down onto the other objects' collision meshes, from high above, the selection left
         // out (retail cast it through the object's centre from a level height above, EditorEngine 0x100333A0).
-        PickPredicator predicator(*this, true);
+        PickPredicator predicator(*this, true, 0, object);
         IObject* hit = 0;
         Vec3 point = makeVec3(0.0f, 0.0f, 0.0f);
         Vec3 normal = makeVec3(0.0f, 0.0f, 0.0f);
@@ -721,8 +726,29 @@ bool EditSession::snapSurface(float x, float z, float& height) const
         if (dice::hfe::world::objectManager->intersectLine(hit, point, normal, part, from, delta, &predicator, true, false,
                                                            false, false, kExcludeNothing)
             && hit && point.y > height)
+        {
             height = point.y;
+            if (onObject)
+                *onObject = true;
+        }
     }
+    return true;
+}
+
+bool EditSession::snapPlacement(unsigned id, Mat4& placement) const
+{
+    float anchor[3] = { placement.m[12], placement.m[13], placement.m[14] };
+    worldAnchorOf(id, anchor);
+    const float from[2] = { placement.m[12], placement.m[14] };
+    snapGrid(placement.m[12], placement.m[14]);
+    if (!m_snapModes.ground && !m_snapModes.objects)
+        return true;
+    float height = 0.0f;
+    bool onObject = false;
+    if (!snapSurface(anchor[0] + placement.m[12] - from[0], anchor[2] + placement.m[14] - from[1], height, id, &onObject))
+        return false;
+    if (m_snapModes.ground || onObject)
+        placement.m[13] = snapPivotHeight(object(id), height);
     return true;
 }
 
@@ -4711,19 +4737,23 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
     }
     if (!atGiven)
     {
-        // The primary is snapped to the ground as snapSelectionToGround does it; the others keep their places around it.
-        float anchor[3] = { point[0], point[1], point[2] };
-        worldAnchorOf(made[0], anchor);
-        float rise = 0.0f, ground = 0.0f;
-        Mat4 primary;
-        if (transformOf(made[0], primary) && m_level.groundHeight(anchor[0], anchor[2], ground))
-            rise = snapPivotHeight(object(made[0]), ground) - primary.m[13];
-        for (size_t i = 0; i < made.size() && rise != 0.0f; ++i)
+        // The primary is snapped as snapSelectionToGround does it; the others keep their places around it.
+        float by[3] = { 0.0f, 0.0f, 0.0f };
+        Mat4 primary, snapped;
+        if (transformOf(made[0], primary))
+        {
+            snapped = primary;
+            if (snapPlacement(made[0], snapped))
+                for (int k = 0; k < 3; ++k)
+                    by[k] = snapped.m[12 + k] - primary.m[12 + k];
+        }
+        for (size_t i = 0; i < made.size() && (by[0] != 0.0f || by[1] != 0.0f || by[2] != 0.0f); ++i)
         {
             Mat4 stood;
             if (!transformOf(made[i], stood))
                 continue;
-            stood.m[13] += rise;
+            for (int k = 0; k < 3; ++k)
+                stood.m[12 + k] += by[k];
             if (!setTransformNow(made[i], stood, error))
                 logLine(LogLevel::Warning, "paste: the snap to the surface did not apply: %s", error.c_str());
         }
@@ -4740,6 +4770,8 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
     return true;
 }
 
+const char* const EditSession::kSnapsOff = "nothing to snap to: Snap To Ground, Snap To Objects and Snap To Grid are off";
+
 bool EditSession::snapSelectionToGround(std::string& result)
 {
     if (m_selection.empty())
@@ -4755,22 +4787,16 @@ bool EditSession::snapSelectionToGround(std::string& result)
         change.id = m_selection.ids()[i];
         if (!transformOf(change.id, change.before))
             continue;
-        // The retail snap (EditorEngine 0x100333A0): the terrain under the object's anchor, and the pivot
-        // at that height less the anchor's (or the bounding box's lowest point); X and Z are kept.
-        float anchor[3] = { change.before.m[12], change.before.m[13], change.before.m[14] };
-        worldAnchorOf(change.id, anchor);
-        float ground = 0.0f;
-        if (!m_level.groundHeight(anchor[0], anchor[2], ground))
+        // The retail snap (EditorEngine 0x100333A0): the surface under the object's anchor, as the snap options say, and
+        // the pivot at that height less the anchor's (or the bounding box's lowest point).
+        change.after = change.before;
+        if (!snapPlacement(change.id, change.after))
         {
             offMap.push_back(change.id);
             continue;
         }
-        const float y = snapPivotHeight(object(change.id), ground);
-        if (change.before.m[13] == y)
-            continue;                               // on the ground already
-        change.after = change.before;
-        change.after.m[13] = y;
-        changes.push_back(change);
+        if (std::memcmp(change.after.m, change.before.m, sizeof(change.after.m)) != 0)
+            changes.push_back(change);
     }
     if (!offMap.empty())
     {
@@ -4779,11 +4805,10 @@ bool EditSession::snapSelectionToGround(std::string& result)
     }
     if (changes.empty())
     {
-        result = "the selection is on the ground already";
+        result = snapsNothing() ? kSnapsOff : "the selection is snapped already";
         return true;
     }
-    const std::string label = changes.size() == 1 ? "Snap " + describe(changes[0].id) + " to the ground"
-                                                   : labelFor("Snap") + " to the ground";
+    const std::string label = changes.size() == 1 ? "Snap " + describe(changes[0].id) : labelFor("Snap");
     if (!applyTransforms(changes, label, result))
         return false;
     result = label;
