@@ -1129,8 +1129,9 @@ public:
                                const std::string& levelDir, const std::string& levelPath, std::string& result);
     bool traceObjectLightmaps(int quality, bool selectedOnly, std::string& result);
     // A staging folder `root` with every object lightmap the level has: its atlas unpacked, its single ones over them.
+    // `lost`: those that could not be read, by file name, each with the reason.
     bool stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root, int& unpacked,
-                              int& kept, std::string& error);
+                              int& kept, std::map<std::string, std::string>& lost, std::string& error);
     // The overgrowth's plants with collision as objects, which block light in a trace and get no lightmap themselves. The
     // level's script has them, or after a change of the overgrowth the grown plants. False with `error` when they cannot
     // be made.

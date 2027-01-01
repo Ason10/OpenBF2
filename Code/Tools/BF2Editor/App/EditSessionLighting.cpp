@@ -402,8 +402,49 @@ bool EditSession::traceTerrainLightmaps(int quality, bool primary, bool surround
     return true;
 }
 
+namespace
+{
+
+std::string lowerName(std::string text)
+{
+    for (size_t i = 0; i < text.size(); ++i)
+        text[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(text[i])));
+    return text;
+}
+
+// "<n> object lightmaps could not be read (<name>: <reason>)", with the first of them; empty for none.
+std::string lostLightmaps(const std::map<std::string, std::string>& lost)
+{
+    return lost.empty() ? std::string()
+                        : std::to_string(lost.size()) + " object lightmaps could not be read (" + lost.begin()->first + ": "
+                              + lost.begin()->second + ")";
+}
+
+// A smaller atlas leaves the old one's last pages in the level's folder, named by no entry now. What to say about them,
+// empty for none.
+std::string oldAtlasPages(const std::string& levelDir)
+{
+    std::vector<AtlasEntry> packed;
+    std::string index, ignored;
+    if (!ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", index, ignored)
+        || !parseAtlasIndex(index, packed, ignored))
+        return std::string();
+    std::vector<std::string> listed, present;
+    listFolderFiles(levelDir + "Lightmaps/Objects", std::string(), listed);
+    for (size_t i = 0; i < listed.size(); ++i)
+        if (listed[i].find('/') == std::string::npos)   // not those moved into Unused
+            present.push_back(listed[i]);
+    const size_t old = unnamedAtlasPages(packed, present).size();
+    return old ? "; " + std::to_string(old) + " pages of the old atlas are named by no entry now (EditorLighting.cleanLightmaps "
+                     "1 moves them into Lightmaps/Objects/Unused)"
+               : std::string();
+}
+
+} // namespace
+
 bool EditSession::stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root,
-                                       int& unpacked, int& kept, std::string& error)
+                                       int& unpacked, int& kept, std::map<std::string, std::string>& lost,
+                                       std::string& error)
 {
     if (!makeStagingFolder("lightmaps", root, error))
         return false;
@@ -415,8 +456,12 @@ bool EditSession::stageObjectLightmaps(const std::string& levelDir, const std::s
     CreateDirectoryA((root + "/" + folder).c_str(), 0);
     unpacked = kept = 0;
     std::string index, why;
-    if (ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", index, why))
+    if (onlyInArchive("Lightmaps/Objects/LightmapAtlas.tai"))
+        lost["LightmapAtlas.tai"] = "it is only in an archive of the level";
+    else if (fileThere(levelDir + "Lightmaps/Objects/LightmapAtlas.tai"))
     {
+        if (!ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", index, error))
+            return false;
         std::vector<AtlasEntry> entries;
         if (!parseAtlasIndex(index, entries, why))
         {
@@ -434,21 +479,35 @@ bool EditSession::stageObjectLightmaps(const std::string& levelDir, const std::s
                 ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/" + pageName, bytes, why);
                 page = pages.insert(std::make_pair(pageName, bytes)).first;
             }
+            const std::string name = atlasFileName(entries[i].texture);
             std::string texture;
-            if (cutAtlasTexture(page->second, entries[i], texture, why)
-                && ObjectLibrary::writeTextFile(staged + atlasFileName(entries[i].texture), texture, why))
+            if (page->second.empty())
+                why = pageName + " is missing or empty";
+            else if (cutAtlasTexture(page->second, entries[i], texture, why)
+                     && ObjectLibrary::writeTextFile(staged + name, texture, why))
+            {
                 ++unpacked;
+                continue;
+            }
+            lost[lowerName(name)] = why;
         }
     }
     std::vector<std::string> own;
     listFolderFiles(levelDir + "Editor/Lightmaps/Objects", std::string(), own);
     for (size_t i = 0; i < own.size(); ++i)
     {
+        const std::string name = lowerName(own[i]);
+        if (name.find('/') != std::string::npos || name.size() < 4 || name.compare(name.size() - 4, 4, ".dds") != 0)
+            continue;
         std::string data;
-        if (own[i].find('/') == std::string::npos
-            && ObjectLibrary::readTextFile(levelDir + "Editor/Lightmaps/Objects/" + own[i], data, why)
+        if (ObjectLibrary::readTextFile(levelDir + "Editor/Lightmaps/Objects/" + own[i], data, why)
             && ObjectLibrary::writeTextFile(staged + own[i], data, why))
+        {
             ++kept;
+            lost.erase(name);
+        }
+        else
+            lost[name] = why;
     }
     return true;
 }
@@ -464,9 +523,11 @@ bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string
         return false;
     }
     int unpacked = 0, kept = 0;
-    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, error))
+    std::map<std::string, std::string> lost;
+    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, lost, error) || !lost.empty())
     {
-        result = "the lightmap atlas NOT packed: " + error;
+        // The new atlas replaces the level's, so an object left out of it would lose its lightmap.
+        result = "the lightmap atlas NOT packed: " + (lost.empty() ? error : lostLightmaps(lost));
         return false;
     }
     const std::string folder = levelPath + "/Lightmaps/Objects";
@@ -515,7 +576,8 @@ bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string
         return false;
     }
     result = "packed " + std::to_string(packed.size()) + " object lightmaps into " + std::to_string(files.size() - 1)
-           + " atlas pages, " + std::to_string(written) + " files written (written now: not an undoable edit)";
+           + " atlas pages, " + std::to_string(written) + " files written (written now: not an undoable edit)"
+           + oldAtlasPages(levelDir);
     logLine(LogLevel::Info, "lighting: %s", result.c_str());
     return true;
 }
@@ -558,7 +620,8 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
     // folder starts with the level's own ones, so the atlas keeps the objects this trace does not reach.
     std::string root, error;
     int unpacked = 0, kept = 0;
-    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, error))
+    std::map<std::string, std::string> lost;
+    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, lost, error))
     {
         result = "object lightmaps NOT generated: " + error;
         return false;
@@ -653,33 +716,14 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
         result = "the object lightmaps were traced, but not copied into the level: " + error;
         return false;
     }
-    // A smaller atlas leaves the old one's last pages in the folder, named by no entry now; the folder clean (L2)
-    // moves them aside.
-    size_t stale = 0;
-    std::vector<AtlasEntry> packed;
-    std::string packedIndex;
-    if (ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", packedIndex, error)
-        && parseAtlasIndex(packedIndex, packed, error))
-    {
-        std::vector<std::string> listed, present;
-        listFolderFiles(levelDir + "Lightmaps/Objects", std::string(), listed);
-        for (size_t i = 0; i < listed.size(); ++i)
-            if (listed[i].find('/') == std::string::npos)   // not those moved into Unused
-                present.push_back(listed[i]);
-        stale = unnamedAtlasPages(packed, present).size();
-    }
     char text[400];
     std::snprintf(text, sizeof(text), "traced %s in %lu s: %d lightmaps written (%d unpacked from the level's atlas, %d of "
                   "its own kept), %s; %d files written into the level",
                   selectedOnly ? "the selected objects' lightmaps" : "the objects' lightmaps", seconds, lightmaps,
                   unpacked, kept, atlas.c_str(), written);
-    result = std::string(text) + "; lit with " + preset;
-    if (stale)
-    {
-        std::snprintf(text, sizeof(text), "; %u pages of the old atlas are named by no entry now (EditorLighting.cleanLightmaps "
-                      "1 moves them into Lightmaps/Objects/Unused)", static_cast<unsigned>(stale));
-        result += text;
-    }
+    result = std::string(text) + "; lit with " + preset + oldAtlasPages(levelDir);
+    if (!lost.empty())
+        result += "; " + lostLightmaps(lost) + ", so an object this trace did not reach has none now";
     if (selectedOnly && traced < static_cast<int>(m_selection.size()))
     {
         char more[96];
