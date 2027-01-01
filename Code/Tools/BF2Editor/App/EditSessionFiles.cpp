@@ -163,6 +163,16 @@ bool EditSession::saveLevelAs(const std::string& name, bool open, std::string& r
                   "%d files renamed", old.c_str(), name.c_str(), report.files, report.references, report.rewritten,
                   report.renamed);
     result = text;
+    if (report.leftOut)
+        result += "; the level's client.zip and server.zip were left out: Pack the level makes the copy's own";
+    if (!report.oldPaths.empty())
+    {
+        result += "; " + std::to_string(report.oldPaths.size()) + (report.oldPaths.size() == 1 ? " file still names " : " files still name ") + old + ": ";
+        for (size_t i = 0; i < report.oldPaths.size() && i < 5; ++i)
+            result += (i ? ", " : "") + report.oldPaths[i];
+        if (report.oldPaths.size() > 5)
+            result += " ...";
+    }
     logLine(LogLevel::Info, "save as: %s", result.c_str());
     if (open)
     {

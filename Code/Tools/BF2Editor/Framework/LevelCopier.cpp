@@ -2,11 +2,14 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/LevelCopier.h"
 
+#include "unzip.h"
+
 #include <windows.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <functional>
 
 namespace bf2editor
 {
@@ -117,6 +120,53 @@ bool isTextFile(const std::string& relative)
         || ext == ".cfg";
 }
 
+// Whether the bytes have a path of the level: `Levels/<name>`, either slash, any case, as whole words.
+bool namesLevel(const std::vector<unsigned char>& data, const std::string& nameLow)
+{
+    const std::string word = "levels";
+    const auto wordAt = [&](size_t at) { return at < data.size() && (std::isalnum(data[at]) || data[at] == '_'); };
+    const auto same = [&](size_t at, const std::string& text) {
+        for (size_t i = 0; i < text.size(); ++i)
+            if (at + i >= data.size() || std::tolower(data[at + i]) != text[i])
+                return false;
+        return true;
+    };
+    for (size_t i = word.size(); i < data.size(); ++i)
+        if ((data[i] == '/' || data[i] == '\\') && same(i - word.size(), word) && same(i + 1, nameLow)
+            && !wordAt(i + 1 + nameLow.size()) && (i == word.size() || !wordAt(i - word.size() - 1)))
+            return true;
+    return false;
+}
+
+// Each file of an archive, with its content when `contents`. False when the archive or a file in it cannot be read.
+bool eachArchiveFile(const std::string& path, bool contents,
+                     const std::function<void(const std::string&, const std::vector<unsigned char>&)>& visit)
+{
+    unzFile zip = unzOpen(path.c_str());
+    bool ok = zip != 0;
+    for (int status = zip ? unzGoToFirstFile(zip) : UNZ_END_OF_LIST_OF_FILE; ok && status == UNZ_OK; status = unzGoToNextFile(zip))
+    {
+        char name[1024];
+        unz_file_info info;
+        ok = unzGetCurrentFileInfo(zip, &info, name, sizeof(name), 0, 0, 0, 0) == UNZ_OK;
+        const std::string entry = ok ? name : "";
+        if (entry.empty() || entry[entry.size() - 1] == '/' || entry[entry.size() - 1] == '\\')
+            continue;
+        std::vector<unsigned char> data;
+        if (contents && info.uncompressed_size)
+        {
+            data.resize(info.uncompressed_size);
+            ok = unzOpenCurrentFile(zip) == UNZ_OK
+                 && unzReadCurrentFile(zip, &data[0], static_cast<unsigned>(data.size())) == static_cast<int>(data.size());
+            unzCloseCurrentFile(zip);
+        }
+        visit(entry, data);
+    }
+    if (zip)
+        unzClose(zip);
+    return ok;
+}
+
 // The map description's display name, <name> ... </name>, with the new level's name.
 std::string renameDisplay(const std::string& text, const std::string& to)
 {
@@ -216,6 +266,30 @@ bool copyLevel(const std::string& source, const std::string& target, const std::
         error = "no level files in " + source;
         return false;
     }
+    // The level's own archives: what they hold has to be in the folder as well.
+    std::vector<std::string> missing;
+    for (size_t i = files.size(); i-- > 0;)
+    {
+        const std::string low = lowered(files[i]);
+        if (low != "client.zip" && low != "server.zip")
+            continue;
+        if (!eachArchiveFile(source + "/" + files[i], false, [&](const std::string& entry, const std::vector<unsigned char>&) {
+                if (GetFileAttributesA((source + "/" + entry).c_str()) == INVALID_FILE_ATTRIBUTES)
+                    missing.push_back(entry);
+            }))
+        {
+            error = "cannot read " + files[i];
+            return false;
+        }
+        files.erase(files.begin() + i);
+        ++report.leftOut;
+    }
+    if (!missing.empty())
+    {
+        error = std::to_string(missing.size()) + " files are only in the level's client.zip or server.zip, which a copy leaves "
+                "out, the first: " + missing[0] + " - extract them into the level's folder first";
+        return false;
+    }
     const std::string staging = target + ".tmp";
     removeTree(staging);
     std::vector<unsigned char> data;
@@ -242,9 +316,10 @@ bool copyLevel(const std::string& source, const std::string& target, const std::
         }
         int references = 0;
         const std::string low = lowered(relative);
-        if (low == "terraindata.raw")
+        // Also a layer's own compiled terrain, such as terraindata_night.raw.
+        if (low.compare(0, 11, "terraindata") == 0 && low.size() >= 15 && low.compare(low.size() - 4, 4, ".raw") == 0)
         {
-            if (!retargetTerrainData(data, from, to, references))
+            if (!retargetTerrainData(data, from, to, references) && low == "terraindata.raw")
             {
                 removeTree(staging);
                 error = "terraindata.raw is too short for its header";
@@ -278,6 +353,19 @@ bool copyLevel(const std::string& source, const std::string& target, const std::
             return false;
         }
         ++report.files;
+        if (low.size() > 4 && low.compare(low.size() - 4, 4, ".zip") == 0)
+        {
+            std::string first;
+            const bool read = eachArchiveFile(source + "/" + relative, true,
+                                              [&](const std::string& entry, const std::vector<unsigned char>& bytes) {
+                                                  if (first.empty() && namesLevel(bytes, fromLow))
+                                                      first = entry;
+                                              });
+            if (!read || !first.empty())
+                report.oldPaths.push_back(targetRelative + (read ? " (" + first + ")" : " (not checked: cannot be read)"));
+        }
+        else if (namesLevel(data, fromLow))
+            report.oldPaths.push_back(targetRelative);
     }
     if (!MoveFileExA(staging.c_str(), target.c_str(), 0))
     {

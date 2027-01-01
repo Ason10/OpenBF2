@@ -6,7 +6,8 @@
 // case) pointing at the copy in the level's text files (.con .emi .tai .desc .txt .ai .cfg), in the four
 // texture base-name lines of terraindata.raw's header, and in file names that begin with the old name
 // (Info/<old>.desc, the menu pictures). The map description's display name (<name>) becomes the new name
-// with its underscores as spaces. Everything else is copied byte for byte. Engine-free (Win32 files).
+// with its underscores as spaces. Everything else is copied byte for byte. The level's own client.zip and
+// server.zip stay out: the game reads them before the folder, and they name the old level. Engine-free (Win32 files).
 // Editor-only code (D3).
 #ifndef BF2EDITOR_FRAMEWORK_LEVELCOPIER_H
 #define BF2EDITOR_FRAMEWORK_LEVELCOPIER_H
@@ -37,11 +38,14 @@ struct LevelCopyReport
     int rewritten;          // files whose contents changed
     int references;         // path references changed
     int renamed;            // files whose names changed
-    LevelCopyReport() : files(0), rewritten(0), references(0), renamed(0) {}
+    int leftOut;            // the level's own archives, not copied
+    std::vector<std::string> oldPaths;  // copied files that still name the old level, "archive (entry)" for one inside
+    LevelCopyReport() : files(0), rewritten(0), references(0), renamed(0), leftOut(0) {}
 };
 
 // Copies `source` (the Levels/<from> folder) to `target` (the Levels/<to> folder, which must not exist):
-// written into `target`.tmp first and moved into place when whole.
+// written into `target`.tmp first and moved into place when whole. Refused when client.zip or server.zip has a file
+// that is not in the folder.
 bool copyLevel(const std::string& source, const std::string& target, const std::string& from, const std::string& to,
                LevelCopyReport& report, std::string& error);
 

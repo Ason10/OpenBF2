@@ -2158,6 +2158,44 @@ void checkLevelCopier()
           && raw[0] == 0x11 && raw[raw.size() - 2] == 0x42);
     std::vector<unsigned char> tooShort(40, 0);
     CHECK(!retargetTerrainData(tooShort, "a", "b", count));
+
+    // The level's own archives stay out of a copy, which is refused when one has a file the folder lacks; what still names
+    // the old level is told, also inside the other archives.
+    char temp[MAX_PATH];
+    GetTempPathA(MAX_PATH, temp);
+    const std::string root = temp + std::string("bf2editor_copier_") + std::to_string(GetCurrentProcessId());
+    const std::string from = root + "/Old_Map";
+    CreateDirectoryA(root.c_str(), 0);
+    CreateDirectoryA(from.c_str(), 0);
+    const auto put = [&](const std::string& name, const std::string& bytes) {
+        std::FILE* const f = std::fopen((from + "/" + name).c_str(), "wb");
+        return f && std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size() && std::fclose(f) == 0;
+    };
+    const auto pack = [&](const std::string& name, const std::string& entry, const std::string& bytes) {
+        ZipWriter zip;
+        std::string e;
+        return zip.open(from + "/" + name, e)
+               && zip.add(entry, reinterpret_cast<const unsigned char*>(bytes.data()), bytes.size(), 0, 0, e) && zip.close(e);
+    };
+    const std::string init = "run Levels/Old_Map/Sky.con\r\n";
+    CHECK(put("Init.con", init) && put("a.mesh", "x levels\\old_map\\t.dds") && put("b.mesh", "Levels/Old_Map2/t.dds")
+          && pack("server.zip", "init.con", init) && pack("objects_client.zip", "c.con", init));
+    LevelCopyReport report;
+    std::string error;
+    CHECK(copyLevel(from, root + "/New_Map", "Old_Map", "New_Map", report, error) && report.files == 4 && report.leftOut == 1);
+    CHECK(report.oldPaths.size() == 2 && report.oldPaths[0] == "a.mesh" && report.oldPaths[1] == "objects_client.zip (c.con)");
+    CHECK(GetFileAttributesA((root + "/New_Map/server.zip").c_str()) == INVALID_FILE_ATTRIBUTES
+          && GetFileAttributesA((root + "/New_Map/objects_client.zip").c_str()) != INVALID_FILE_ATTRIBUTES);
+    CHECK(pack("client.zip", "Water/only.dds", init)
+          && !copyLevel(from, root + "/Third", "Old_Map", "Third", report, error) && error.find("Water/only.dds") != std::string::npos
+          && GetFileAttributesA((root + "/Third").c_str()) == INVALID_FILE_ATTRIBUTES);
+    for (const char* name : { "Old_Map/Init.con", "Old_Map/a.mesh", "Old_Map/b.mesh", "Old_Map/server.zip", "Old_Map/client.zip",
+                              "Old_Map/objects_client.zip", "New_Map/Init.con", "New_Map/a.mesh", "New_Map/b.mesh",
+                              "New_Map/objects_client.zip" })
+        DeleteFileA((root + "/" + name).c_str());
+    RemoveDirectoryA((root + "/Old_Map").c_str());
+    RemoveDirectoryA((root + "/New_Map").c_str());
+    RemoveDirectoryA(root.c_str());
 }
 
 // Bundles and brushes (Framework/ObjectLibrary): the retail shapes read, written back in the retail
