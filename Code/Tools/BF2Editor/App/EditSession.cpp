@@ -2597,7 +2597,8 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     else
         result += nearest ? std::string(" for ") + ownerLabel + " " + nearest->name + " (id " + ownerId + ")"
                           : std::string(" - no ") + ownerLabel + " of its layer to belong to yet";
-    tellDefaultLayer(result, layer);
+    if (!ambient)
+        tellDefaultLayer(result, layer);
     return true;
 }
 
