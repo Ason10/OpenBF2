@@ -198,6 +198,40 @@ float TerrainEditing::verticalScale() const
     return c ? c->getPrimaryScale().y : 0.0f;
 }
 
+float TerrainEditing::heightRange() const
+{
+    return verticalScale() * 65536.0f;
+}
+
+bool TerrainEditing::setHeightRange(float metres, float surrounding, std::string& error)
+{
+    IHeightmapCluster* const c = cluster();
+    if (!c)
+    {
+        error = "no heightmap cluster";
+        return false;
+    }
+    const int half = c->getClusterSize() / 2;
+    for (int z = -half; z <= half; ++z)
+        for (int x = -half; x <= half; ++x)
+        {
+            IHeightmap* const tile = c->getHeightmapInSector(x, z);
+            IHeightmapEditable* const editable = editableTile(tile);
+            if (!editable || !editable->getHeightData())
+                continue;
+            dice::hfe::Vec3 scale = tile->getScale();
+            scale.y = x == 0 && z == 0 ? metres / 65536.0f : surrounding / 256.0f;
+            tile->setScale(scale);
+            // The same samples again: the renderer's terrain follows the event this posts.
+            int sizeX = 0, sizeZ = 0;
+            tile->getSize(sizeX, sizeZ);
+            const unsigned char* const samples = static_cast<const unsigned char*>(editable->getHeightData());
+            std::vector<unsigned char> data(samples, samples + static_cast<size_t>(sizeX) * sizeZ * (tile->getBitResolution() / 8));
+            editable->setHeightData(&data[0]);
+        }
+    return true;
+}
+
 void TerrainEditing::brushSamples(int centreX, int centreZ, float radius, std::vector<BrushSample>& out) const
 {
     out.clear();
@@ -457,6 +491,7 @@ void TerrainEditing::markSaved()
         m_saved.clear();
     if (!seaLevel(m_savedSeaLevel))
         m_savedSeaLevel = 0.0f;
+    m_savedVerticalScale = verticalScale();
 }
 
 bool TerrainEditing::seaLevel(float& level) const
@@ -492,7 +527,7 @@ bool TerrainEditing::changedSinceSave() const
     if (!readTiles(now, error))
         return false;
     float level = 0.0f;
-    if (seaLevel(level) && level != m_savedSeaLevel)
+    if ((seaLevel(level) && level != m_savedSeaLevel) || verticalScale() != m_savedVerticalScale)
         return true;
     if (now.size() != m_saved.size())
         return true;

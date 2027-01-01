@@ -1175,6 +1175,19 @@ std::string terrainApplySeaLevel(float level)
     return outcome(g_commands->terrainApplySeaLevel(level, error), error);
 }
 
+std::string terrainHeightRange(float metres)
+{
+    std::string r;
+    return answered(g_commands->terrainSetHeightRange(metres, r), r);
+}
+
+// The history's replay: no answer on success.
+std::string terrainApplyHeightRange(float metres, float surrounding)
+{
+    std::string error;
+    return outcome(g_commands->terrainApplyHeightRange(metres, surrounding, error), error);
+}
+
 // EditorShortcut (the keyboard shortcuts, Framework/Shortcuts)
 std::string shortcutList()
 {
@@ -2800,6 +2813,8 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(importSurrounding, terrainImportSurrounding, std
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(smoothEdges, terrainSmoothEdges, std::string, g_commands != 0, int, float, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(seaLevel, terrainSeaLevel, std::string, g_commands != 0, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(applySeaLevel, terrainApplySeaLevel, std::string, g_commands != 0, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(heightRange, terrainHeightRange, std::string, g_commands != 0, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(applyHeightRange, terrainApplyHeightRange, std::string, g_commands != 0, float, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(view, terrainView, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(technique, terrainTechnique, std::string, g_commands != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(merge, terrainMerge, std::string, g_commands != 0, std::string, kEditorConsoleTag)

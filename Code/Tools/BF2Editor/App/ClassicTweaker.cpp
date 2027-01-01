@@ -994,8 +994,9 @@ void ClassicLayout::tweakLevel(EditSession& session)
             const SettingSpec* const spec = kLevelRows[i].key ? findLevelSetting(kLevelRows[i].key) : 0;
             if (open && spec)
                 tweakSetting(session, grid, kLevelRows[i].label, *spec, kLevelRows[i].part, line);
-            else if (open)
-                grid.unavailable(kLevelRows[i].label);
+            else if (open && grid.row(kLevelRows[i].label, "terrainHeight", formatConsoleFloat(session.terrain().heightRange()),
+                                      Kind::Number, typed))
+                line = "EditorTerrain.heightRange " + typed;
         }
         const dice::hfe::geom::ITerrainEditable* const terrain = session.editableTerrain().editable();
         if (open && terrain && std::strcmp(group, "WaterSettings") == 0)

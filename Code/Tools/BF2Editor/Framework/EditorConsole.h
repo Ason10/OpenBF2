@@ -198,6 +198,9 @@ public:
     // The sea level (the cluster's, saved in Heightdata.con): undoable; applySeaLevel is the replay.
     virtual bool terrainSetSeaLevel(float level, std::string& result) = 0;
     virtual bool terrainApplySeaLevel(float level, std::string& error) = 0;
+    // The height the terrain's whole range stands for; applyHeightRange is the replay.
+    virtual bool terrainSetHeightRange(float metres, std::string& result) = 0;
+    virtual bool terrainApplyHeightRange(float metres, float surrounding, std::string& error) = 0;
     // Undergrowth (App/EditSessionUndergrowth.cpp): the density map and its materials; the view's tool, the
     // material it paints and its radius; a script's dab (one undoable edit); the history's replay.
     virtual bool undergrowthInfo(std::string& result) = 0;

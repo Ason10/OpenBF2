@@ -759,6 +759,8 @@ public:
     bool terrainSmoothEdges(int width, float amplitude, float falloff, std::string& result);
     bool terrainSetSeaLevel(float level, std::string& result);
     bool terrainApplySeaLevel(float level, std::string& error);
+    bool terrainSetHeightRange(float metres, std::string& result);
+    bool terrainApplyHeightRange(float metres, float surrounding, std::string& error);
 
     // Object bundles and level brushes
     // Both live in the library folder (Framework/ObjectLibrary), in the retail editor's file formats and,

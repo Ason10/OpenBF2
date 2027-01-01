@@ -123,7 +123,7 @@ public:
     void setRecordDeleted(const RecordRef& ref, bool deleted);
     void rebind(const RecordRef& ref, unsigned id);         // a deleted object made again has a new id
 
-    // The level's settings files (phase D): Init.con, Sky.con and Water.con, read when the document opens
+    // The level's settings files (phase D): Init.con, Sky.con, Water.con and Terrain.con, read when the document opens
     // (one that is missing, or that the editor cannot write back unchanged, is left out) and saved with
     // the objects. 0 when the level has none of that name.
     LevelSettingsFile* settingsFile(const std::string& name);

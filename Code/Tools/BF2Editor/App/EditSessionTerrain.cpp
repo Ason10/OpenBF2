@@ -10,8 +10,11 @@
 #include "App/FreeCamera.h"
 #include "App/LevelDocument.h"
 #include "Framework/EditorLog.h"
+#include "Framework/RoadFiles.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SourceControl.h"
+
+#include "Geom/ITerrainEditable.h"
 
 #include <windows.h>
 
@@ -260,6 +263,59 @@ bool EditSession::terrainSetSeaLevel(float level, std::string& result)
 bool EditSession::terrainApplySeaLevel(float level, std::string& error)
 {
     return m_terrain.setSeaLevel(level, error);
+}
+
+bool EditSession::terrainSetHeightRange(float metres, std::string& result)
+{
+    const float current = m_terrain.heightRange();
+    if (!m_editableTerrain.active() || !m_document || !m_document->settingsFile("Terrain.con"))
+    {
+        result = "the terrain's height is changed on the editable terrain of a level with a Terrain.con: refused";
+        return false;
+    }
+    if (!(metres >= 1.0f && metres <= 10000.0f))
+    {
+        result = "the terrain's height is 1 to 10000 metres";
+        return false;
+    }
+    char text[96];
+    HistoryEntry entry;
+    std::snprintf(text, sizeof(text), "Terrain height %g", metres);
+    entry.label = text;
+    std::snprintf(text, sizeof(text), "EditorTerrain.applyHeightRange %.9g %.9g", metres, metres);
+    entry.doScript = text;
+    std::snprintf(text, sizeof(text), "EditorTerrain.applyHeightRange %.9g %.9g", current,
+                  m_editableTerrain.editable()->getSecondaryWorldScale().y * 256.0f);
+    entry.undoScript = text;
+    if (metres != current && !m_history.execute(entry, result))
+        return false;
+    result = entry.label;
+    return true;
+}
+
+bool EditSession::terrainApplyHeightRange(float metres, float surrounding, std::string& error)
+{
+    LevelSettingsFile* const file = m_document ? m_document->settingsFile("Terrain.con") : 0;
+    dice::hfe::geom::ITerrainEditable* const ground = m_editableTerrain.editable();
+    if (!file || !ground)
+    {
+        error = "the level has no editable terrain or no Terrain.con";
+        return false;
+    }
+    dice::hfe::Vec3 primary = ground->getPrimaryWorldScale(), secondary = ground->getSecondaryWorldScale();
+    primary.y = metres / 65536.0f;
+    secondary.y = surrounding / 256.0f;
+    ground->setPrimaryWorldScale(primary);
+    ground->setSecondaryWorldScale(secondary);
+    if (!m_terrain.setHeightRange(metres, surrounding, error))
+        return false;
+    const auto line = [file](const char* command, const dice::hfe::Vec3& v) {
+        file->setValue(command, "", LevelSettingsFile::EditorBranch,
+                       formatConsoleFloat(v.x) + "/" + formatConsoleFloat(v.y) + "/" + formatConsoleFloat(v.z));
+    };
+    line("terrain.primaryWorldScale", primary);
+    line("terrain.secondaryWorldScale", secondary);
+    return true;
 }
 
 bool EditSession::terrainApplySector(int x, int z, bool active, std::string& error)

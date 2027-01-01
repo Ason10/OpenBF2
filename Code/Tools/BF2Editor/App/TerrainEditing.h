@@ -102,6 +102,10 @@ public:
     float highest() const;
     // The primary tile's vertical scale (scale.y): heights are its raw samples times this. 0 without a cluster.
     float verticalScale() const;
+    // The height the samples' whole range stands for, as the original counts it: 65536 steps of the primary tile, 256 of
+    // the surrounding ones. Setting it scales the tiles; the samples stay.
+    float heightRange() const;
+    bool setHeightRange(float metres, float surrounding, std::string& error);
 
     // The vertices a brush at (centreX, centreZ) of `radius` touches, walked as the engine's brushes
     // walk them (the square clamped to the cluster, stepped by the primary tile's scale.x, the samples
@@ -187,6 +191,7 @@ private:
     std::vector<TileData> m_strokeStart;
     std::vector<TileData> m_saved;
     float                 m_savedSeaLevel = 0.0f;
+    float                 m_savedVerticalScale = 0.0f;
 };
 
 } // namespace bf2editor

@@ -560,7 +560,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
     }
 
     // The settings files (phase D), each only when it can be written back unchanged.
-    static const char* const kSettingsFiles[] = { "Init.con", "Sky.con", "Water.con" };
+    static const char* const kSettingsFiles[] = { "Init.con", "Sky.con", "Water.con", "Terrain.con" };
     for (size_t i = 0; i < sizeof(kSettingsFiles) / sizeof(kSettingsFiles[0]); ++i)
     {
         SettingsFile settings;
