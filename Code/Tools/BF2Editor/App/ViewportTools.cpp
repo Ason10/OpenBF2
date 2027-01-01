@@ -252,7 +252,8 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
     drawSounds(session, viewProjection);
     drawOutlines(session, viewProjection);
     drawAnchor(session, viewProjection);
-    drawMeasure(session, viewProjection);
+    if (session.measureToolActive())
+        drawMeasure(session, viewProjection);
     handleDrop(session, viewProjection);
     if (session.terrainToolActive() || m_terrainStroke)
     {
