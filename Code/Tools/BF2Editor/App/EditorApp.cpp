@@ -428,7 +428,10 @@ int EditorApp::runBatch()
             result = ExitEngineFailed;
     }
 
-    const unsigned parts = m_options.batchSaveParts;
+    unsigned parts = m_options.batchSaveParts;
+    std::string wholeOnly;
+    if ((parts & SaveAll) && !session.partSavable(wholeOnly))
+        parts = SaveObjects;                    // the level save writes all of it together
     // The terrain and overgrowth parts first: the level save after them then finds them saved and does not compile
     // the terrain a second time.
     if (parts & (SaveAll | SaveTerrain))
