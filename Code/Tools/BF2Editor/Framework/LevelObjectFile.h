@@ -312,6 +312,8 @@ private:
     // Edits: lower-case template name -> key -> the new line (property as written, value); an empty
     // value removes the line.
     std::map<std::string, std::map<std::string, std::pair<std::string, std::string> > > m_templateEdits;
+    // Whether a line sets its key again further on in the block: the game keeps the last one.
+    bool setLater(const TemplateBlock& block, size_t line, const std::string& key) const;
     const TemplateBlock* templateBlock(const std::string& name) const;
     bool lineOfTemplate(size_t line, const TemplateBlock*& block, TemplateLine& parsed) const;
     // Renamed templates (renameTemplate): the lines that name them, as they are written now. Rebuilt

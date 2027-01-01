@@ -485,6 +485,10 @@ public:
                                std::string& error);
     bool removeTemplateLine(const std::string& name, const std::string& key, std::string& error);
     bool templateInfo(const std::string& name, std::string& result);
+    // The property as the template's file spells it: that of the last line that sets it, the one the game keeps. Without
+    // such a line, as the engine would write it.
+    std::string templateSpelling(size_t file, const std::string& className, const std::string& name,
+                                 const std::string& property, const std::string& value) const;
     // Gameplay and ambient objects (phase C)
     // A new object with a template of its own named `name` (the name must be new): an object spawner,
     // spawn point or control point in the loaded gameplay layer, a trigger or an effect area in

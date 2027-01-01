@@ -662,6 +662,18 @@ const LevelObjectFile::TemplateBlock* LevelObjectFile::templateBlock(const std::
     return found == m_templateByName.end() ? 0 : &m_templates[found->second];
 }
 
+bool LevelObjectFile::setLater(const TemplateBlock& block, size_t line, const std::string& key) const
+{
+    for (size_t i = block.propertyLines.size(); i > 0 && block.propertyLines[i - 1] > line; --i)
+    {
+        std::string property, value;
+        splitTemplateLine(m_lines[block.propertyLines[i - 1]].text, property, value);
+        if (templateKey(property, value) == key)
+            return true;
+    }
+    return false;
+}
+
 bool LevelObjectFile::findTemplate(const std::string& name, std::string& className) const
 {
     const TemplateBlock* block = templateBlock(name);
@@ -707,7 +719,8 @@ std::vector<LevelObjectFile::TemplateLine> LevelObjectFile::templateLines(const 
             {
                 if (edit->second.second.empty())
                     continue;                                   // removed
-                line.value = edit->second.second;
+                if (!setLater(*block, block->propertyLines[i], line.key))
+                    line.value = edit->second.second;
             }
         }
         lines.push_back(line);
@@ -754,11 +767,11 @@ bool LevelObjectFile::setTemplateValue(const std::string& name, const std::strin
             owned.newLines.push_back(std::make_pair(property, value));
         return true;
     }
-    // The value the file holds for this key: an edit back to it is no edit.
+    // The value the file holds for this key, in its last line: an edit back to it is no edit.
     std::string original;
     bool present = false;
     std::string written = property;
-    for (size_t i = 0; i < block->propertyLines.size() && !present; ++i)
+    for (size_t i = 0; i < block->propertyLines.size(); ++i)
     {
         std::string p, v;
         splitTemplateLine(m_lines[block->propertyLines[i]].text, p, v);
@@ -1380,7 +1393,8 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
             std::map<std::string, std::pair<std::string, std::string> >::const_iterator edit = edits.find(parsed.key);
             const bool lineEnds = i + 1 < last || m_finalNewline;
             if (edit != edits.end() && parsed.property.size() && lowered(parsed.property) != "create"
-                && lowered(parsed.property) != "activesafe")
+                && lowered(parsed.property) != "activesafe"
+                && (edit->second.second.empty() || !setLater(*block, i, parsed.key)))
             {
                 // The edited line, at its own indentation; an empty value drops it.
                 if (!edit->second.second.empty())

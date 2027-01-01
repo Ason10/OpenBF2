@@ -13,6 +13,8 @@
 #include "Framework/Matrix4.h"
 
 #include "Core/ClassManager.h"
+#include "Core/ConsoleObject.h"
+#include "Core/ConsoleObjects.h"
 #include "Core/Ids.h"
 #include "Core/SmartItf.h"
 #include "Game/IModInfo.h"
@@ -38,6 +40,7 @@
 #include <ctime>
 #include <map>
 #include <set>
+#include <sstream>
 
 using dice::hfe::Mat4;
 using dice::hfe::Vec3;
@@ -496,7 +499,60 @@ std::string unquoted(const std::string& value)
     return value;
 }
 
+// The properties whose lines differ between two scripts of a template.
+std::set<std::string> changedProperties(const std::string& before, const std::string& after)
+{
+    const std::string* const scripts[2] = { &before, &after };
+    std::set<std::string> lines[2], changed;
+    for (int s = 0; s < 2; ++s)
+    {
+        std::istringstream in(*scripts[s]);
+        for (std::string line; std::getline(in, line);)
+            lines[s].insert(line);
+    }
+    for (int s = 0; s < 2; ++s)
+        for (std::set<std::string>::const_iterator l = lines[s].begin(); l != lines[s].end(); ++l)
+            if (lines[1 - s].count(*l) == 0)
+                changed.insert(l->substr(0, l->find(' ')));
+    return changed;
+}
+
 } // namespace
+
+std::string EditSession::templateSpelling(size_t file, const std::string& className, const std::string& name,
+                                          const std::string& property, const std::string& value) const
+{
+    if (!engineLine("ObjectTemplate.activeSafe " + className + " " + name).empty())
+        return property;
+    dice::hfe::ConsoleObject* const binding = dice::hfe::mainConsoleObjects->getConsoleObject("ObjectTemplate", property);
+    if (!binding)
+        return property;
+    // The engine has two names for some values (a control point's startTeam and team) and writes one of them: the line of its
+    // script that a new value changes. Not for a text, as setting one may load what it names.
+    std::string written;
+    const char* const type = binding->getArgType(0);
+    if (binding->isSetGet() && type && std::strcmp(type, "std::string") != 0)
+    {
+        const std::string command = "ObjectTemplate." + property;
+        const std::string current = engineLine(command);
+        const std::string before = templateScript(name);
+        engineLine(command + " " + unquoted(value));
+        const std::set<std::string> changed = changedProperties(before, templateScript(name));
+        engineLine(command + " " + current);
+        if (changed.size() == 1)
+            written = changed.begin()->substr(changed.begin()->find('.') + 1);
+    }
+    std::string spelling;
+    const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(file, name);
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        const std::string& line = lines[i].property;
+        if (_stricmp(line.c_str(), property.c_str()) == 0 || _stricmp(line.c_str(), written.c_str()) == 0
+            || dice::hfe::mainConsoleObjects->getConsoleObject("ObjectTemplate", line) == binding)
+            spelling = line;
+    }
+    return !spelling.empty() ? spelling : !written.empty() ? written : property;
+}
 
 bool EditSession::templateInfo(const std::string& name, std::string& result)
 {
@@ -570,7 +626,7 @@ bool EditSession::removeTemplateLine(const std::string& name, const std::string&
     return true;
 }
 
-bool EditSession::setTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
+bool EditSession::setTemplateProperty(const std::string& name, const std::string& row, const std::string& value,
                                       std::string& result)
 {
     size_t file = 0;
@@ -581,11 +637,12 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
                + "' (templates of the Objects tree are the object editor's, WP7)";
         return false;
     }
-    if (value.empty() || property.empty())
+    if (value.empty() || row.empty())
     {
         result = "EditorTemplate.set takes a template, a property and a value";
         return false;
     }
+    const std::string property = templateSpelling(file, className, name, row, value);
     const std::string key = LevelObjectFile::templateKey(property, value);
     std::string old;
     bool present = false;
@@ -607,7 +664,7 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
     entry.doScript = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(value) + "\"\n";
     entry.undoScript = present ? "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(old) + "\"\n"
                                : "EditorTemplate.remove " + name + " \"" + key + "\"\n";
-    entry.label = "Set " + property + " of " + name;
+    entry.label = "Set " + row + " of " + name;
     if (!m_history.execute(entry, result))
         return false;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());

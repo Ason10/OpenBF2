@@ -886,6 +886,13 @@ void checkLevelObjectFileTemplates()
     CHECK(cpFile.setTemplateValue("cp_1", "supplyGroupNeeded 1 3", "") && cpFile.setTemplateValue("cp_1", "supplyGroupId", "")
           && cpFile.setTemplateValue("cp_1", "supplyGroupNeeded 2 5", "") && cpFile.render() == replacedOnce(cp, "radius 10", "radius 25"));
 
+    // A property with two lines: the last one, which the game keeps, changes, and back again.
+    const std::string twice = replacedOnce(cp, "ObjectTemplate.team 2\r\n", "ObjectTemplate.team 2\r\nObjectTemplate.radius 30\r\n");
+    LevelObjectFile twiceFile;
+    twiceFile.parse(twice);
+    CHECK(twiceFile.setTemplateValue("cp_1", "radius", "25") && twiceFile.render() == replacedOnce(twice, "radius 30", "radius 25"));
+    CHECK(twiceFile.setTemplateValue("cp_1", "radius", "30") && twiceFile.render() == twice && twiceFile.editedTemplates() == 0);
+
     // A quoted value is written as given; another template's block is left alone.
     CHECK(file.setTemplateValue("s_1", "soundFilename", "\"common/sound/c d.ogg\""));
     CHECK(file.render() == replacedOnce(text, "\"common/sound/a b.ogg\"", "\"common/sound/c d.ogg\""));

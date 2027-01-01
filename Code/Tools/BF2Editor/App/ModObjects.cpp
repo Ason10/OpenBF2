@@ -641,6 +641,11 @@ void keepObjectList(const std::string& file, bool onDemand)
     g_onDemand = onDemand;
 }
 
+std::string templateScript(const std::string& name)
+{
+    return scriptOf(name);
+}
+
 bool objectsOnDemand()
 {
     return g_onDemand;

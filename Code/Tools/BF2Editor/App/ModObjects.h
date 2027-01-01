@@ -47,6 +47,8 @@ void loadGameplayObjects(const std::string& levelPath);
 void loadMissedObjects();
 // Whether that loaded the object: the open level looked for it in vain, so nothing of it is placed.
 bool loadedTooLate(const std::string& name);
+// The object's settings as the engine writes them: the lines a file needs to make it again. "" for one it cannot write.
+std::string templateScript(const std::string& name);
 // Gives the mod's objects back what the open level's scripts changed.
 void undoLevelChanges();
 // The first change of a level's scripts to the mod's objects that cannot be undone, "<template>.<method> in <script>"; "" for
