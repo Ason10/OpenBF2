@@ -1288,25 +1288,9 @@ void particleSystemManagerKeepNew(bool keep)
 {
     g_keepsNew = keep;
 }
-#endif
 
-// Releases level particle instances, descriptors, registries, pools and atlas contents.
-// Does nothing before pool initialization. Descriptors are destroyed before remaining instances;
-// instance destructors must not read them. Teardown suppresses removeInstance callbacks.
-// Pending classification and stale pool pointers remain until preLoadLevel reinitializes them.
-// [CHOSEN, not recovered] registry storage uses the file-scope maps with case-insensitive names.
-void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
+static void releaseLevelTemplates(ParticleSystemManager* self)
 {
-    ParticleSystemManager* const self = reinterpret_cast<ParticleSystemManager*>(manager);
-    if (!self->m_poolsInitialized)
-        return;
-
-    manager->reserved_releaseAllInstances();                               // vtbl +0x24, 0x100D4820
-    self->m_poolsInitialized = 0;                                          // +0x8C92
-    self->m_tearingDown      = 1;                                          // +0x8C90
-    psmDrainDestroy(self);
-
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
     for (ParticleSystemNameMap::iterator it = g_templatesByName.begin(); it != g_templatesByName.end(); )
     {
         const unsigned short id = *reinterpret_cast<const unsigned short*>(reinterpret_cast<const char*>(it->second) + 4);
@@ -1319,6 +1303,33 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
         g_templatesById.erase(id);
         g_templatesByName.erase(it++);
     }
+    self->m_nextTemplateId = g_keptTemplates.empty() ? 0 : static_cast<unsigned short>(*g_keptTemplates.rbegin() + 1);
+}
+#endif
+
+// Releases level particle instances, descriptors, registries, pools and atlas contents.
+// Does nothing before pool initialization. Descriptors are destroyed before remaining instances;
+// instance destructors must not read them. Teardown suppresses removeInstance callbacks.
+// Pending classification and stale pool pointers remain until preLoadLevel reinitializes them.
+// [CHOSEN, not recovered] registry storage uses the file-scope maps with case-insensitive names.
+void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
+{
+    ParticleSystemManager* const self = reinterpret_cast<ParticleSystemManager*>(manager);
+    if (!self->m_poolsInitialized)
+    {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        releaseLevelTemplates(self);            // scripts that ran without a level made them
+#endif
+        return;
+    }
+
+    manager->reserved_releaseAllInstances();                               // vtbl +0x24, 0x100D4820
+    self->m_poolsInitialized = 0;                                          // +0x8C92
+    self->m_tearingDown      = 1;                                          // +0x8C90
+    psmDrainDestroy(self);
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    releaseLevelTemplates(self);
 #else
     for (ParticleSystemNameMap::iterator it = g_templatesByName.begin();
          it != g_templatesByName.end(); ++it)
@@ -1354,9 +1365,7 @@ void particleSystemManagerUnloadLevel(IParticleSystemManager* manager)
     self->m_instances.first      = 0;
     self->m_instances.last       = 0;
     self->m_instances.endStorage = 0;
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    self->m_nextTemplateId       = g_keptTemplates.empty() ? 0 : static_cast<unsigned short>(*g_keptTemplates.rbegin() + 1);
-#else
+#if !defined(BF2_IMAGE_EDITOR) || !BF2_IMAGE_EDITOR
     self->m_nextTemplateId       = 0;                                      // +0x8BAA
 #endif
 
