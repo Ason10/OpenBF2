@@ -1900,6 +1900,8 @@ bool EditSession::createObjectOn(const std::string& templateName, const Vec3& po
         result = "a layer is 0 to 255";
         return false;
     }
+    if (!layerTakes(templateName, layer, result))
+        return false;
     Mat4 transform;
     for (int i = 0; i < 16; ++i)
         transform.m[i] = (i % 5 == 0) ? 1.0f : 0.0f;
@@ -2454,6 +2456,8 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     const std::vector<LevelObjectRow> owners = ambient ? levelObjectsOf("Trigger", "triggerid") : controlPoints();
     const char* ownerLabel = ambient ? "trigger" : "control point";
     const int layer = newObjectLayer(file);
+    if (!layerTakes(name, layer, result))
+        return false;
     const float at[3] = { position.x, position.y, position.z };
     const LevelObjectRow* const nearest = nearestOwner(owners, at, layer);
     int highest = 0;
@@ -4261,6 +4265,14 @@ bool EditSession::copyable(unsigned id, std::string& error) const
     return true;
 }
 
+bool EditSession::layerTakes(const std::string& name, int layer, std::string& error) const
+{
+    if (!isLayerLocked(layer) && !isLayerHidden(layer))
+        return true;
+    error = name + " cannot be placed: the layer " + layerName(layer) + " is " + (isLayerLocked(layer) ? "locked" : "hidden");
+    return false;
+}
+
 bool EditSession::makeObjects(const std::vector<NewObject>& objects, std::vector<unsigned>& made, std::string& error)
 {
     made.clear();
@@ -4269,6 +4281,9 @@ bool EditSession::makeObjects(const std::vector<NewObject>& objects, std::vector
         error = "the level's objects file is not open, so new objects could not be saved: refused";
         return false;
     }
+    for (size_t i = 0; i < objects.size(); ++i)
+        if (!layerTakes(objects[i].templateName, objects[i].layer, error))
+            return false;
     for (size_t i = 0; i < objects.size(); ++i)
     {
         unsigned id = 0;
