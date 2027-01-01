@@ -131,11 +131,17 @@ int EditSession::newObjectLayer(size_t file) const
     return fileLayer >= 0 ? fileLayer : 1;
 }
 
-void EditSession::warnOfDefaultLayer(const std::string& name, int layer)
+void EditSession::tellDefaultLayer(const std::string& made, int layer)
 {
+    if (layer != 1 || !m_layerModel.active())
+        return;
+    if (!m_layerModel.modeFiles().empty())
+    {
+        logLine(LogLevel::Warning, "layers: %s: it is on the Default layer, so every game mode of the level gets it", made.c_str());
+        return;
+    }
     size_t file = 0;
-    if (m_defaultLayerWarned || layer != 1 || !m_layerModel.active() || !m_layerModel.modeFiles().empty() || !m_document
-        || !m_document->gameplayFile(file))
+    if (m_defaultLayerWarned || !m_document || !m_document->gameplayFile(file))
         return;
     GameplaySet set;
     std::string ignored;
@@ -145,8 +151,8 @@ void EditSession::warnOfDefaultLayer(const std::string& name, int layer)
         if (set.objects()[i].layer != 1)
             return;
     m_defaultLayerWarned = true;
-    logLine(LogLevel::Warning, "layers: %s is on the Default layer, and no other layer has objects yet: no game mode's file is "
-            "made from the Default layer alone", name.c_str());
+    logLine(LogLevel::Warning, "layers: %s: it is on the Default layer, and no other layer has objects yet: no game mode's "
+            "file is made from the Default layer alone", made.c_str());
 }
 
 bool EditSession::recordLayerEdit(const std::vector<GameplayLayer>& before, const std::string& label, std::string& result)

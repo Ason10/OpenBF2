@@ -2500,7 +2500,6 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     const int layer = newObjectLayer(file);
     if (!layerTakes(name, layer, result))
         return false;
-    warnOfDefaultLayer(name, layer);
     const float at[3] = { position.x, position.y, position.z };
     const LevelObjectRow* const nearest = nearestOwner(owners, at, layer);
     int highest = 0;
@@ -2596,6 +2595,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     else
         result += nearest ? std::string(" for ") + ownerLabel + " " + nearest->name + " (id " + ownerId + ")"
                           : std::string(" - no ") + ownerLabel + " of its layer to belong to yet";
+    tellDefaultLayer(result, layer);
     return true;
 }
 

@@ -832,7 +832,7 @@ public:
     // reseeded from the clock for each item). A stroke stamps where the button goes down and again each
     // time the cursor has moved more than the spacing across the ground; an erase stroke removes the
     // objects of the brush's templates within the erase radius. Each stroke is one undoable edit (retail
-    // had no undo and no erase). New objects go on layer 1, as a drop does.
+    // had no undo and no erase). New objects go on the current layer.
     bool listBrushes(std::string& result);
     bool brushInfo(const std::string& name, std::string& result);
     bool selectBrush(const std::string& name, std::string& result);
@@ -1413,8 +1413,9 @@ private:
     NewObject copyOf(unsigned id) const;
     // Whether the layer takes a new object: not while it is locked or hidden.
     bool layerTakes(const std::string& name, int layer, std::string& error) const;
-    // Says once in the log that a gameplay object on the Default layer alone reaches no game mode of the level.
-    void warnOfDefaultLayer(const std::string& name, int layer);
+    // Says in the log which game modes get a gameplay object made on the Default layer: every one, or (said once) none
+    // while no other layer has objects.
+    void tellDefaultLayer(const std::string& made, int layer);
     bool m_defaultLayerWarned = false;
     bool makeObjects(const std::vector<NewObject>& objects, std::vector<unsigned>& made, std::string& error);
     // The history's scripts for objects the editor made (remade by redo, removed by undo), and the replay
