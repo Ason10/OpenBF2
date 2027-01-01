@@ -822,7 +822,16 @@ void ClassicLayout::roadMenu(EditSession& session)
     ImGui::Separator();
     unavailable("Create Triggerable Path File from Spline");
     ImGui::Separator();
-    unavailable("Create Intersection");
+    // The original asks for the object's file; here the objects beside the road templates are the choices.
+    if (submenu("Create Intersection", open))
+    {
+        char at[96];
+        std::snprintf(at, sizeof(at), " %.3f/%.3f/%.3f 0/0/0 1", m_menuPoint[0], m_menuPoint[1], m_menuPoint[2]);
+        for (const std::string& name : m_shell.resources().roadObjects())
+            if (item(name.c_str()))
+                run("EditorObject.create " + name + at, "roads");
+        ImGui::EndMenu();
+    }
 }
 
 // The original's three entries; closing and deleting, which it has on keys only, are [CHOSEN, not recovered].

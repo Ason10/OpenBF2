@@ -263,6 +263,31 @@ void ResourceBrowser::templatesOf(Node& node, std::vector<const Node*>& found)
             found.push_back(&node.children[i]);
 }
 
+std::vector<std::string> ResourceBrowser::roadObjects()
+{
+    std::vector<std::string> names;
+    for (Node& root : m_roots)
+    {
+        if (_stricmp(root.path.c_str(), "Objects") != 0)
+            continue;
+        if (!root.listed)
+            list(root);
+        std::vector<const Node*> found;
+        for (Node& folder : root.children)
+            if (folder.isDirectory && _stricmp(folder.name.c_str(), "roads") == 0)
+                templatesOf(folder, found);
+        for (const Node* file : found)
+        {
+            const std::string name = templateOf(file->path);
+            const std::string own = "/" + name + "/" + file->name;
+            if (!name.empty() && file->path.size() > own.size()
+                && _stricmp(file->path.c_str() + file->path.size() - own.size(), own.c_str()) == 0)
+                names.push_back(name);
+        }
+    }
+    return names;
+}
+
 void ResourceBrowser::folderMenu(Node& node)
 {
     ImGui::PushID(node.path.c_str());

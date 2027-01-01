@@ -44,6 +44,9 @@ public:
     // Adds a root folder (e.g. the open level's directory) below the archive roots.
     void addRoot(const std::string& path);
 
+    // The objects below Objects/Roads, intersections and the like: each has a folder of its name, a road template has not.
+    std::vector<std::string> roadObjects();
+
     const std::string& selected() const { return m_selected; }
 
     // The drag-and-drop payload of a template file: its engine path, NUL-terminated.
