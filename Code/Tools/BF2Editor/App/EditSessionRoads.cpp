@@ -1005,8 +1005,13 @@ bool EditSession::roadEditCommand(const std::string& method, const std::vector<s
         float f = 0.0f, v[2];
         int i = 0;
         bool b = false;
-        if (key == "width" && toFloat(value, f))
-            after.width = f;
+        if (key == "width" && toInt(value, i))
+            after.width = static_cast<float>(i);
+        else if (key == "width" && toFloat(value, f))
+        {
+            result = "a road template's width is a whole number: its file keeps no decimals";
+            return false;
+        }
         else if (key == "maxtesselatederror" && toFloat(value, f))
             after.maxTesselatedError = f;
         else if (key == "blendfactor" && toFloat(value, f))
