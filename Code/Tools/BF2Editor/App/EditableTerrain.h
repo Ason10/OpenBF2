@@ -141,10 +141,12 @@ public:
     // built, none while the types are unknown. `files` gets each as {staged path, path relative to the level folder}.
     // Only what was edited since `saved` was marked saved changes in terraindata.raw, and only the painted places change in
     // a painted patch's textures. `warning` names the colormaps that were kept without the change.
+    // `unused`: a new level's second detail maps no layer needs, by their path relative to the level folder, while they are
+    // still the default ones it was made with; its first terrain save takes them away, as the retail editor's does.
     // The level's own files are not changed. False with `result` saying why.
     bool compileTerrain(const TerrainEditing& saved, RoadNetwork& roads,
                         std::vector<std::pair<std::string, std::string> >& files,
-                        std::string& result, std::string& warning);
+                        std::vector<std::string>& unused, std::string& result, std::string& warning);
     // The game's colormaps of the painted patches and of those under a changed road (RoadNetwork::changedRoadAreas), as the
     // retail save made them: each patch drawn from above from its editor colormap with the roads on it, built final. The
     // editor colormaps stay without roads. In a patch with a road the editor cannot draw (compiled, without an editable

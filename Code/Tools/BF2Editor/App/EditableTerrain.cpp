@@ -1626,7 +1626,7 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
 
 bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& roads,
                                      std::vector<std::pair<std::string, std::string> >& files,
-                                     std::string& result, std::string& warning)
+                                     std::vector<std::string>& unused, std::string& result, std::string& warning)
 {
     using namespace dice::hfe;
     files.clear();
@@ -1827,7 +1827,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     // The low-detail maps: QuadPatchEditable::rebuildLowDetailMap over the editor detail maps, halved by the box filter
     // to the renderer's default -prescale 256 256 and written as DXT1 with the mip chain (the retail writer's nvdxt
     // settings). Every patch's when a layer's low-detail type changed since the level's maps were built or detail was
-    // painted in a level without any, else those of the detail-painted patches; none while the types are unknown, so the level's stay.
+    // painted in a level without any, else those of the detail-painted patches; none while the types are unknown, so the
+    // level's stay.
     int types[6];
     bool typesChanged = false;
     for (int layer = 0; layer < 6; ++layer)
@@ -1859,6 +1860,10 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
         return false;
     const int colormaps = static_cast<int>(files.size() - beforeColormaps);
     int detailMaps = 0, lowDetailMaps = 0;
+    unused.clear();
+    std::string defaultMap;
+    if (first)
+        readWholeFile("bf2editor/Content/Terrain/defaultdetail_2.dds", defaultMap);
     for (size_t p = 0; p < compiled.patches.size(); ++p)
     {
         const std::pair<int, int> place(compiled.patches[p].gridX, compiled.patches[p].gridZ);
@@ -1878,9 +1883,14 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
             }
             for (int k = 0; k < 2; ++k)
             {
-                if (!needed[k])
-                    continue;
                 const std::string suffix = std::string(name) + "_" + std::to_string(k + 1) + ".dds";
+                if (!needed[k])
+                {
+                    std::string made;
+                    if (k == 1 && !defaultMap.empty() && readEngineFile(gameDetailBase + suffix, made) && made == defaultMap)
+                        unused.push_back((gameDetailBase + suffix).substr(levelPath.size()));
+                    continue;
+                }
                 std::string data;
                 DdsImage editor;
                 if (!readWholeFile(m_staging + "/" + detailBase + suffix, data) || !editor.read(data, error))

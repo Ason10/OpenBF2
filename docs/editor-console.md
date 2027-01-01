@@ -356,7 +356,8 @@ EditorTerrain.compile   (writes the painted maps into the staging folder, then c
               files are not changed; EditorLevel.save compiles and copies them in whenever the heights,
               the paint or the ground properties changed, with the heightmaps when the heights did.
               The first compile of a new level, whose terraindata.raw draws no ground, makes every patch and all
-              of its textures.
+              of its textures; its save removes the second detail maps no layer needs, while they are still the
+              default ones the level was made with.
               Built differently: after that only the painted ground changes, in terraindata.raw and in the painted patches'
               textures; the rest of a patch stays as the level's files have it (the retail save rewrote them
               all, and the surrounding sectors' low-detail maps, from editor maps a stock level does

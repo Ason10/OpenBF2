@@ -720,8 +720,9 @@ SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool su
         return &part;
     }
     std::vector<std::pair<std::string, std::string> > files;
+    std::vector<std::string> unused;
     std::string note, warning;
-    if (!m_editableTerrain.compileTerrain(m_terrain, m_roads, files, note, warning))
+    if (!m_editableTerrain.compileTerrain(m_terrain, m_roads, files, unused, note, warning))
     {
         part.refuse("terrain NOT saved: " + note);
         return &part;
@@ -761,6 +762,8 @@ SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool su
         }
     }
     addStagedFiles(part, files);
+    for (size_t i = 0; i < unused.size(); ++i)
+        part.addRemoval(m_document->levelDirectory() + unused[i]);
     part.onWritten([this, heights]() {
         m_editableTerrain.markCompiled();
         if (heights)
