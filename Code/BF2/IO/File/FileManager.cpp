@@ -524,6 +524,9 @@ IStream* FileManager::open(const std::string& name, IFileSystem::FileMode mode,
         IStream* f = m_fileSystem->open(full, IFileSystem::FILEMODE_READ, access, a6);
         if (f)
         {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            ++editorFileCounts.unpacked;
+#endif
             loadStat->setCurrentFile(path);
             loadStat->incLoadCounter(1);
             return f;
