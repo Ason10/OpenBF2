@@ -93,8 +93,11 @@ const NewGameplayKind kNewGameplayKinds[] = {
     { "ControlPoint", "Control point", "controlpoint" },
     { "Trigger", "Trigger", "trigger" },                        // AmbientObjects.con, like the next
     { "AmbientEffectArea", "Effect area", "effectarea" },
+    { "Triggerable", "Triggerable", "Triggerable" },            // Triggerables.con
+    { "TriggerableTarget", "Triggerable target", "TriggerableTarget" },
 };
 const size_t kFirstAmbientKind = 3;
+const size_t kFirstTriggerableKind = 5;     // made where the view's menu was opened only
 
 // "<stem>_<n>" with the first n no template has.
 std::string suggestedName(const char* stem)
@@ -286,10 +289,12 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
     const bool effectArea = std::strcmp(kind.kind, "AmbientEffectArea") == 0;
     const bool spawner = std::strcmp(kind.kind, "ObjectSpawner") == 0;
+    const bool triggerable = std::strncmp(kind.kind, "Triggerable", 11) == 0;
     ImGui::Text("New %s", kind.label);
     ImGui::TextDisabled("made %s, in %s, with a template of its own",
                         m_newGameplayAt.empty() ? "under the middle of the view" : "where the menu was opened",
-                        static_cast<size_t>(m_newGameplayKind) >= kFirstAmbientKind ? "AmbientObjects.con" : "the gameplay layer");
+                        triggerable ? "Triggerables.con"
+                        : static_cast<size_t>(m_newGameplayKind) >= kFirstAmbientKind ? "AmbientObjects.con" : "the gameplay layer");
     if (ImGui::IsWindowAppearing())
         ImGui::SetKeyboardFocusHere();
     bool create = ImGui::InputText("Name", m_newGameplayName, sizeof(m_newGameplayName),
@@ -300,6 +305,12 @@ void SessionPanels::drawNewGameplay(EditSession& session)
         create = ImGui::InputText("Effect", m_newGameplayEffect, sizeof(m_newGameplayEffect),
                                   ImGuiInputTextFlags_EnterReturnsTrue) || create;
         ImGui::TextDisabled("the Bundle or EffectBundle template it plays (e_dAmb_dustCloud, say)");
+    }
+    if (triggerable)
+    {
+        create = ImGui::InputText("Object", m_newGameplayEffect, sizeof(m_newGameplayEffect),
+                                  ImGuiInputTextFlags_EnterReturnsTrue) || create;
+        ImGui::TextDisabled("the object of the mod whose mesh it shows (the one chosen in Resources)");
     }
     if (spawner)
     {
@@ -317,6 +328,8 @@ void SessionPanels::drawNewGameplay(EditSession& session)
         const std::string here = m_newGameplayAt.empty() ? "Here " : " ";
         const std::string line = (spawner
             ? "EditorGameplay.createSpawner \"" + std::string(m_newGameplayName) + "\" " + m_vehicle.arguments()
+            : triggerable
+            ? std::string("EditorGameplay.create") + kind.kind + " \"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
             : effectArea
             ? "EditorGameplay.createEffectArea" + here + "\"" + m_newGameplayName + "\" \"" + m_newGameplayEffect + "\""
             : "EditorGameplay.create" + here + kind.kind + " \"" + m_newGameplayName + "\"")
@@ -546,7 +559,7 @@ void SessionPanels::newGameplayMenu(const std::string& resourceTemplate)
 {
     if (ImGui::BeginMenu("New gameplay object"))
     {
-        for (size_t i = 0; i < sizeof(kNewGameplayKinds) / sizeof(kNewGameplayKinds[0]); ++i)
+        for (size_t i = 0; i < kFirstTriggerableKind; ++i)
         {
             if (i == kFirstAmbientKind)
                 ImGui::SeparatorText("Ambient");

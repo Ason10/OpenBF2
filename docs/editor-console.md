@@ -227,6 +227,9 @@ EditorTemplate.set <template> <property> <value> | apply <..same..> | remove <te
 
 EditorGameplay.create <kind> <name> <x/y/z> | createHere <kind> <name> |
                createEffectArea <name> <effect> <x/y/z> | createEffectAreaHere <name> <effect>
+               createTriggerable | createTriggerableTarget <name> <object> <x/y/z>   (a switch, or a part it
+               moves, that shows the mesh of an object of the mod)
+               triggerableTarget <triggerable> <target> <0|1>   (whether the switch moves this part)
                (undoable: a spawner, spawn point, control point, trigger or effect area
                with a template of its own) | rename <template> <new name>   (undoable; the template
                and its objects - applyRename <from> <to> is the replay)

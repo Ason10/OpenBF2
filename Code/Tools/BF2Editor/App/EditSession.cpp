@@ -2203,6 +2203,36 @@ std::vector<std::string> EditSession::switchesOf(const std::string& target) cons
     return found;
 }
 
+bool EditSession::setTriggerableTarget(const std::string& name, const std::string& target, bool moved, std::string& result)
+{
+    size_t file = 0;
+    std::string kind, targetKind;
+    if (!m_document || !m_document->templateFile(name, file, kind) || _stricmp(kind.c_str(), "Triggerable") != 0
+        || !m_document->templateFile(target, file, targetKind) || _stricmp(targetKind.c_str(), "TriggerableTarget") != 0)
+    {
+        result = "'" + name + "' and '" + target + "' are no triggerable and triggerable target of the level: refused";
+        return false;
+    }
+    const std::vector<std::string> switches = switchesOf(target);
+    const bool movedNow = std::find(switches.begin(), switches.end(), name) != switches.end();
+    if (movedNow == moved)
+    {
+        result = name + (moved ? " moves " : " does not move ") + target + " already";
+        return true;
+    }
+    const std::string add = "EditorTemplate.apply " + name + " addTriggerableTarget " + target + "\n";
+    const std::string remove = "EditorTemplate.remove " + name + " \"" + LevelObjectFile::templateKey("addTriggerableTarget", target) + "\"\n";
+    HistoryEntry entry;
+    entry.label = (moved ? "Add " + target + " to " : "Take " + target + " from ") + name;
+    entry.doScript = moved ? add : remove;
+    entry.undoScript = moved ? remove : add;
+    if (!m_history.execute(entry, result))
+        return false;
+    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    result = entry.label;
+    return true;
+}
+
 void EditSession::relistTriggerables()
 {
     // The engine keeps a destroyed moving part in its list, as shipped, so the list is made again from what is left.
@@ -2238,6 +2268,13 @@ bool EditSession::deleteSelection(std::string& result)
             continue;
         if (!deletable(id, result))
             return false;
+        const std::vector<std::string> switches = switchesOf(o->getTemplate()->getName());
+        if (!switches.empty())
+        {
+            result = describe(id) + " is moved by " + switches[0] + (switches.size() > 1 ? " and others" : "")
+                   + "; take it from the switch first: refused";
+            return false;
+        }
         std::snprintf(line, sizeof(line), "EditorObject.remove %u\n", id);
         entry.doScript += line;
         recreate.push_back(recreateScript(id, o->getTemplate()->getName(), o->getAbsoluteTransformation(),
@@ -2357,6 +2394,7 @@ void EditSession::setGameplayFlags(const std::string& className, ObjectPlacement
 {
     placement.hostOnly = _stricmp(className.c_str(), "ObjectSpawner") == 0 || _stricmp(className.c_str(), "ControlPoint") == 0;
     placement.omitZeroRotation = _stricmp(className.c_str(), "ControlPoint") == 0;
+    placement.named = _stricmp(className.c_str(), "TriggerableTarget") == 0;
 }
 
 namespace
@@ -2367,7 +2405,8 @@ namespace
 enum KindFile
 {
     InGameplayLayer,
-    InAmbientObjects
+    InAmbientObjects,
+    InTriggerables
 };
 struct GameplayKind
 {
@@ -2382,6 +2421,8 @@ const GameplayKind kGameplayKinds[] = {
     { "ControlPoint", "controlpoint", "control point", InGameplayLayer },
     { "Trigger", "trigger", "trigger", InAmbientObjects },
     { "AmbientEffectArea", "effectarea", "effect area", InAmbientObjects },
+    { "Triggerable", "triggerable", "triggerable", InTriggerables },
+    { "TriggerableTarget", "triggerabletarget", "triggerable target", InTriggerables },
 };
 
 const GameplayKind* gameplayKind(const std::string& name)
@@ -2513,6 +2554,51 @@ bool EditSession::createEffectAreaHere(const std::string& name, const std::strin
     return createEffectArea(name, effect, makeVec3(at[0], at[1], at[2]), result);
 }
 
+bool EditSession::createTriggerable(const std::string& kind, const std::string& name, const std::string& shown,
+                                    const Vec3& position, std::string& result)
+{
+    dice::hfe::world::IObjectTemplate* const object =
+        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(shown) : 0;
+    std::string mesh;
+    if (object && engineLine("ObjectTemplate.activeSafe " + className(object->getClassID()) + " " + object->getName()).empty())
+        mesh = engineLine("ObjectTemplate.geometry");
+    if (mesh.empty() || !dice::hfe::world::objectTemplateManager->getTemplate(mesh))
+    {
+        result = "'" + shown + "' is no object of the mod with a mesh of its own name: a triggerable object needs one to be seen";
+        return false;
+    }
+    const std::string collision = object->getCollisionMesh();
+    const bool target = _stricmp(kind.c_str(), "TriggerableTarget") == 0;
+    TemplateLines lines;
+    addLine(lines, "setNetworkableInfo", "BasicInfo");
+    addLine(lines, "hasMobilePhysics", "0");
+    addLine(lines, "hasCollisionPhysics", collision.empty() ? "0" : "1");
+    addLine(lines, "geometry", mesh);
+    if (!collision.empty())
+    {
+        addLine(lines, "setCollisionMesh", collision);
+        addLine(lines, "physicsType", target ? "Platform" : "Mesh");
+    }
+    // [CHOSEN] the values of the stock levels' switches and parts, but no delay before a part starts.
+    if (target)
+    {
+        addLine(lines, "movementSpeed", "0.5");
+        addLine(lines, "movementType", "0");
+        addLine(lines, "delayBeforeStart", "0");
+        addLine(lines, "delayBeforeCycle", "0");
+        addLine(lines, "delayBeforeEnd", "0");
+        addLine(lines, "cycles", "1");
+    }
+    else
+    {
+        addLine(lines, "events", "1");
+        addLine(lines, "minimumTimeBetweenTriggering", "1");
+        addLine(lines, "radius", "1");
+        addLine(lines, "notCycledIfOccupied", "0");
+    }
+    return makeLevelObject(target ? "TriggerableTarget" : "Triggerable", name, std::string(), position, result, lines);
+}
+
 bool EditSession::makeWithTemplate(size_t file, const std::string& className, const std::string& name,
                                    const std::vector<std::pair<std::string, std::string> >& lines, const Mat4& transform,
                                    int layer, int controlPointId, unsigned& id, std::string& error,
@@ -2558,6 +2644,12 @@ bool EditSession::makeWithTemplate(size_t file, const std::string& className, co
         if (!answer.empty())
             logLine(LogLevel::Warning, "gameplay: %s answered: %s", line.c_str(), answer.c_str());
     }
+    // A new moving part ends where it stands, not in the middle of the level.
+    if (_stricmp(className.c_str(), "TriggerableTarget") == 0)
+    {
+        object(id)->setAbsolutePositionSecondary(makeVec3(transform.m[12], transform.m[13], transform.m[14]));
+        object(id)->setRotationSecondary(rotationOf(transform));
+    }
     const ObjectProperties properties = propertiesOf(object(id));
     ObjectPlacement placement = placementFor(name, transform, layer);
     setGameplayFlags(className, placement);
@@ -2566,7 +2658,7 @@ bool EditSession::makeWithTemplate(size_t file, const std::string& className, co
         placement.controlPointId = properties.controlPointId;
         placement.hasControlPointId = properties.controlPointId != -1;
     }
-    m_document->addTemplate(file, className, name, taken);
+    m_document->addTemplate(m_document->templatesOf(file), className, name, taken);
     m_document->addRecord(file, id, placement);
     return true;
 }
@@ -2590,11 +2682,19 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     }
     if (!effect.empty() && !validEffectContainer(effect, result))
         return false;
+    const bool triggerable = chosen->file == InTriggerables;
+    if (triggerable && added.empty())
+    {
+        result = "a new " + label + " needs an object whose mesh it shows: EditorGameplay.create" + cls + " <name> <object> <x/y/z>";
+        return false;
+    }
     const bool ambient = chosen->file == InAmbientObjects;
     size_t file = 0;
-    if (!m_document || !m_document->isOpen() || !(ambient ? m_document->ambientFile(file) : m_document->gameplayFile(file)))
+    if (!m_document || !m_document->isOpen()
+        || !(ambient ? m_document->ambientFile(file) : triggerable ? m_document->triggerablesFile(file) : m_document->gameplayFile(file)))
     {
-        result = std::string(ambient ? "the level's AmbientObjects.con" : "the level's gameplay layer file")
+        result = std::string(ambient ? "the level's AmbientObjects.con" : triggerable ? "the level's Triggerables.con"
+                                                                                       : "the level's gameplay layer file")
                + " is not open, so a new " + label + " could not be saved: refused";
         return false;
     }
@@ -2616,7 +2716,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     // area); a new control point or trigger gets an id of its own, one above the level's highest.
     const std::vector<LevelObjectRow> owners = ambient ? levelObjectsOf("Trigger", "triggerid") : controlPoints();
     const char* ownerLabel = ambient ? "trigger" : "control point";
-    const int layer = newObjectLayer(file);
+    const int layer = triggerable ? 1 : newObjectLayer(file);     // the engine puts them on layer 1
     if (!layerTakes(name, layer, result))
         return false;
     const float at[3] = { position.x, position.y, position.z };
@@ -2672,7 +2772,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
         addLine(lines, "chance", "1");
         addLine(lines, "minimumTimeBetweenTriggering", "15");
     }
-    else
+    else if (!triggerable)
     {
         addLine(lines, "isNotSaveable", "1");
         addLine(lines, "hasMobilePhysics", "0");
@@ -2711,10 +2811,10 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     result = entry.label + " (" + m_document->fileName(file) + ")";
     if (ownsId)
         result += ", id " + newId;
-    else
+    else if (!triggerable)
         result += nearest ? std::string(" for ") + ownerLabel + " " + nearest->name + " (id " + ownerId + ")"
                           : std::string(" - no ") + ownerLabel + " of its layer to belong to yet";
-    if (!ambient)
+    if (!ambient && !triggerable)
         tellDefaultLayer(result, layer);
     return true;
 }

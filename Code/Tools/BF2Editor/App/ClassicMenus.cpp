@@ -886,6 +886,31 @@ void ClassicLayout::spawnerEntries(EditSession& session, const std::vector<EditS
     ImGui::Separator();
 }
 
+// [CHOSEN]: which moving parts the selected switch moves; the original's way to choose them is not known.
+void ClassicLayout::triggerableEntries(EditSession& session)
+{
+    dice::hfe::world::IObject* const object = EditSession::object(session.selection().primary());
+    size_t file = 0;
+    std::string kind;
+    if (!object || !object->getTemplate() || !session.document()
+        || !session.document()->templateFile(object->getTemplate()->getName(), file, kind)
+        || _stricmp(kind.c_str(), "Triggerable") != 0)
+        return;
+    const std::string name = object->getTemplate()->getName();
+    if (submenu("Triggerable Targets"))
+    {
+        for (const std::string& target : session.document()->objects(file).templateNamesOf("TriggerableTarget"))
+        {
+            const std::vector<std::string> switches = session.switchesOf(target);
+            const bool moved = std::find(switches.begin(), switches.end(), name) != switches.end();
+            if (item(target.c_str(), "", moved))
+                run("EditorGameplay.triggerableTarget " + name + " " + target + (moved ? " 0" : " 1"), "triggerables");
+        }
+        ImGui::EndMenu();
+    }
+    ImGui::Separator();
+}
+
 // The supply line from the selected control point to the one right-clicked, for either team.
 void ClassicLayout::connectEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints,
                                    const std::vector<EditSession::SupplyPoint>& supply,
@@ -979,6 +1004,7 @@ void ClassicLayout::viewportMenu()
     }
 
     spawnerEntries(*s, controlPoints);
+    triggerableEntries(*s);
     if (EditSession::propertiesOf(EditSession::object(s->selection().primary())).isTarget)
     {
         if (item("Set Secondary POSITION"))
@@ -1003,8 +1029,8 @@ void ClassicLayout::viewportMenu()
     if (item("Create AmbientSound"))
         m_shell.setPanelVisible("Sounds", true);
     ImGui::Separator();
-    unavailable("Create Triggerable");
-    unavailable("Create TriggerableTarget");
+    create("Create Triggerable", "Triggerable");
+    create("Create TriggerableTarget", "TriggerableTarget");
     ImGui::Separator();
     if (submenu("Object Bundles"))
     {

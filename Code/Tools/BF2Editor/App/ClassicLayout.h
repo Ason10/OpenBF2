@@ -149,6 +149,7 @@ private:
     void combatAreaMenu(EditSession& session);
     void viewportMenu();        // the right button clicked in the 3D view
     void spawnerEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints);
+    void triggerableEntries(EditSession& session);
     void connectEntries(EditSession& session, const std::vector<EditSession::LevelObjectRow>& controlPoints,
                         const std::vector<EditSession::SupplyPoint>& supply,
                         const EditSession::SupplyPoint& selected);

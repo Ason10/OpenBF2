@@ -527,6 +527,12 @@ public:
     bool createEffectArea(const std::string& name, const std::string& effect, const dice::hfe::Vec3& position,
                           std::string& result);
     bool createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result);
+    // A new switch ("Triggerable") or moving part ("TriggerableTarget") that shows the mesh of an object of the mod. A new
+    // part's movement ends where it stands.
+    bool createTriggerable(const std::string& kind, const std::string& name, const std::string& shown,
+                           const dice::hfe::Vec3& position, std::string& result);
+    // Whether the switch moves this part, as one undoable edit.
+    bool setTriggerableTarget(const std::string& name, const std::string& target, bool moved, std::string& result);
     // The switches whose lines name this moving part.
     std::vector<std::string> switchesOf(const std::string& target) const;
     // A template a level file defines renamed, with its objects (App/EditSessionRename.cpp): the user's
@@ -1423,7 +1429,7 @@ private:
     bool replaceCombatArea(const LevelObjectFile::CombatAreaData& before, const LevelObjectFile::CombatAreaData& after,
                            const std::string& label, std::string& result);
     static bool validVehicles(const std::string vehicles[2], std::string& error);
-    // createGameplayObject and createEffectArea: `effect` only for an effect area. `added` are further lines of the
+    // createGameplayObject and the like: `effect` only for an effect area. `added` are further lines of the
     // template.
     bool makeLevelObject(const std::string& kind, const std::string& name, const std::string& effect,
                          const dice::hfe::Vec3& position, std::string& result,

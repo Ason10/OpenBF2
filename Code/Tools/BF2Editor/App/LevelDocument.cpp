@@ -850,32 +850,48 @@ void LevelDocument::rebind(const RecordRef& ref, unsigned id)
 
 void LevelDocument::updatePreload()
 {
-    // The templates of objects made in the editor, where the level's preload block lacks them. The
+    // The templates of objects made in the editor, where the level's preload block lacks them, and those of
+    // the objects whose meshes new triggerable objects show, in the block of their templates' file. The
     // path is the file the template was defined in (ObjectTemplateManager::getWorkingFolderAndFile),
     // written as the block writes its own: "run /<path>". Only StaticObjects.con takes new objects.
     if (m_files.empty())
         return;
-    LevelObjectFile& objects = m_files[0].objects;
-    std::vector<std::string> extra;
-    objects.setExtraPreload(extra);
-    if (!objects.hasPreloadBlock() || !dice::hfe::world::objectTemplateManager)
+    if (!dice::hfe::world::objectTemplateManager)
         return;
-    for (size_t r = 0; r < objects.recordCount(); ++r)
-    {
-        if (!objects.isNew(r) || objects.isDeleted(r))
-            continue;
-        std::string path = dice::hfe::world::objectTemplateManager->getWorkingFolderAndFile(objects.placement(r).templateName);
+    const auto preloadIn = [](LevelObjectFile& objects, std::vector<std::string>& extra, const std::string& templateName) {
+        std::string path = dice::hfe::world::objectTemplateManager->getWorkingFolderAndFile(templateName);
         if (path.empty())
-            continue;
-        for (size_t i = 0; i < path.size(); ++i)
-            if (path[i] == '\\')
-                path[i] = '/';
+            return;
+        std::replace(path.begin(), path.end(), '\\', '/');
         const std::string line = "run " + (path[0] == '/' ? path : "/" + path);
         if (!objects.preloads(line))
         {
             extra.push_back(line);
             objects.setExtraPreload(extra);
         }
+    };
+    if (m_triggerables)
+    {
+        const LevelObjectFile& records = m_files[m_triggerables].objects;
+        LevelObjectFile& templates = m_files[m_triggerables + 1].objects;
+        std::vector<std::string> shown;
+        templates.setExtraPreload(shown);
+        for (size_t r = 0; r < records.recordCount() && templates.hasPreloadBlock(); ++r)
+            if (records.isNew(r) && !records.isDeleted(r))
+                for (const LevelObjectFile::TemplateLine& line : templates.templateLines(records.placement(r).templateName))
+                    if (line.key == "geometry")
+                        preloadIn(templates, shown, line.value);
+    }
+    LevelObjectFile& objects = m_files[0].objects;
+    std::vector<std::string> extra;
+    objects.setExtraPreload(extra);
+    if (!objects.hasPreloadBlock())
+        return;
+    for (size_t r = 0; r < objects.recordCount(); ++r)
+    {
+        if (!objects.isNew(r) || objects.isDeleted(r))
+            continue;
+        preloadIn(objects, extra, objects.placement(r).templateName);
     }
 }
 
