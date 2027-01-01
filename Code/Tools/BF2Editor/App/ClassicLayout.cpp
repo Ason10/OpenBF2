@@ -1787,7 +1787,7 @@ void ClassicLayout::overgrowthSection(EditSession& session)
     ImGui::BeginDisabled(!session.terrainToolActive() || brush.mode != TerrainBrush::Overgrowth);
     if (brush.overgrowthShadow)
     {
-        // [CHOSEN]: the original has no control for the shadow's strength.
+        // [CHOSEN]: the original has its ShadowMapColor row only.
         caption("Shadow");
         stripedSlider("Shadow", brush.overgrowthShade, 0, 255);
     }

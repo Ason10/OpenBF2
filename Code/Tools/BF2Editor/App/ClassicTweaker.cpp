@@ -35,6 +35,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
+#include <sstream>
 
 using dice::hfe::world::IObject;
 
@@ -353,6 +355,15 @@ std::string tripleText(const float v[3])
     return pairText(v) + "/" + formatConsoleFloat(v[2] + 0.0f);
 }
 
+// "2048.000000" -> "2048", and the same for numbers with / between them.
+std::string plainNumbers(const std::string& text)
+{
+    std::string out;
+    for (const std::string& number : numbersOf(text))
+        out += (out.empty() ? "" : "/") + formatConsoleFloat(static_cast<float>(std::atof(number.c_str())) + 0.0f);
+    return out;
+}
+
 // What of a level setting one of the original's rows shows.
 enum Part
 {
@@ -361,10 +372,13 @@ enum Part
     ColorOf,        // the first three of its four numbers
     AlphaOf,        // the fourth
     PlaceOf,        // a camera's position
-    DirectionOf     // and its direction
+    DirectionOf,    // and its direction
+    HemiPosition,   // the second word of the hemi map
+    HemiSize,       // the third
+    HemiAltitude    // the fourth
 };
 
-// The original's rows for the level, in its order. `key`: the level setting (App/LevelSettings); 0 where there is none.
+// The original's rows for the level, in its order. `key`: the level setting (App/LevelSettings); 0 for the terrain's height.
 struct LevelRow
 {
     const char* group;
@@ -381,7 +395,7 @@ const LevelRow kLevelRows[] = {
     { "LevelSettings", "GlobalStaticMeshLodDistanceScale", "lod.staticMesh", Whole },
     { "LevelSettings", "GlobalBundleMeshLodDistanceScale", "lod.bundleMesh", Whole },
     { "LevelSettings", "GlobalSkinnedMeshLodDistanceScale", "lod.skinnedMesh", Whole },
-    { "LevelSettings", "IsNightMap", 0, Whole },
+    { "LevelSettings", "IsNightMap", "nightMap", OnOff },
     { "LightSettings", "FogColor", "fog.color", Whole },
     { "LightSettings", "FogRange", "fog.range", Whole },
     { "LightSettings", "SunColor", "light.sun", Whole },
@@ -399,9 +413,9 @@ const LevelRow kLevelRows[] = {
     { "LightSettings", "EffectShadowColor", "light.effectShadow", Whole },
     { "LightSettings", "SunDirection", "light.sunDirection", Whole },
     { "LightSettings", "HemiLerpBias", "light.hemiLerpBias", Whole },
-    { "LightSettings", "HemiMapSize", 0, Whole },
-    { "LightSettings", "HemiMapPosition", 0, Whole },
-    { "LightSettings", "HemiMapShadowAltitude", 0, Whole },
+    { "LightSettings", "HemiMapSize", "hemiMap", HemiSize },
+    { "LightSettings", "HemiMapPosition", "hemiMap", HemiPosition },
+    { "LightSettings", "HemiMapShadowAltitude", "hemiMap", HemiAltitude },
     { "LightSettings", "SunIsEnabled", "light.sunEnabled", OnOff },
     { "LightSettings", "SkyRotation", "sky.rotation", Whole },
     { "LightSettings", "FadeCloudsDistances", "sky.cloudFade", Whole },
@@ -439,11 +453,11 @@ const LevelRow kGameplayRows[] = {
 };
 const char kTicketsKey[] = "tickets";       // "tickets64.team1"
 
-// The original's rows for the lightmap light setup, in its order; 0 where the setup has no such setting.
+// The original's rows for the lightmap light setup, in its order.
 const struct { const char* label; const char* setting; } kSetupRows[] = {
     { "GILightsBaseDir", "GILightsBaseDir" }, { "GILightsIntensity", "GILightsIntensity" },
     { "GILightsShadowIntensity", "GILightsShadowIntensity" }, { "GILightsFov", "GILightsFov" },
-    { "GILightsViewDistance", "GILightsViewDistance" }, { "GIFillIntensity", 0 },
+    { "GILightsViewDistance", "GILightsViewDistance" }, { "GIFillIntensity", "skyWhite" },
     { "NumberOfGILights", "numberOfGILights" }, { "UseGITopLight", "UseGITopLight" },
     { "GITopLightIntensity", "GITopLightIntensity" }, { "SunLightShadowIntensity", "sunLightShadowIntensity" },
     { "SunLightFov", "sunLightFov" }, { "SunLightIntensity", "sunLightIntensity" },
@@ -499,6 +513,17 @@ void ClassicLayout::drawTweak(EditSession& session)
         case Target::OvergrowthType:
             tweakOvergrowth(session);
             break;
+        case Target::OvergrowthShadow:
+        {
+            Grid grid(session, "overgrowthShadow");
+            std::string typed;
+            grid.begin();
+            if (grid.group("Default", "overgrowth", true)
+                && grid.row("ShadowMapColor", "shade", std::to_string(session.terrainBrush().overgrowthShade), Kind::Number, typed))
+                run("EditorTerrain.brush shadow " + typed, "overgrowth");
+            grid.end();
+            break;
+        }
         default:
             break;
         }
@@ -576,8 +601,15 @@ void ClassicLayout::tweakSelection(EditSession& session)
         }
         if (!gameplay && grid.group("Geometry [Component]", "geometry", true))
         {
-            grid.unavailable("SubGeometry");
-            grid.unavailable("GenerateLightmapForThisInstance");
+            int shown = 0, count = 0;
+            if (!VisibleShapes::subGeometry(object, shown, count))
+                grid.unavailable("SubGeometry");
+            else if (grid.row("SubGeometry", "subGeometry", std::to_string(shown), Kind::Number, typed))
+                VisibleShapes::showSubGeometry(object, std::atoi(typed.c_str()));
+            if (!p.hasLightmapFlag)
+                grid.unavailable("GenerateLightmapForThisInstance");
+            else if (grid.row("GenerateLightmapForThisInstance", "generateLightmap", flag(p.generateLightmap), Kind::Check, typed))
+                run(set + "generateLightmap " + typed, "tweaker");
         }
         // [CHOSEN]: what the original changed in its Object editor.
         if (!gameplay && !name.empty() && grid.group("Other properties", "other", false))
@@ -867,6 +899,24 @@ void ClassicLayout::tweakSetting(EditSession& session, List& grid, const char* l
     std::string value, typed, ignored;
     // A setting the level does not have yet takes its first value as text.
     const bool known = session.levelSetting(spec.key, value, ignored) && !value.empty();
+    if (spec.kind == SettingKind::HemiMap)
+    {
+        // Three rows share the setting, a word each. Without the level's line there is no texture to go with them.
+        std::istringstream text(value);
+        std::vector<std::string> parts{ std::istream_iterator<std::string>(text), std::istream_iterator<std::string>() };
+        const size_t at = part == HemiPosition ? 1 : part == HemiSize ? 2 : 3;
+        if (parts.size() == 3)
+            parts.push_back("500");      // what the command takes for a missing altitude
+        if (!known || at >= parts.size())
+            grid.unavailable(label);
+        else if (grid.row(label, spec.key, plainNumbers(parts[at]), part == HemiPosition ? Kind::Numbers : Kind::Number, typed))
+        {
+            parts[at] = typed;
+            line = "EditorLevelSettings.set " + std::string(spec.key) + " \"" + parts[0] + " " + parts[1] + " " + parts[2] + " "
+                 + parts[3] + "\"";
+        }
+        return;
+    }
     if (!known && kind != Kind::Check)
         kind = Kind::Text;
     if (!known && spec.live && EditSession::engineHasSetting(spec))
@@ -962,7 +1012,7 @@ void ClassicLayout::tweakLevel(EditSession& session)
         for (size_t i = 0; i < sizeof(kSetupRows) / sizeof(kSetupRows[0]); ++i)
         {
             std::string value;
-            if (!kSetupRows[i].setting || !setup->get(kSetupRows[i].setting, value))
+            if (!setup->get(kSetupRows[i].setting, value))
             {
                 grid.unavailable(kSetupRows[i].label);
                 continue;

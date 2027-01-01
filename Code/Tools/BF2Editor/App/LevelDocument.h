@@ -168,6 +168,7 @@ private:
         int             layer;
         int             group;
         bool            disableChildren;
+        bool            generateLightmap;
         bool            notInAI;
         bool            isOvergrowth;
         int             lightSourceMask;

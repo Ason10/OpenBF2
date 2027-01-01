@@ -789,6 +789,20 @@ void checkLevelObjectFileProperties()
                                             "Object.group 2\r\nObject.isOvergrowth 1\r\n");
     CHECK(file.render() == second);
 
+    // The lightmap flag of one instance: kept as written, added after the group, dropped when off.
+    const std::string lit = replacedOnce(text, "Object.group 2\r\n",
+                                         "Object.group 2\r\nObject.geometry.GenerateLightmapForThisInstance 1\r\n");
+    file.setPlacement(1, b);
+    p = b;
+    p.generateLightmap = true;
+    file.setPlacement(1, p);
+    CHECK(!b.generateLightmap && file.render() == lit);
+    LevelObjectFile flagged;
+    flagged.parse(lit);
+    CHECK(flagged.placement(1).generateLightmap && flagged.render() == lit);
+    flagged.setPlacement(1, b);
+    CHECK(flagged.render() == text);
+
     // A new record writes what is set, in the retail order.
     LevelObjectFile fresh;
     fresh.parse("");

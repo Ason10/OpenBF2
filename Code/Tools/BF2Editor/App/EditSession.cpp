@@ -349,6 +349,7 @@ ObjectProperties EditSession::propertiesOf(IObject* o)
     properties.notInAI = o->getNotInAI();
     properties.isOvergrowth = o->getIsOvergrowth();
     properties.lightSourceMask = o->getLightSourceMask();
+    properties.hasLightmapFlag = VisibleShapes::lightmapFlag(o, properties.generateLightmap);
     // ObjectSpawner::queryInterface answers IID_IObjectSpawner with its IObjectSpawner sub-object.
     dice::hfe::world::IObjectSpawner* spawner =
         static_cast<dice::hfe::world::IObjectSpawner*>(o->queryInterface(dice::hfe::world::IID_IObjectSpawner));
@@ -368,6 +369,8 @@ std::string EditSession::propertiesScript(unsigned id, const ObjectProperties& p
                   "Object.isOvergrowth %d\nObject.setLightSourceMask %d\n",
                   id, p.group, p.disableChildren ? 1 : 0, p.notInAI ? 1 : 0, p.isOvergrowth ? 1 : 0, p.lightSourceMask);
     std::string script = text;
+    if (p.hasLightmapFlag)
+        script += std::string("Object.geometry.GenerateLightmapForThisInstance ") + (p.generateLightmap ? "1\n" : "0\n");
     if (p.isSpawner)
     {
         std::snprintf(text, sizeof(text), "Object.setControlPointId %d\n", p.controlPointId);
@@ -1530,6 +1533,7 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
         { "notInAI", "Object.notInAI", true, "not in AI" },
         { "isOvergrowth", "Object.isOvergrowth", true, "overgrowth" },
         { "lightSourceMask", "Object.setLightSourceMask", false, "light source mask" },
+        { "generateLightmap", "Object.geometry.GenerateLightmapForThisInstance", true, "generate lightmap" },
         { "controlPointId", "Object.setControlPointId", false, "control point id" },
     };
     const Property* property = 0;
@@ -1538,8 +1542,8 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
             property = &kProperties[i];
     if (!property)
     {
-        result = "no property '" + name + "': group, disableChildren, notInAI, isOvergrowth, lightSourceMask or "
-                 "controlPointId";
+        result = "no property '" + name + "': group, disableChildren, notInAI, isOvergrowth, lightSourceMask, "
+                 "generateLightmap or controlPointId";
         return false;
     }
     char* end = 0;
@@ -1563,8 +1567,10 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
     HistoryEntry entry;
     std::vector<std::string> undo;
     std::vector<unsigned> skipped;
-    std::vector<unsigned> notSpawners;          // a control point id is a spawner's alone
+    std::vector<unsigned> without;              // a control point id is a spawner's alone, a lightmap flag a static mesh's
     const bool spawnerProperty = _stricmp(property->name, "controlPointId") == 0;
+    const bool lightmapProperty = _stricmp(property->name, "generateLightmap") == 0;
+    const char* const owner = spawnerProperty ? "an object spawner" : "a static mesh";
     for (size_t i = 0; i < m_selection.ids().size(); ++i)
     {
         const unsigned id = m_selection.ids()[i];
@@ -1578,9 +1584,9 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
             continue;
         }
         const ObjectProperties now = propertiesOf(o);
-        if (spawnerProperty && !now.isSpawner)
+        if ((spawnerProperty && !now.isSpawner) || (lightmapProperty && !now.hasLightmapFlag))
         {
-            notSpawners.push_back(id);
+            without.push_back(id);
             continue;
         }
         const int old = _stricmp(property->name, "group") == 0 ? now.group
@@ -1588,6 +1594,7 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
                       : _stricmp(property->name, "notInAI") == 0 ? (now.notInAI ? 1 : 0)
                       : _stricmp(property->name, "isOvergrowth") == 0 ? (now.isOvergrowth ? 1 : 0)
                       : spawnerProperty ? now.controlPointId
+                      : lightmapProperty ? (now.generateLightmap ? 1 : 0)
                       : now.lightSourceMask;
         if (old == static_cast<int>(number))
             continue;
@@ -1601,19 +1608,19 @@ bool EditSession::setSelectionProperty(const std::string& name, const std::strin
     if (!skipped.empty())
         std::snprintf(skippedText, sizeof(skippedText), "; %u skipped: they belong to no file this editor writes (%s%s)",
                       static_cast<unsigned>(skipped.size()), describe(skipped[0]).c_str(), skipped.size() > 1 ? ", ..." : "");
-    if (!notSpawners.empty())
+    if (!without.empty())
     {
         char more[160];
-        std::snprintf(more, sizeof(more), "; %u skipped: not object spawners (%s%s)", static_cast<unsigned>(notSpawners.size()),
-                      describe(notSpawners[0]).c_str(), notSpawners.size() > 1 ? ", ..." : "");
+        std::snprintf(more, sizeof(more), "; %u skipped: not %s (%s%s)", static_cast<unsigned>(without.size()), owner,
+                      describe(without[0]).c_str(), without.size() > 1 ? ", ..." : "");
         std::strncat(skippedText, more, sizeof(skippedText) - std::strlen(skippedText) - 1);
     }
     if (entry.doScript.empty())
     {
-        if (spawnerProperty && notSpawners.size() + skipped.size() == m_selection.size() && !notSpawners.empty())
+        if (!without.empty() && without.size() + skipped.size() == m_selection.size())
         {
-            result = std::string("nothing selected is an object spawner with a record, so no control point id was set: refused")
-                   + skippedText;
+            result = std::string("nothing selected is ") + owner + " with a record, so no " + property->label
+                   + " was set: refused" + skippedText;
             return false;
         }
         if (skipped.size() == m_selection.size())
@@ -4102,6 +4109,7 @@ bool EditSession::makeObjects(const std::vector<NewObject>& objects, std::vector
             runConsoleScript(propertiesScript(id, p), error);
             placement.group = p.group;
             placement.disableChildren = p.disableChildren;
+            placement.generateLightmap = p.generateLightmap;
             placement.notInAI = p.notInAI;
             placement.isOvergrowth = p.isOvergrowth;
             placement.lightSourceMask = p.lightSourceMask;

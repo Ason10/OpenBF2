@@ -27,6 +27,7 @@ struct ObjectPlacement
     bool        hasLayer;
     int         group;          // Object.group; 0 is not written
     bool        disableChildren;
+    bool        generateLightmap;       // Object.geometry.GenerateLightmapForThisInstance
     bool        notInAI;
     bool        isOvergrowth;
     int         lightSourceMask;        // Object.setLightSourceMask
@@ -212,6 +213,7 @@ private:
         SlotLayer,
         SlotGroup,
         SlotDisableChildren,
+        SlotGenerateLightmap,
         SlotNotInAI,
         SlotIsOvergrowth,
         SlotLightSourceMask,

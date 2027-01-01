@@ -71,11 +71,13 @@ struct ObjectProperties
     bool notInAI;
     bool isOvergrowth;
     int  lightSourceMask;
+    bool hasLightmapFlag;       // its mesh keeps one (a static mesh)
+    bool generateLightmap;
     bool isSpawner;
     int  controlPointId;
     ObjectProperties()
-        : group(0), disableChildren(false), notInAI(false), isOvergrowth(false), lightSourceMask(0), isSpawner(false),
-          controlPointId(-1)
+        : group(0), disableChildren(false), notInAI(false), isOvergrowth(false), lightSourceMask(0),
+          hasLightmapFlag(false), generateLightmap(false), isSpawner(false), controlPointId(-1)
     {
     }
 };

@@ -197,6 +197,7 @@ ObjectPlacement::ObjectPlacement()
     , hasLayer(false)
     , group(0)
     , disableChildren(false)
+    , generateLightmap(false)
     , notInAI(false)
     , isOvergrowth(false)
     , lightSourceMask(0)
@@ -461,6 +462,12 @@ void LevelObjectFile::parse(const std::string& text)
             {
                 record.slotLine[SlotDisableChildren] = j;
                 record.loaded.disableChildren = number != 0;
+            }
+            else if (startsWithCommand(m_lines[j].text, "Object.geometry.GenerateLightmapForThisInstance", value)
+                     && parseInteger(value, number))
+            {
+                record.slotLine[SlotGenerateLightmap] = j;
+                record.loaded.generateLightmap = number != 0;
             }
             else if (startsWithCommand(m_lines[j].text, "Object.notInAI", value) && parseInteger(value, number))
             {
@@ -1010,6 +1017,8 @@ bool LevelObjectFile::slotDiffers(int slot, const ObjectPlacement& a, const Obje
         return a.group != b.group;
     case SlotDisableChildren:
         return a.disableChildren != b.disableChildren;
+    case SlotGenerateLightmap:
+        return a.generateLightmap != b.generateLightmap;
     case SlotNotInAI:
         return a.notInAI != b.notInAI;
     case SlotIsOvergrowth:
@@ -1054,6 +1063,8 @@ std::string LevelObjectFile::slotText(int slot, const ObjectPlacement& p, bool l
         return text;
     case SlotDisableChildren:
         return p.disableChildren ? std::string("Object.disableChildren 1") : std::string();
+    case SlotGenerateLightmap:
+        return p.generateLightmap ? std::string("Object.geometry.GenerateLightmapForThisInstance 1") : std::string();
     case SlotNotInAI:
         return p.notInAI ? std::string("Object.notInAI 1") : std::string();
     case SlotIsOvergrowth:

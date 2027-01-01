@@ -140,6 +140,7 @@ LevelDocument::Snapshot LevelDocument::snapshotOf(IObject* object)
     const ObjectProperties p = EditSession::propertiesOf(object);
     snapshot.group = p.group;
     snapshot.disableChildren = p.disableChildren;
+    snapshot.generateLightmap = p.generateLightmap;
     snapshot.notInAI = p.notInAI;
     snapshot.isOvergrowth = p.isOvergrowth;
     snapshot.lightSourceMask = p.lightSourceMask;
@@ -803,6 +804,7 @@ bool LevelDocument::changedSinceOpen(unsigned id) const
     const Snapshot& then = found->second;
     return !sameTransform(now.transform, then.transform) || now.layer != then.layer || now.group != then.group
         || now.disableChildren != then.disableChildren || now.notInAI != then.notInAI
+        || now.generateLightmap != then.generateLightmap
         || now.isOvergrowth != then.isOvergrowth || now.lightSourceMask != then.lightSourceMask
         || now.controlPointId != then.controlPointId;
 }
@@ -853,6 +855,9 @@ void LevelDocument::pullFromEngine()
             placement.lightSourceMask = p.lightSourceMask;
             if (snapshot == m_snapshot.end() || p.lightSourceMask != snapshot->second.lightSourceMask)
                 placement.hasLightSourceMask = true;
+            // The record keeps its line where the flag cannot be read, as on an object without a loaded mesh.
+            if (snapshot == m_snapshot.end() || p.generateLightmap != snapshot->second.generateLightmap)
+                placement.generateLightmap = p.generateLightmap;
             // A spawner's control point, written unless it is -1 (ObjectSpawner::makeScript's rule).
             if (p.isSpawner)
             {

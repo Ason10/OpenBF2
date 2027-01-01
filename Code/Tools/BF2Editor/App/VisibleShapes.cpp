@@ -36,7 +36,8 @@ Result callGeometry(IBase* geometry, unsigned slot)
     typedef Result (__thiscall* Function)(void*);
     return reinterpret_cast<Function>((*reinterpret_cast<void***>(geometry))[slot / 4])(geometry);
 }
-const unsigned kGetTemplate = 0x38, kGetLocalBounds = 0x40, kGetBoundingRadius = 0x44, kGetGeomIndex = 0x70;
+const unsigned kGetTemplate = 0x38, kGetLocalBounds = 0x40, kGetBoundingRadius = 0x44, kGetGeomIndex = 0x70,
+               kSetGeomIndex = 0x6C, kGetGeomCount = 0x74, kGetLightmapFlag = 0xBC;
 
 IGeometryTemplate* geometryTemplateOf(IBase* instance)
 {
@@ -293,6 +294,36 @@ bool VisibleShapes::isRoad(IObject* object)
 {
     IGeometryTemplate* const geometry = geometryTemplateOf(geometryInstance(object));
     return geometry && geometry->getClassId() == dice::hfe::geom::CID_RoadCompiledTemplate;
+}
+
+bool VisibleShapes::lightmapFlag(IObject* object, bool& on)
+{
+    IBase* const instance = geometryInstance(object);
+    IGeometryTemplate* const geometry = geometryTemplateOf(instance);
+    const bool keeps = geometry && geometry->getClassId() == dice::hfe::geom::CID_StaticMeshTemplate;
+    on = keeps && callGeometry<bool>(instance, kGetLightmapFlag);
+    return keeps;
+}
+
+bool VisibleShapes::subGeometry(IObject* object, int& shown, int& count)
+{
+    const ShownGeometry geometry = geometryOf(object);
+    if (!geometry.instance)
+        return false;
+    shown = callGeometry<int>(geometry.instance, kGetGeomIndex);
+    count = callGeometry<int>(geometry.instance, kGetGeomCount);
+    return true;
+}
+
+void VisibleShapes::showSubGeometry(IObject* object, int number)
+{
+    int shown = 0, count = 0;
+    if (!subGeometry(object, shown, count) || count < 1)
+        return;
+    IBase* const geometry = geometryInstance(object);
+    typedef void (__thiscall* Function)(void*, int);
+    reinterpret_cast<Function>((*reinterpret_cast<void***>(geometry))[kSetGeomIndex / 4])(
+        geometry, std::max(0, std::min(number, count - 1)));
 }
 
 void VisibleShapes::clear()

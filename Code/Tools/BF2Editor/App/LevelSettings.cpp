@@ -64,6 +64,7 @@ const SettingSpec kSettings[] = {
     { "lod.staticMesh", "View", "Static mesh LOD distance scale", "Init.con", "renderer.globalStaticMeshLodDistanceScale", "", LSF::Always, 0, SettingKind::Number, 0, false },
     { "lod.bundleMesh", "View", "Bundle mesh LOD distance scale", "Init.con", "renderer.globalBundleMeshLodDistanceScale", "", LSF::Always, 0, SettingKind::Number, 0, false },
     { "lod.skinnedMesh", "View", "Skinned mesh LOD distance scale", "Init.con", "renderer.globalSkinnedMeshLodDistanceScale", "", LSF::Always, 0, SettingKind::Number, 0, false },
+    { "nightMap", "View", "Night map (0/1)", "Init.con", "renderer.isNightMap", "", LSF::Always, 0, SettingKind::Integer, 0, false },
     // Sky.con: the light
     { "light.sky", "Light", "Sky colour", "Sky.con", "Lightmanager.skycolor", "", LSF::Always, 0, SettingKind::Color, 0, true },
     { "light.ambient", "Light", "Ambient colour", "Sky.con", "Lightmanager.ambientcolor", "", LSF::Always, 0, SettingKind::Color, 0, true },
@@ -84,6 +85,8 @@ const SettingSpec kSettings[] = {
     { "light.treeAmbient", "Light", "Tree ambient colour", "Sky.con", "Lightmanager.treeAmbientColor", "", LSF::Always, 0, SettingKind::Color, 0, true },
     { "light.treeSun", "Light", "Tree sun colour", "Sky.con", "Lightmanager.treeSunColor", "", LSF::Always, 0, SettingKind::Color, 0, true },
     { "light.treeSky", "Light", "Tree sky colour", "Sky.con", "Lightmanager.treeSkyColor", "", LSF::Always, 0, SettingKind::Color, 0, true },
+    // Sky.con: the ground hemi map. Apart from the light: its texture is the level's own, so no preset takes it.
+    { "hemiMap", "Hemi map", "Texture, position, size and shadow altitude", "Sky.con", "hemiMapManager.setBaseHemiMap", "", LSF::Always, 0, SettingKind::HemiMap, 0, true },
     // Sky.con: the fog and the sky dome
     { "fog.color", "Fog and sky", "Fog colour", "Sky.con", "Renderer.fogColor", "", LSF::Always, 0, SettingKind::Color255, 0, true },
     { "fog.range", "Fog and sky", "Fog start / end / base / density", "Sky.con", "Renderer.fogStartEndAndBase", "", LSF::Always, 0, SettingKind::Numbers, 4, true },
@@ -296,6 +299,17 @@ bool validSetting(const SettingSpec& spec, const std::string& value, std::string
         if (parts.size() != 2 || !isNumbers(parts[0], 3) || !isNumbers(parts[1], 3))
         {
             error = "the camera is x/y/z yaw/pitch/roll";
+            return false;
+        }
+        return true;
+    }
+    case SettingKind::HemiMap:
+    {
+        const std::vector<std::string> parts = words(v);
+        if (parts.size() < 3 || parts.size() > 4 || !isNumbers(parts[1], 3) || !isNumber(parts[2])
+            || !isNumber(parts.back()))
+        {
+            error = "the hemi map is texture x/y/z size and shadow altitude";
             return false;
         }
         return true;

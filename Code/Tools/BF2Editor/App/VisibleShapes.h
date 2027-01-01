@@ -39,6 +39,15 @@ public:
     // Whether the object is a compiled road, whose bounds span far more ground than the road covers.
     static bool isRoad(dice::hfe::world::IObject* object);
 
+    // The instance flag behind Object.geometry.GenerateLightmapForThisInstance. Only a static mesh keeps one; false for
+    // an object without.
+    static bool lightmapFlag(dice::hfe::world::IObject* object, bool& on);
+
+    // Which of its mesh's geometries (whole, wreck, ...) the object shows, of how many; false without a loaded mesh.
+    // Only the view changes: no file keeps the number.
+    static bool subGeometry(dice::hfe::world::IObject* object, int& shown, int& count);
+    static void showSubGeometry(dice::hfe::world::IObject* object, int number);
+
     // Forgets what was read, for files that changed on disk.
     void clear();
 

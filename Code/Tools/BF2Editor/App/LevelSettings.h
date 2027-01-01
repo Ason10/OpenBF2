@@ -28,7 +28,8 @@ enum class SettingKind
     Numbers,        // a/b[/c[/d]]: `components` numbers
     Color,          // r/g/b in 0..1
     Color255,       // r/g/b in 0..255 (the fog colours)
-    Camera          // x/y/z yaw/pitch/roll (gameLogic.setBeforeSpawnCamera)
+    Camera,         // x/y/z yaw/pitch/roll (gameLogic.setBeforeSpawnCamera)
+    HemiMap         // texture x/y/z size [shadow altitude] (hemiMapManager.setBaseHemiMap)
 };
 
 struct SettingSpec
