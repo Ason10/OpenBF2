@@ -413,13 +413,7 @@ void TerrainPanel::draw(EditSession& session, bool* open)
     }
     ImGui::TextWrapped("%s", m_describe.c_str());
     if (m_changed)
-    {
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "The heights changed since the level was opened.");
-        ImGui::TextWrapped("This version cannot save the terrain yet: the game draws the ground from the level's "
-                           "compiled terrain (terraindata.raw), which the renderer's editable terrain must write "
-                           "together with the heights, and that part is still being recovered. A save writes the "
-                           "objects and settings and says the terrain was not saved.");
-    }
     if (!editable.active())
         ImGui::TextWrapped("The view does not redraw the edited ground (the editor started with +editableTerrain 0); the "
                            "brush's dots follow the edited heights, and so does everything set on the ground.");
@@ -519,35 +513,33 @@ void TerrainPanel::surroundingContents(EditSession& session)
             {
                 const bool active = found->modified;
                 ImGui::PushStyleColor(ImGuiCol_Button, active ? ImVec4(0.2f, 0.45f, 0.25f, 1.0f) : ImVec4(0.25f, 0.25f, 0.25f, 1.0f));
-                if (ImGui::Button(label.c_str(), ImVec2(cell, cell * 0.5f)))
-                {
-                    char line[96];
-                    std::snprintf(line, sizeof(line), "EditorTerrain.sector %d %d %d", x, z, active ? 0 : 1);
-                    session.runCommand(line, "terrain");
-                }
+                if (ImGui::Button(label.c_str(), ImVec2(cell, cell * 0.5f)) && !active)
+                    session.askTile(x, z);
                 ImGui::PopStyleColor();
-                ImGui::SetItemTooltip("%dx%d, %d-bit; %s (a click toggles it; right-click: show it in the view)",
+                ImGui::SetItemTooltip("%dx%d, %d-bit; %s",
                                       found->width, found->width, found->bits,
-                                      active ? "active: saved with the level" : "inactive");
-                // The renderer's ring patch for the sector (retail's Show / Hide): a dot on a shown tile.
-                if (editable.active())
+                                      active ? "active: saved with the level" : "inactive (a click activates it)");
+                const bool shown = editable.active() && editable.sectorShown(x, z);
+                if (ImGui::BeginPopupContextItem("patch"))
                 {
-                    const bool shown = editable.sectorShown(x, z);
-                    if (shown)
-                        ImGui::GetWindowDrawList()->AddCircleFilled(
-                            ImVec2(ImGui::GetItemRectMax().x - 7.0f, ImGui::GetItemRectMin().y + 7.0f), 3.5f,
-                            IM_COL32(120, 200, 255, 255));
-                    if (ImGui::BeginPopupContextItem("show"))
+                    const std::string tile = std::to_string(x) + " " + std::to_string(z);
+                    if (!active && ImGui::MenuItem("Create Patch"))
+                        session.askTile(x, z);
+                    if (active && ImGui::MenuItem(shown ? "Hide" : "Show", 0, false, editable.active()))
+                        session.runCommand("EditorTerrain.showSector " + tile + (shown ? " 0" : " 1"), "terrain");
+                    if (active)
                     {
-                        if (ImGui::MenuItem("Shown in the view", 0, shown))
-                        {
-                            char line[96];
-                            std::snprintf(line, sizeof(line), "EditorTerrain.showSector %d %d %d", x, z, shown ? 0 : 1);
-                            session.runCommand(line, "terrain");
-                        }
-                        ImGui::EndPopup();
+                        ImGui::Separator();
+                        if (ImGui::MenuItem("Remove Patch"))
+                            session.runCommand("EditorTerrain.sector " + tile + " 0", "terrain");
                     }
+                    ImGui::EndPopup();
                 }
+                // The renderer's ring patch for the sector (retail's Show / Hide): a dot on a shown tile.
+                if (shown)
+                    ImGui::GetWindowDrawList()->AddCircleFilled(
+                        ImVec2(ImGui::GetItemRectMax().x - 7.0f, ImGui::GetItemRectMin().y + 7.0f), 3.5f,
+                        IM_COL32(120, 200, 255, 255));
             }
             ImGui::PopID();
         }
