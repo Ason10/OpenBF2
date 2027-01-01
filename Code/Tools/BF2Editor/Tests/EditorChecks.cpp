@@ -3504,6 +3504,8 @@ void checkGameplayLayers()
     GameplayFilters filters;
     CHECK(filters.parse("LayerManager.CreateDefaultFilter gpm_cq Conquest\r\nLayerManager.CreateDefaultPlayerFilter 16\r\n")
           && filters.modes.size() == 1 && filters.modeLabels[0] == "Conquest" && filters.players.size() == 1);
+    CHECK(filters.parse("LayerManager.CreateDefaultFilter gpm_cnc \"Command & Control\"\r\n")
+          && filters.modeLabels[0] == "Command & Control");
 
     // The stock levels, when a folder of them is given.
     char samples[MAX_PATH] = "";

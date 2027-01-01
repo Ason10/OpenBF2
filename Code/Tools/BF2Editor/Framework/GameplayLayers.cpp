@@ -137,7 +137,12 @@ bool GameplayFilters::parse(const std::string& text)
         const std::vector<std::string> words = wordsOf(trimmed(text.substr(start, end - start)));
         start = end + 1;
         if (words.size() >= 2 && _stricmp(words[0].c_str(), "LayerManager.CreateDefaultFilter") == 0)
-            f.addMode(unquoted(words[1]), words.size() > 2 ? unquoted(words[2]) : std::string());
+        {
+            std::string label;
+            for (size_t i = 2; i < words.size(); ++i)
+                label += (i > 2 ? " " : "") + words[i];
+            f.addMode(unquoted(words[1]), unquoted(label));
+        }
         else if (words.size() >= 2 && _stricmp(words[0].c_str(), "LayerManager.CreateDefaultPlayerFilter") == 0)
             f.addPlayers(unquoted(words[1]));
     }
