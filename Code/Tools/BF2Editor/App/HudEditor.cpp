@@ -3,7 +3,7 @@
 
 #include "App/EditSession.h"
 #include "App/ImGuiHost.h"
-#include "Framework/ArchiveRewrite.h"
+#include "App/LooseContent.h"
 #include "Framework/EditorLog.h"
 
 #include "Core/EventManager.h"
@@ -31,10 +31,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <ctime>
-#include <direct.h>
 #include <list>
-#include <memory>
 #include <sstream>
 #include <unordered_map>
 
@@ -233,69 +230,6 @@ void nodeUpdated(dice::meme::Bf2TransformNode* node, float x, float y, float wid
     // minus half the size); the editor's canvas has it at the top-left corner, as the scripts' areas count.
     const CanvasRect rect = { x + kCanvasWidth * 0.5f, y + kCanvasHeight * 0.5f, width, height };
     updatedRects()[node] = rect;
-}
-
-// The entry an archive holds for a virtual path (its mount folder left off): tried from the whole path down to its
-// file name. `bytes` receives the entry's content.
-bool archiveEntryOf(const std::string& archive, const std::string& path, std::string& entry, std::string& bytes)
-{
-    size_t from = 0;
-    for (;;)
-    {
-        std::string error;
-        const std::string candidate = path.substr(from);
-        if (readArchiveEntry(archive, candidate, bytes, error))
-        {
-            entry = candidate;
-            return true;
-        }
-        const size_t slash = path.find('/', from);
-        if (slash == std::string::npos)
-            return false;
-        from = slash + 1;
-    }
-}
-
-void makeFolders(const std::string& path)
-{
-    for (size_t i = 0; i <= path.size(); ++i)
-        if (i == path.size() || path[i] == '/' || path[i] == '\\')
-            _mkdir(path.substr(0, i).c_str());
-}
-
-bool fileOnDisk(const std::string& path)
-{
-    std::FILE* file = std::fopen(path.c_str(), "rb");
-    if (!file)
-        return false;
-    std::fclose(file);
-    return true;
-}
-
-// An archive the engine let go of during a save, to be mounted again where and as it was.
-struct ReleasedArchive
-{
-    std::string filename;
-    std::string mount;
-    bool        contentCheck;
-};
-
-void mountAgain(const ReleasedArchive& archive)
-{
-    using namespace dice::hfe;
-    io::IArchive* mounted = io::fileManager->mountArchive(archive.filename, archive.mount, archive.contentCheck);
-    if (!mounted)
-    {
-        // Mounting after start-up waits for permission (FileManager::mountArchive's first gate): given for this one.
-        io::fileManager->permitMountArchives(true);
-        mounted = io::fileManager->mountArchive(archive.filename, archive.mount, archive.contentCheck);
-        io::fileManager->permitMountArchives(false);
-    }
-    if (mounted)
-        logLine(LogLevel::Info, "hud: %s mounted again at %s", archive.filename.c_str(), archive.mount.c_str());
-    else
-        logLine(LogLevel::Error, "hud: %s could not be mounted again at %s - start the editor again before reading "
-                "anything from it", archive.filename.c_str(), archive.mount.c_str());
 }
 
 // The rows the Add row field offers, with words to start from.
@@ -1258,127 +1192,23 @@ bool HudEditor::removeHudRow(const std::string& name, int row, std::string& resu
 
 void HudEditor::planSave(SavePlan& plan)
 {
-    using namespace dice::hfe;
     const std::vector<size_t> changed = m_setup.changedScripts();
     if (changed.empty())
         return;
     SavePart& part = plan.part("HUD scripts");
-    const std::string mod = lowerOf(m_session.modFolder()) + "/";
-    // archive -> entry -> new text, and the mount folders whose archives are written.
-    std::map<std::string, std::map<std::string, std::string> > entries;
-    std::vector<std::string> mounts;
-    std::string names, written;
+    std::string written;
     for (size_t i = 0; i < changed.size(); ++i)
     {
-        const std::string& path = m_setup.scriptPath(changed[i]);
-        const std::string text = m_setup.script(changed[i]).render();
-        names += (i ? ", " : "") + path;
-        const std::string loose = m_session.modFolder() + "/" + path;
-        if (fileOnDisk(loose))
-        {
-            part.add(loose, text);
-            written += (written.empty() ? "" : ", ") + loose;
-            continue;
-        }
-        // Every archive mounted on its folder that holds it - the game reads the first, other images other ones.
-        const size_t slash = path.find_last_of('/');
-        std::vector<io::IArchive*>* archives =
-            io::fileManager->findArchives(slash == std::string::npos ? std::string() : path.substr(0, slash + 1));
-        bool held = false;
-        for (size_t a = 0; archives && a < archives->size(); ++a)
-        {
-            if (!(*archives)[a]->fileExists(path))
-                continue;
-            const std::string archive = static_cast<io::ZipArchive*>((*archives)[a])->getFilename();
-            std::string entry, before;
-            if (!archiveEntryOf(archive, path, entry, before))
-            {
-                part.refuse("the HUD scripts NOT saved: " + path + " cannot be read in " + archive);
-                return;
-            }
-            if (before != m_setup.script(changed[i]).original())
-            {
-                part.refuse("the HUD scripts NOT saved: " + path + " in " + archive
-                            + " changed on disk since the editor read it");
-                return;
-            }
-            if (lowerOf(archive).compare(0, mod.size(), mod) != 0)
-            {
-                part.refuse("the HUD scripts NOT saved: " + path + " comes from " + archive + ", outside the mod "
-                            + m_session.modFolder() + " - give the mod its own copy of that archive first");
-                return;
-            }
-            entries[archive][entry] = text;
-            const std::string mount = path.substr(0, path.size() - entry.size());
-            if (std::find(mounts.begin(), mounts.end(), mount) == mounts.end())
-                mounts.push_back(mount);
-            held = true;
-        }
-        if (!held)
-        {
-            part.refuse("the HUD scripts NOT saved: no archive of " + path + " and no " + loose);
-            return;
-        }
+        const std::string target = looseWritePath(m_setup.scriptPath(changed[i]));
+        part.add(target, m_setup.script(changed[i]).render());
+        written += (i ? ", " : "") + target;
     }
-    // Each archive written again into the editor's staging folder: the changed entries replaced, the rest as stored.
-    const std::string staging = "bf2editor/Temp/HudSave";
-    makeFolders(staging);
-    static unsigned serial = 0;
-    std::vector<std::string> staged;
-    for (std::map<std::string, std::map<std::string, std::string> >::const_iterator it = entries.begin();
-         it != entries.end(); ++it)
-    {
-        const size_t slash = it->first.find_last_of("/\\");
-        char prefix[48];
-        std::snprintf(prefix, sizeof(prefix), "%lu_%u_", static_cast<unsigned long>(std::time(0)), ++serial);
-        const std::string name = staging + "/" + prefix + (slash == std::string::npos ? it->first : it->first.substr(slash + 1));
-        std::vector<std::string> missing;
-        std::string error;
-        if (!rewriteArchive(it->first, name, it->second, missing, error))
-        {
-            part.refuse("the HUD scripts NOT saved: " + error);
-            return;
-        }
-        part.addStaged(it->first, name);
-        staged.push_back(name);
-        written += (written.empty() ? "" : ", ") + it->first;
-    }
-    // The engine keeps its archives open: it lets go of every archive on those mounts while they are replaced, and
-    // mounts them again in their order after (their entries are read again - the written ones moved).
-    std::shared_ptr<std::vector<ReleasedArchive> > released(new std::vector<ReleasedArchive>());
-    part.onReplacing([mounts, released]() {
-        for (size_t m = 0; m < mounts.size(); ++m)
-        {
-            std::vector<io::IArchive*>* archives = io::fileManager->findArchives(mounts[m]);
-            if (!archives)
-                continue;
-            std::vector<ReleasedArchive> these;
-            for (size_t a = 0; a < archives->size(); ++a)
-            {
-                ReleasedArchive archive;
-                archive.filename = static_cast<io::ZipArchive*>((*archives)[a])->getFilename();
-                archive.mount = mounts[m].substr(0, mounts[m].size() - 1);
-                archive.contentCheck = (*archives)[a]->getContentCheck();
-                these.push_back(archive);
-            }
-            for (size_t a = 0; a < these.size(); ++a)
-                io::fileManager->unmountArchive("*" + lowerOf(these[a].filename));
-            released->insert(released->end(), these.begin(), these.end());
-        }
-    });
-    part.onReplaced([released]() {
-        for (size_t a = 0; a < released->size(); ++a)
-            mountAgain((*released)[a]);
-        released->clear();
-    });
-    part.onWritten([this, changed, staged]() {
+    part.onWritten([this, changed]() {
         for (size_t i = 0; i < changed.size(); ++i)
             m_setup.markSaved(changed[i]);
         m_savedScripts = true;
-        for (size_t i = 0; i < staged.size(); ++i)
-            std::remove(staged[i].c_str());
     });
-    const std::string report = "saved the HUD scripts " + names + " into " + written;
+    const std::string report = "saved the HUD scripts " + written;
     part.onReport([report](const SavePart&) { return report; });
 }
 

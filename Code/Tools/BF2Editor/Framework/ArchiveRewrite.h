@@ -1,4 +1,4 @@
-// An archive written again with some entries' content replaced (the HUD editor's save into Menu_client.zip): every
+// An archive written again with some entries' content replaced: every
 // other entry copied exactly as the archive stores it, in its order. Added: the retail editor had no HUD editor.
 // Engine-free (minizip and zlib). Editor-only code (D3).
 #ifndef BF2EDITOR_FRAMEWORK_ARCHIVEREWRITE_H

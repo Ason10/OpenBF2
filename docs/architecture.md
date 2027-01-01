@@ -297,7 +297,5 @@ tracks hudBuilder's selection across them, so every row belongs to its node. An 
 through the undo history. A row the builder can safely take again is replayed on the live HUD; a
 failing builder row ends the process, so the editor checks the live object and the row's words first.
 `Bf2TransformNode` reports where each node is updated, so the view's outline follows the game's own
-layout; that hook is compiled only into the editor's copy of the file. The save rewrites the menu
-archives that hold the scripts (`Framework/ArchiveRewrite`). The engine keeps its archives open, so a
-save part may unmount them just before the save plan replaces its targets and mount them again
-afterwards.
+layout; that hook is compiled only into the editor's copy of the file. The save writes the
+changed scripts as loose files of the mod, never into an archive.

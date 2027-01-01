@@ -38,10 +38,8 @@ public:
     // The scripts as edited (Framework/HudSetup).
     const HudSetup& setup() const { return m_setup; }
 
-    // ISavedDocument: the level's save writes the changed scripts into every archive mounted on their folder that holds
-    // them (the game client reads Menu_client.zip; the editor mounts Menu_server.zip before it), each archive written
-    // again with its other entries copied as stored. The engine lets go of those archives while they are replaced and
-    // mounts them again, in their order, after. Only archives inside the open level's mod are written.
+    // ISavedDocument: the level's save writes the changed scripts as loose files of the mod, never into an archive. The
+    // editor reads them before the archives; the game reads the archives first.
     void planSave(SavePlan& plan) override;
     std::string unsavedText() const override;
     bool changedSinceLoad() const override { return m_savedScripts || !m_setup.changedScripts().empty(); }

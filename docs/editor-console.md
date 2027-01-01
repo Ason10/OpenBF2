@@ -597,11 +597,9 @@ fonts) and removed rows take effect the next time the editor starts. The two sli
 place from the game's own HUD code, which needs a player. Edit their parts in soldier mode: press Esc to
 free the mouse, and the outline follows the part where the game puts it.
 
-The level save writes each changed script into every archive mounted on its folder that holds it. The
-game client reads `Menu_client.zip`; the editor mounts `Menu_server.zip` before it. Each archive is
-written again with its other entries copied exactly as stored. The engine unmounts those archives while
-the save replaces them and mounts them again, in their order, afterwards. Only archives inside the open
-level's mod are written; a HUD that comes from another mod's archive is refused, with the reason.
+The level save writes each changed script as a loose file of the mod, never into an archive. The editor
+reads loose files before archives. The game reads its archives first, so it shows the change once the
+mod's menu archives are made again.
 
 ### Libraries, bundles, and brushes
 
