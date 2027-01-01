@@ -523,6 +523,14 @@ std::string testMouseToAxis(int axis, float pixels)
     return result;
 }
 
+std::string testMouseToRing(int axis)
+{
+    std::string result;
+    if (!g_testHarness->mouseToRing(axis, result))
+        return outcome(false, result);
+    return result;
+}
+
 std::string testMouseButton(int button, int down)
 {
     std::string error;
@@ -3063,6 +3071,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(mouseToObject, testMouseToObject, std::string, g
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(mouseToPart, testMouseToPart, std::string, g_testHarness != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(mouseToHud, testMouseToHud, std::string, g_testHarness != 0, std::string, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(mouseToAxis, testMouseToAxis, std::string, g_testHarness != 0, int, float, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(mouseToRing, testMouseToRing, std::string, g_testHarness != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(mouseButton, testMouseButton, std::string, g_testHarness != 0, int, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(mouseWheel, testMouseWheel, std::string, g_testHarness != 0, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(key, testKey, std::string, g_testHarness != 0, std::string, int, kEditorConsoleTag)

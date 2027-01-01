@@ -345,6 +345,8 @@ public:
     // The mouse to the mark of the template preview's part `index` (EditSession::previewParts).
     virtual bool mouseToPart(int index, std::string& result) = 0;
     virtual bool mouseToAxis(int axis, float pixels, std::string& result) = 0;
+    // The mouse to a visible point of the rotate gizmo's ring, away from the other two rings.
+    virtual bool mouseToRing(int axis, std::string& result) = 0;
     virtual bool mouseButton(int button, bool down, std::string& error) = 0;
     virtual bool mouseWheel(float steps, std::string& error) = 0;
     virtual bool key(const std::string& name, bool down, std::string& error) = 0;

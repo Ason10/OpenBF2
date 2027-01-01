@@ -46,12 +46,14 @@ public:
     bool mouseToItem(const std::string& item, std::string& result);
     bool typeText(const std::string& text, std::string& error);
     bool mouseToAxis(int axis, float pixels, std::string& result);
+    bool mouseToRing(int axis, std::string& result);
     bool mouseButton(int button, bool down, std::string& error);
     bool mouseWheel(float steps, std::string& error);
     bool key(const std::string& name, bool down, std::string& error);
     bool dragTemplate(const std::string& path, std::string& error);
 
 private:
+    bool gizmoAxes(float origin[3], float axes[3][3], std::string& result) const;
     TestHarness(const TestHarness&);
     TestHarness& operator=(const TestHarness&);
 

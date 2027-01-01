@@ -357,13 +357,9 @@ bool TestHarness::mouseToItem(const std::string& item, std::string& result)
     return false;
 }
 
-bool TestHarness::mouseToAxis(int axis, float pixels, std::string& result)
+// The gizmo's place and its three axes as it is drawn.
+bool TestHarness::gizmoAxes(float origin[3], float axes[3][3], std::string& result) const
 {
-    if (axis < 0 || axis > 2)
-    {
-        result = "the axis is 0 (X), 1 (Y) or 2 (Z)";
-        return false;
-    }
     // The gizmo is the picked preview part's while one is picked, else the selection's.
     dice::hfe::Mat4 m;
     const std::vector<EditSession::PreviewPart> parts =
@@ -376,11 +372,69 @@ bool TestHarness::mouseToAxis(int axis, float pixels, std::string& result)
         result = "nothing is selected";
         return false;
     }
-    // The axis through the object's origin, as projected: the direction the gizmo draws it.
-    const float origin[3] = { m.m[12], m.m[13], m.m[14] };
-    float tip[3] = { origin[0], origin[1], origin[2] };
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        origin[axis] = m.m[12 + axis];
+        for (int k = 0; k < 3; ++k)
+            axes[axis][k] = m_session.gizmoSpace() == GizmoSpace::Local ? m.m[axis * 4 + k] : (k == axis ? 1.0f : 0.0f);
+    }
+    return true;
+}
+
+bool TestHarness::mouseToRing(int axis, std::string& result)
+{
+    if (axis < 0 || axis > 2)
+    {
+        result = "the axis is 0 (X), 1 (Y) or 2 (Z)";
+        return false;
+    }
+    float origin[3], axes[3][3];
+    if (!gizmoAxes(origin, axes, result))
+        return false;
+    // The ring's radius is 0.12 of half the view's width, so its size in metres follows from that of a pixel there.
+    const int width = m_session.viewWidth(), height = m_session.viewHeight();
+    float view[16], x0, y0, x1, y1;
+    m_camera.cameraToWorld(view);
+    const float beside[3] = { origin[0] + view[0], origin[1] + view[1], origin[2] + view[2] };
+    if (!m_camera.worldToPixel(origin, width, height, x0, y0) || !m_camera.worldToPixel(beside, width, height, x1, y1))
+    {
+        result = "the gizmo is behind the camera";
+        return false;
+    }
+    const float radius = 0.06f * static_cast<float>(width) / std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+    // Halfway between the other two axes, on the side that faces the camera: only that half is drawn.
+    const float* a = axes[(axis + 1) % 3];
+    const float* b = axes[(axis + 2) % 3];
+    const float toCamera[3] = { m_camera.x() - origin[0], m_camera.y() - origin[1], m_camera.z() - origin[2] };
+    const float signA = a[0] * toCamera[0] + a[1] * toCamera[1] + a[2] * toCamera[2] < 0.0f ? -1.0f : 1.0f;
+    const float signB = b[0] * toCamera[0] + b[1] * toCamera[1] + b[2] * toCamera[2] < 0.0f ? -1.0f : 1.0f;
+    float point[3];
     for (int k = 0; k < 3; ++k)
-        tip[k] += m_session.gizmoSpace() == GizmoSpace::Local ? m.m[axis * 4 + k] : (k == axis ? 1.0f : 0.0f);
+        point[k] = origin[k] + (signA * a[k] + signB * b[k]) * radius * 0.70710678f;
+    if (!m_camera.worldToPixel(point, width, height, x1, y1))
+    {
+        result = "the ring is behind the camera";
+        return false;
+    }
+    mouseMove(x1, y1, result);
+    char text[96];
+    std::snprintf(text, sizeof(text), "the mouse is at %.1f %.1f", m_mouse[0], m_mouse[1]);
+    result = text;
+    return true;
+}
+
+bool TestHarness::mouseToAxis(int axis, float pixels, std::string& result)
+{
+    if (axis < 0 || axis > 2)
+    {
+        result = "the axis is 0 (X), 1 (Y) or 2 (Z)";
+        return false;
+    }
+    float origin[3], axes[3][3];
+    if (!gizmoAxes(origin, axes, result))
+        return false;
+    // The axis as projected: the direction the gizmo draws it.
+    const float tip[3] = { origin[0] + axes[axis][0], origin[1] + axes[axis][1], origin[2] + axes[axis][2] };
     float x0, y0, x1, y1;
     const int width = m_session.viewWidth(), height = m_session.viewHeight();
     if (!m_camera.worldToPixel(origin, width, height, x0, y0) || !m_camera.worldToPixel(tip, width, height, x1, y1))
