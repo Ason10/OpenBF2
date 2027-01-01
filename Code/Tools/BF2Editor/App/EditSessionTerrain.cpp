@@ -1064,8 +1064,17 @@ bool EditSession::saveOvergrowthPart(bool required, std::string& result)
 {
     if (!partSavable(result))
         return false;
+    // The empty overgrowth a level without any was opened with is not written for itself.
+    if (!overgrowthChanged() && !hasLevelFile("Overgrowth/Overgrowth.con") && !onlyInArchive("Overgrowth/Overgrowth.con"))
+    {
+        if (required)
+            result = "overgrowth NOT saved: the level has none";
+        return !required;
+    }
     SavePlan plan;
     planOvergrowth(plan, required);
+    if (m_document)
+        m_document->planLoadLines(plan, false);
     plan.dropUnchanged();
     return writeSave(plan, "overgrowth", result) && !plan.anyRefused();
 }
