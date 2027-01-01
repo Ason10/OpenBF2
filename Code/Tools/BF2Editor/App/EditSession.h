@@ -950,6 +950,8 @@ public:
         std::string value;
     };
     std::vector<TemplateProperty> templateProperties(const std::string& name, bool& readOnly);
+    // What a spawn point's template holds for a setting its console commands can set and not read.
+    static bool spawnPointValue(const std::string& name, const std::string& command, std::string& value);
     bool setObjectTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
                                    std::string& result);
     bool removeObjectTemplateProperty(const std::string& name, const std::string& property, std::string& result);

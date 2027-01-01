@@ -19,6 +19,7 @@
 #include "Core/SettingsRepostitory.h"
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectTemplate.h"
+#include "Game/Objects/ISpawnPointTemplate.h"
 #include "IO/Console/Console.h"
 #include "IO/File/FileManager.h"
 #include "Scene/Object/ObjectTypes/Base/ObjectTemplateManager.h"
@@ -372,6 +373,42 @@ bool EditSession::objectTemplateEngineValue(const std::string& name, const std::
     return true;
 }
 
+namespace
+{
+
+using dice::hfe::ISpawnPointTemplate;
+
+const struct SpawnPointSetting { const char* command; const char* type; float (*get)(ISpawnPointTemplate&); } kSpawnPointSettings[] = {
+    { "setSpawnPreventionDelay", "float", [](ISpawnPointTemplate& t) { return t.getSpawnPreventionDelay(); } },
+    { "setSpawnAsParaTroper", "bool", [](ISpawnPointTemplate& t) { return t.getSpawnAsParaTroper() ? 1.0f : 0.0f; } },
+    { "setEnterOnSpawn", "bool", [](ISpawnPointTemplate& t) { return t.getEnterOnSpawn() ? 1.0f : 0.0f; } },
+    { "setAIEnterOnSpawn", "bool", [](ISpawnPointTemplate& t) { return t.getAIEnterOnSpawn() ? 1.0f : 0.0f; } },
+    { "setOnlyForAI", "bool", [](ISpawnPointTemplate& t) { return t.getOnlyForAI() ? 1.0f : 0.0f; } },
+    { "setOnlyForHuman", "bool", [](ISpawnPointTemplate& t) { return t.getOnlyForHuman() ? 1.0f : 0.0f; } },
+    { "setMinSpawnHeight", "float", [](ISpawnPointTemplate& t) { return t.getMinSpawnHeight(); } },
+    { "setScatterSpawnPositions", "bool", [](ISpawnPointTemplate& t) { return t.getScatterSpawnPositions() ? 1.0f : 0.0f; } },
+    { "setAllowSpawnCloseToVehicle", "bool", [](ISpawnPointTemplate& t) { return t.getAllowSpawnCloseToVehicle() ? 1.0f : 0.0f; } },
+};
+
+} // namespace
+
+bool EditSession::spawnPointValue(const std::string& name, const std::string& command, std::string& value)
+{
+    dice::hfe::world::IObjectTemplate* const objectTemplate =
+        dice::hfe::world::objectTemplateManager ? dice::hfe::world::objectTemplateManager->getTemplate(name) : 0;
+    ISpawnPointTemplate* const spawnPoint = objectTemplate
+        ? static_cast<ISpawnPointTemplate*>(objectTemplate->queryInterface(dice::hfe::IID_ISpawnPointTemplate)) : 0;
+    for (const SpawnPointSetting& setting : kSpawnPointSettings)
+        if (spawnPoint && _stricmp(setting.command, command.c_str()) == 0)
+        {
+            char text[32];
+            std::snprintf(text, sizeof(text), "%g", setting.get(*spawnPoint));
+            value = text;
+            return true;
+        }
+    return false;
+}
+
 std::vector<EditSession::TemplateProperty> EditSession::templateProperties(const std::string& name, bool& readOnly)
 {
     std::vector<TemplateProperty> found;
@@ -410,6 +447,17 @@ std::vector<EditSession::TemplateProperty> EditSession::templateProperties(const
         }
         p.type = row->getArgType(0) ? row->getArgType(0) : "";
         p.value = engineLine("ObjectTemplate." + p.name);
+        found.push_back(p);
+    }
+    for (const SpawnPointSetting& setting : kSpawnPointSettings)
+    {
+        TemplateProperty p;
+        if (!spawnPointValue(name, setting.command, p.value))
+            break;
+        p.name = setting.command;
+        p.label = p.name.substr(3);
+        p.group = engineLine("Console.getCategory ObjectTemplate " + p.name);
+        p.type = setting.type;
         found.push_back(p);
     }
 

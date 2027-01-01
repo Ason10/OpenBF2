@@ -690,10 +690,13 @@ bool EditSession::templateEdit(size_t file, const std::string& className, const 
         const std::string activate = "ObjectTemplate.activeSafe " + className + " " + name;
         dice::hfe::ConsoleObject* const binding =
             engineLine(activate).empty() ? dice::hfe::mainConsoleObjects->getConsoleObject("ObjectTemplate", row) : 0;
-        if (binding && binding->isSetGet())
+        std::string current;
+        const bool readable = binding && binding->isSetGet();
+        if (readable || spawnPointValue(name, row, current))
         {
             // A property has no "unset": the running level gets the value it has now.
-            const std::string current = engineLine("ObjectTemplate." + row);
+            if (readable)
+                current = engineLine("ObjectTemplate." + row);
             if (current == unquoted(value))
                 return false;
             undo += activate + "\nObjectTemplate." + row + " \"" + current + "\"\n";
