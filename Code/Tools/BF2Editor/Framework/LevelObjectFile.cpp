@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <sstream>
 
 namespace bf2editor
 {
@@ -291,6 +292,8 @@ bool LevelObjectFile::parseTriple(const std::string& text, float out[3])
     return *p == 0;
 }
 
+const char* const kEditorWord = "BF2Editor";
+
 static bool startsEditorBlock(const std::string& line)
 {
     const std::string text = lowered(line);
@@ -298,7 +301,25 @@ static bool startsEditorBlock(const std::string& line)
     for (size_t k = 0; k < text.size(); ++k)
         if (!std::isspace(static_cast<unsigned char>(text[k])))
             compact += text[k];
-    return compact == "ifv_arg1==bf2editor";
+    return compact == "ifv_arg1==" + lowered(kEditorWord);
+}
+
+bool endsForEditor(const std::string& script)
+{
+    std::istringstream lines(script);
+    bool inBlock = false;
+    for (std::string line; std::getline(lines, line); )
+    {
+        const std::string text = lowered(trimmed(line));
+        if (text.empty() || text == "rem" || text.compare(0, 4, "rem ") == 0)
+            continue;
+        if (inBlock)
+            return text == "return";
+        if (!startsEditorBlock(line))
+            return false;
+        inBlock = true;
+    }
+    return false;
 }
 
 void LevelObjectFile::parse(const std::string& text)

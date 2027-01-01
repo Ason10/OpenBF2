@@ -41,6 +41,11 @@ struct ObjectPlacement
     ObjectPlacement();
 };
 
+// The word the original editor gives a level's scripts as their first argument.
+extern const char* const kEditorWord;
+// Whether the script's first statement ends it when that word is its first argument: it says that it is not for an editor.
+bool endsForEditor(const std::string& script);
+
 class LevelObjectFile
 {
 public:

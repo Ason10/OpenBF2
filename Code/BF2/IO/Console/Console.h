@@ -365,6 +365,9 @@ extern void (*editorBeforeExecute)(ConsoleObject& method, const std::string* arg
 extern void (*editorScriptFile)(const std::string& file, bool found, bool first);
 // Told of a command no object answers to, as the line spells it; 0 for nobody. The editor's: App/EditorLevel.
 extern void (*editorUnknownCommand)(const std::string& command);
+// [CHOSEN, not recovered] The v_arg1 of a script that a `run` line hands its own empty v_arg1; 0 for always empty. The
+// editor's: App/EditorLevel.
+extern std::string (*editorArgumentFor)(const std::string& script);
 #endif
 
 } // namespace io

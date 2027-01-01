@@ -599,6 +599,12 @@ void checkLevelObjectFile()
     blocks.parse("Object.create a\nif v_arg1 == BF2Editor\nrem b\nObject.create b\nendIf\nif v_arg1 == host\nObject.create c\nendIf\n");
     CHECK(blocks.recordCount() == 3 && !blocks.editorOnly(0) && blocks.editorOnly(1) && !blocks.editorOnly(2));
 
+    // A script that says at once that it is not for an editor; later or not at all, it runs on.
+    CHECK(endsForEditor("rem x\r\n\r\nif v_arg1 == BF2Editor\r\n\treturn\r\nendIf\r\nsound.a 1\r\n"));
+    CHECK(!endsForEditor("sound.a 1\nif v_arg1 == BF2Editor\nreturn\nendIf\n"));
+    CHECK(!endsForEditor("if v_arg1 == BF2Editor\nsound.a 1\nreturn\nendIf\n"));
+    CHECK(!endsForEditor("if v_arg1 == host\nreturn\nendIf\n") && !endsForEditor("sound.a 1\n") && !endsForEditor(""));
+
     // LF, no final newline: kept; a new record starts on a line of its own after a blank one.
     LevelObjectFile lf;
     lf.parse("Object.create a\nObject.absolutePosition 0/0/0");

@@ -8,6 +8,7 @@
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/GameplayLayers.h"
+#include "Framework/LevelObjectFile.h"
 #include "Framework/ObjectLibrary.h"
 
 #include "Core/ClassManager.h"
@@ -24,6 +25,7 @@
 #include "IO/File/File.h"
 #include "IO/File/FileManager.h"
 #include "Scene/Object/ObjectManager.h"
+#include "Scene/Object/ObjectTypes/Base/ObjectTemplateManager.h"
 #include "Physics/Heightmap.h"
 #include "Physics/HeightmapCluster.h"
 
@@ -62,6 +64,14 @@ void noteUnknownCommand(const std::string& command)
     for (size_t i = 0; i < key.size(); ++i)
         key[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[i])));
     g_unknownCommands.insert(std::make_pair(key, command));
+}
+
+// [CHOSEN, not recovered] The original editor gives every script of a level its word as the first argument. This engine has not
+// got the commands most of them then run, so only a script that the word ends at once gets it: its changes to the mod's sounds and
+// weapons are for the game alone. Not while the mod's own scripts run: a full load runs those before any level.
+std::string argumentFor(const std::string& script)
+{
+    return !world::editorLoadsMod && endsForEditor(script) ? std::string(kEditorWord) : std::string();
 }
 
 void reportUnknownCommands(const std::string& level)
@@ -529,6 +539,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
 
     searchLevelFolder(path);
     io::editorUnknownCommand = &noteUnknownCommand;
+    io::editorArgumentFor = &argumentFor;
     eventManager->postEvent(ECCore, kPreLoad, const_cast<char*>(name.c_str()), 0.0f);
     if (!gameLogic->load(path))
     {

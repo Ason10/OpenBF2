@@ -34,6 +34,10 @@ int compareIgnoreCase(const char* a, const char* b, int n);
 
 namespace io {
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+static bool g_handsOnArgument = false;      // the `run` line under way hands on an empty v_arg1
+#endif
+
 extern OldConsole* mainConsole;              // _ZN4dice3hfe2io11mainConsoleE
 extern OldConsole* g_executingConsole;       // ds:0x8AC3C88 - see handleCommand
 
@@ -752,6 +756,9 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
                 result = argError;
                 return 0;
             }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            g_handsOnArgument = tokens[1].empty() && compareIgnoreCase(raw[1], "v_arg1") == 0;
+#endif
             std::string out;
             run(tokens[0], tokens[1], tokens[2], tokens[3], tokens[4], tokens[5], tokens[6],
                 tokens[7], tokens[8], out);                                    // virtual, as the
@@ -1799,6 +1806,10 @@ bool OldConsole::run(const std::string& filePath,
                      const std::string& arg7, const std::string& arg8,
                      std::string& result)
 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    const bool handsOnArgument = g_handsOnArgument;
+    g_handsOnArgument = false;
+#endif
     File file;
     std::string fileName = filePath;
 
@@ -1911,6 +1922,10 @@ bool OldConsole::run(const std::string& filePath,
         addVariable("v_arg7", arg7);
         addVariable("v_arg8", arg8);
         addVariable("v_result", "");           // seeded empty, read back below
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        if (handsOnArgument && editorArgumentFor)
+            setVariable("v_arg1", editorArgumentFor(text));
+#endif
 
         // Pass the entire script to executeLine, which handles line splitting.
         std::string discarded;
@@ -2110,6 +2125,7 @@ OldConsole* g_executingConsole = 0;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 void (*editorBeforeExecute)(ConsoleObject& method, const std::string* args, int arguments) = 0;
 void (*editorScriptFile)(const std::string& file, bool found, bool first) = 0;
+std::string (*editorArgumentFor)(const std::string& script) = 0;
 void (*editorUnknownCommand)(const std::string& command) = 0;
 #endif
 
