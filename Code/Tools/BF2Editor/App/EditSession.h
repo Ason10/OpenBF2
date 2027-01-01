@@ -481,6 +481,9 @@ public:
     // Templates the level files define (phase C)
     bool setTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
                              std::string& result);
+    // Adds the value to an edit: how it is made and undone. False when the template has that value.
+    bool templateEdit(size_t file, const std::string& className, const std::string& name, const std::string& property,
+                      const std::string& value, HistoryEntry& entry) const;
     bool applyTemplateProperty(const std::string& name, const std::string& property, const std::string& value,
                                std::string& error);
     bool removeTemplateLine(const std::string& name, const std::string& key, std::string& error);

@@ -642,6 +642,23 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
         result = "EditorTemplate.set takes a template, a property and a value";
         return false;
     }
+    HistoryEntry entry;
+    if (!templateEdit(file, className, name, row, value, entry))
+    {
+        result = "the template has that value already";
+        return true;
+    }
+    entry.label = "Set " + row + " of " + name;
+    if (!m_history.execute(entry, result))
+        return false;
+    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
+    result = entry.label + " (" + m_document->fileName(file) + ")";
+    return true;
+}
+
+bool EditSession::templateEdit(size_t file, const std::string& className, const std::string& name, const std::string& row,
+                               const std::string& value, HistoryEntry& entry) const
+{
     const std::string property = templateSpelling(file, className, name, row, value);
     const std::string key = LevelObjectFile::templateKey(property, value);
     std::string old;
@@ -656,17 +673,14 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
         }
     }
     if (present && unquoted(old) == unquoted(value))
-    {
-        result = "the template has that value already";
-        return true;
-    }
-    HistoryEntry entry;
-    entry.doScript = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(value) + "\"\n";
+        return false;
+    std::string undo;
+    entry.doScript += "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(value) + "\"\n";
     if (present)
-        entry.undoScript = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(old) + "\"\n";
+        undo = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(old) + "\"\n";
     else
     {
-        entry.undoScript = "EditorTemplate.remove " + name + " \"" + key + "\"\n";
+        undo = "EditorTemplate.remove " + name + " \"" + key + "\"\n";
         const std::string activate = "ObjectTemplate.activeSafe " + className + " " + name;
         dice::hfe::ConsoleObject* const binding =
             engineLine(activate).empty() ? dice::hfe::mainConsoleObjects->getConsoleObject("ObjectTemplate", row) : 0;
@@ -675,18 +689,11 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
             // A property has no "unset": the running level gets the value it has now.
             const std::string current = engineLine("ObjectTemplate." + row);
             if (current == unquoted(value))
-            {
-                result = "the template has that value already";
-                return true;
-            }
-            entry.undoScript += activate + "\nObjectTemplate." + row + " \"" + current + "\"\n";
+                return false;
+            undo += activate + "\nObjectTemplate." + row + " \"" + current + "\"\n";
         }
     }
-    entry.label = "Set " + row + " of " + name;
-    if (!m_history.execute(entry, result))
-        return false;
-    logLine(LogLevel::Info, "edit: %s", entry.label.c_str());
-    result = entry.label + " (" + m_document->fileName(file) + ")";
+    entry.undoScript = undo + entry.undoScript;
     return true;
 }
 
@@ -2579,18 +2586,8 @@ bool EditSession::reassignSpawners(const std::string& controlPoint, std::string&
         if (!m_document->templateFile(name, file, className) || _stricmp(className.c_str(), "SpawnPoint") != 0)
             continue;
         ++eligible;
-        std::string old;
-        const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(file, name);
-        for (size_t l = 0; l < lines.size(); ++l)
-            if (lines[l].key == "setcontrolpointid")
-                old = lines[l].value;
-        if (old == id)
-            continue;
-        entry.doScript += "EditorTemplate.apply " + name + " setControlPointId \"" + id + "\"\n";
-        entry.undoScript = (old.empty() ? "EditorTemplate.remove " + name + " \"setcontrolpointid\"\n"
-                                        : "EditorTemplate.apply " + name + " setControlPointId \"" + old + "\"\n")
-                         + entry.undoScript;
-        ++reassigned;
+        if (templateEdit(file, className, name, "setControlPointId", id, entry))
+            ++reassigned;
     }
     if (eligible == 0)
     {
