@@ -621,7 +621,7 @@ bool EditSession::removeTemplateLine(const std::string& name, const std::string&
         error = "no level file this editor writes defines a template '" + name + "'";
         return false;
     }
-    // The running level keeps the value until it is loaded again: a property has no "unset".
+    // Only the file: the running level keeps the value, as a property has no "unset".
     m_document->setTemplateValue(file, name, key, std::string());
     return true;
 }
@@ -662,8 +662,26 @@ bool EditSession::setTemplateProperty(const std::string& name, const std::string
     }
     HistoryEntry entry;
     entry.doScript = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(value) + "\"\n";
-    entry.undoScript = present ? "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(old) + "\"\n"
-                               : "EditorTemplate.remove " + name + " \"" + key + "\"\n";
+    if (present)
+        entry.undoScript = "EditorTemplate.apply " + name + " " + property + " \"" + unquoted(old) + "\"\n";
+    else
+    {
+        entry.undoScript = "EditorTemplate.remove " + name + " \"" + key + "\"\n";
+        const std::string activate = "ObjectTemplate.activeSafe " + className + " " + name;
+        dice::hfe::ConsoleObject* const binding =
+            engineLine(activate).empty() ? dice::hfe::mainConsoleObjects->getConsoleObject("ObjectTemplate", row) : 0;
+        if (binding && binding->isSetGet())
+        {
+            // A property has no "unset": the running level gets the value it has now.
+            const std::string current = engineLine("ObjectTemplate." + row);
+            if (current == unquoted(value))
+            {
+                result = "the template has that value already";
+                return true;
+            }
+            entry.undoScript += activate + "\nObjectTemplate." + row + " \"" + current + "\"\n";
+        }
+    }
     entry.label = "Set " + row + " of " + name;
     if (!m_history.execute(entry, result))
         return false;
