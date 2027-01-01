@@ -850,7 +850,8 @@ void LevelDocument::rebind(const RecordRef& ref, unsigned id)
 
 void LevelDocument::updatePreload()
 {
-    // The templates of objects made in the editor, where the level's preload block lacks them, and those of
+    // The templates of objects made in the editor, where the level's preload block lacks them, with those of their
+    // children and of a plant's far view (<name>_lod), as the retail editor writes them, and those of
     // the objects whose meshes new triggerable objects show, in the block of their templates' file. The
     // path is the file the template was defined in (ObjectTemplateManager::getWorkingFolderAndFile),
     // written as the block writes its own: "run /<path>". Only StaticObjects.con takes new objects.
@@ -858,10 +859,11 @@ void LevelDocument::updatePreload()
         return;
     if (!dice::hfe::world::objectTemplateManager)
         return;
+    // Gives back the template's file, empty without one.
     const auto preloadIn = [](LevelObjectFile& objects, std::vector<std::string>& extra, const std::string& templateName) {
         std::string path = dice::hfe::world::objectTemplateManager->getWorkingFolderAndFile(templateName);
         if (path.empty())
-            return;
+            return path;
         std::replace(path.begin(), path.end(), '\\', '/');
         const std::string line = "run " + (path[0] == '/' ? path : "/" + path);
         if (!objects.preloads(line))
@@ -869,6 +871,7 @@ void LevelDocument::updatePreload()
             extra.push_back(line);
             objects.setExtraPreload(extra);
         }
+        return path;
     };
     if (m_triggerables)
     {
@@ -887,11 +890,19 @@ void LevelDocument::updatePreload()
     objects.setExtraPreload(extra);
     if (!objects.hasPreloadBlock())
         return;
+    const auto preload = [&](const std::string& templateName) { return preloadIn(objects, extra, templateName); };
     for (size_t r = 0; r < objects.recordCount(); ++r)
     {
         if (!objects.isNew(r) || objects.isDeleted(r))
             continue;
-        preloadIn(objects, extra, objects.placement(r).templateName);
+        const ObjectPlacement& placement = objects.placement(r);
+        const std::string path = lowered(preload(placement.templateName));
+        IObject* const object = EditSession::object(m_files[0].ids[r]);
+        for (IObject* child = object ? object->getChild() : 0; child; child = child->getSibling())
+            if (child->getTemplate())
+                preload(child->getTemplate()->getName());
+        if (placement.isOvergrowth || path.find("/vegitation/") != std::string::npos)
+            preload(placement.templateName + "_lod");
     }
 }
 
