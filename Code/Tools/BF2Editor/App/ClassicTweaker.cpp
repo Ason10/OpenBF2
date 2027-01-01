@@ -568,10 +568,11 @@ void ClassicLayout::tweakSelection(EditSession& session)
                 fixed(key, tripleText(parts), Kind::Numbers);
             };
             const unsigned flags = object->getFlags();
-            if (gameplay)
-                tweakTemplate(session, name, grid, TemplateRows::ControlPointId);
+            // A spawner belongs to the control point its object names, not its template.
             if (p.isSpawner)
                 property("controlPointId", std::to_string(p.controlPointId), Kind::Number);
+            else if (gameplay)
+                tweakTemplate(session, name, grid, TemplateRows::ControlPointId);
             if (grid.row("absolutePosition", tripleText(position), Kind::Numbers, typed))
                 run("EditorSelection.setPosition " + typed, "tweaker");
             if (!gameplay)
@@ -649,6 +650,9 @@ void ClassicLayout::tweakTemplate(EditSession& session, const std::string& name,
             std::string typed;
             const bool ownId = _stricmp(p.name.c_str(), "controlPointId") == 0;
             if (!grouped && ownId != (rows == TemplateRows::ControlPointId))
+                continue;
+            // A spawner's vehicles of all teams in one text; setting it changes that of no team. Change Vehicle Type sets them.
+            if (levels && _stricmp(p.name.c_str(), "objectTemplate") == 0)
                 continue;
             if (open && grid.row(shownName(p.label), p.name, p.value, kindOf(p.type, p.name, p.value), typed, m_templateReadOnly))
                 line = set + p.name + " " + (levels ? "\"" + p.index + typed + "\"" : quoted(typed));
