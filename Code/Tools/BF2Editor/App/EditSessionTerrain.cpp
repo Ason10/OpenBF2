@@ -114,6 +114,11 @@ bool EditSession::terrainStrokeTick(float x, float z, bool secondary, float fram
     }
     if (m_terrainBrush.mode == TerrainBrush::Overgrowth)
     {
+        if (!secondary && !m_terrainBrush.overgrowthShadow && !overgrowth().material(m_terrainBrush.overgrowthMaterial))
+        {
+            error = "No material selected!";
+            return false;
+        }
         int centreX = 0, centreZ = 0;
         float radius = 0.0f;
         if (!m_terrain.brushAt(m_terrainBrush, x, z, centreX, centreZ, radius, error))

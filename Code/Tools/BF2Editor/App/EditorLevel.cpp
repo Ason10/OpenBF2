@@ -562,6 +562,9 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     // before the post-load event initialises the overgrowth, and the objects the collision script made
     // are removed: the generated plants stand where they stood.
     const BlockRun editorMode = runEngineLines(std::vector<std::string>(1, "Overgrowth.editorEnable 1"));
+    // A level without overgrowth gets an empty one, as the retail editor does it, so that the first can be made.
+    if (runConsoleLine("Overgrowth.path").output.empty() && !io::fileManager->fileExists(path + "Overgrowth/Overgrowth.con"))
+        runEngineLines({ "Overgrowth.path Levels\\" + name + "\\Overgrowth\\", "Overgrowth.preLoad" });
     loadGameplayObjects(path);
     eventManager->postEvent(ECCore, kPostLoad, static_cast<void*>(0), 0.0f);
     eventManager->postEvent(ECCore, kResourcesLoaded, static_cast<void*>(0), 0.0f);

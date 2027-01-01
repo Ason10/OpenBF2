@@ -97,7 +97,6 @@ public:
     // live in the renderer (as retail).
     bool overgrowthAvailable(std::string& why) const;
     static std::vector<std::pair<std::string, int> > materialPairs(const std::string& list);
-    std::vector<std::pair<std::string, int> > overgrowthMaterials() const;
     bool paintOvergrowth(const TerrainBrushSettings& brush, float x, float z, float radius, bool secondary,
                          std::string& error);
     bool overgrowthPainted() const { return m_overgrowthPainted; }

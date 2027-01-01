@@ -72,7 +72,11 @@ const OvergrowthScript& EditSession::overgrowth()
         m_overgrowthLevel = level;
         std::string text, error;
         m_overgrowthUnread.clear();
-        if (!ObjectLibrary::readTextFile(level + "Overgrowth/Overgrowth.con", text, error))
+        const std::string path = level + "Overgrowth/Overgrowth.con";
+        if (!hasLevelFile("Overgrowth/Overgrowth.con") && !onlyInArchive("Overgrowth/Overgrowth.con"))
+            // None yet: the engine's start values.
+            text = "Overgrowth.viewDistance 500\nOvergrowth.viewDistanceScale 1\nOvergrowth.closeDistPercentage 0.15\n";
+        else if (!ObjectLibrary::readTextFile(path, text, error))
         {
             logLine(LogLevel::Info, "overgrowth: %s", error.c_str());
             m_overgrowthUnread = error;
@@ -200,7 +204,11 @@ bool EditSession::overgrowthCommand(const std::string& action, const std::vector
         added.name = args[1];
         added.id = id;
         script.materials.push_back(added);
-        return editOvergrowth(script, "Add the overgrowth material " + added.name, result);
+        if (!editOvergrowth(script, "Add the overgrowth material " + added.name, result))
+            return false;
+        if (!m_overgrowth.material(m_terrainBrush.overgrowthMaterial))
+            m_terrainBrush.overgrowthMaterial = id;
+        return true;
     }
     if (!material)
     {

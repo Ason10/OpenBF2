@@ -435,11 +435,7 @@ void TerrainPanel::overgrowthContents(EditSession& session)
     TerrainBrushSettings& brush = session.terrainBrush();
     const float fieldWidth = -ImGui::CalcTextSize("Strength").x - ImGui::GetStyle().ItemInnerSpacing.x - 2.0f;
     // The retail panel's mode 9 controls: the map, the material (the level's Overgrowth.con) or the shadow value.
-    if (!m_overgrowthKnown)
-    {
-        m_overgrowthMaterials = session.editableTerrain().overgrowthMaterials();
-        m_overgrowthKnown = true;
-    }
+    const std::vector<OvergrowthMaterial>& materials = session.overgrowth().materials;
     ImGui::TextUnformatted("Paints");
     ImGui::SameLine();
     if (ImGui::RadioButton("Material map", !brush.overgrowthShadow))
@@ -452,24 +448,23 @@ void TerrainPanel::overgrowthContents(EditSession& session)
         ImGui::SetNextItemWidth(fieldWidth);
         ImGui::SliderInt("Shadow", &brush.overgrowthShade, 0, 255, "%d", ImGuiSliderFlags_AlwaysClamp);
     }
-    else if (m_overgrowthMaterials.empty())
+    else if (materials.empty())
         ImGui::TextDisabled("This level has no overgrowth materials.");
     else
     {
         std::string current = "?";
-        for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
-            if (m_overgrowthMaterials[i].second == brush.overgrowthMaterial)
-                current = m_overgrowthMaterials[i].first;
+        for (size_t i = 0; i < materials.size(); ++i)
+            if (materials[i].id == brush.overgrowthMaterial)
+                current = materials[i].name;
         ImGui::SetNextItemWidth(fieldWidth);
         if (ImGui::BeginCombo("Material", current.c_str()))
         {
-            for (size_t i = 0; i < m_overgrowthMaterials.size(); ++i)
+            for (size_t i = 0; i < materials.size(); ++i)
             {
                 char item[96];
-                std::snprintf(item, sizeof(item), "%s (%d)", m_overgrowthMaterials[i].first.c_str(),
-                              m_overgrowthMaterials[i].second);
-                if (ImGui::Selectable(item, m_overgrowthMaterials[i].second == brush.overgrowthMaterial))
-                    brush.overgrowthMaterial = m_overgrowthMaterials[i].second;
+                std::snprintf(item, sizeof(item), "%s (%d)", materials[i].name.c_str(), materials[i].id);
+                if (ImGui::Selectable(item, materials[i].id == brush.overgrowthMaterial))
+                    brush.overgrowthMaterial = materials[i].id;
             }
             ImGui::EndCombo();
         }

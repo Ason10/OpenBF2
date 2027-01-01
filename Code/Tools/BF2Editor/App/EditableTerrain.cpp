@@ -2122,13 +2122,6 @@ bool EditableTerrain::overgrowthAvailable(std::string& why) const
     return true;
 }
 
-std::vector<std::pair<std::string, int> > EditableTerrain::overgrowthMaterials() const
-{
-    std::string why;
-    return overgrowthAvailable(why) ? materialPairs(runConsoleLine("Overgrowth.getMaterialList").output)
-                                    : std::vector<std::pair<std::string, int> >();
-}
-
 // Overgrowth.getMaterialList's answer: "tree1 [1]\pinebushes [2]".
 std::vector<std::pair<std::string, int> > EditableTerrain::materialPairs(const std::string& list)
 {

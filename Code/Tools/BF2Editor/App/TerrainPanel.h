@@ -49,9 +49,6 @@ private:
     int      m_smoothWidth;         // smoothEdges' arguments (the retail button's 32 0.5 2)
     float    m_smoothAmplitude;
     float    m_smoothFalloff;
-    // The level's overgrowth materials ("name id"), asked once while the Overgrowth brush is shown.
-    std::vector<std::pair<std::string, int> > m_overgrowthMaterials;
-    bool     m_overgrowthKnown = false;
 };
 
 } // namespace bf2editor
