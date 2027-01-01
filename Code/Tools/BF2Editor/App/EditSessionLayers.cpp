@@ -9,6 +9,9 @@
 #include "App/LevelDocument.h"
 #include "Framework/EditorLog.h"
 
+#include "Game/Objects/IObject.h"
+#include "Scene/Object/ObjectManager.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -330,8 +333,19 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
     else if (action == "remove")
     {
         // Its objects first (their own undoable edits), then its combat areas, then the layer.
-        std::string error;
-        if (selectLayer(id, error) && !m_selection.empty())
+        // By the layer's number, not by what a click can select: none may stay behind on a layer that is gone.
+        if (isLayerLocked(id))
+        {
+            result = "the layer " + a0 + " is locked: unlock it before you remove it";
+            return false;
+        }
+        m_selection.clear();
+        if (dice::hfe::world::objectManager)
+            for (const std::pair<const unsigned int, dice::hfe::world::IObject*>& root : dice::hfe::world::objectManager->getAllObjectsFromGrid())
+                if (root.second && static_cast<int>(root.second->getLayer()) == id && root.first != m_preview
+                    && !shownOnly(root.second))
+                    m_selection.add(root.first);
+        if (!m_selection.empty())
         {
             if (a1 != "move" && a1 != "delete")
             {
