@@ -1217,7 +1217,6 @@ void SessionPanels::combatAreasContents(EditSession& session)
         ImGui::SeparatorText(area.name.c_str());
         const struct Field { const char* label; const char* property; int value; } fields[] = {
             { "Team (0 any)", "team", area.team },
-            { "Vehicles (4 all)", "vehicles", area.vehicles },
             { "Layer", "layer", area.layer },
         };
         for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); ++i)
@@ -1229,6 +1228,24 @@ void SessionPanels::combatAreasContents(EditSession& session)
                 std::snprintf(line, sizeof(line), "EditorCombatArea.set %s %s %d", area.name.c_str(), fields[i].property, value);
                 session.runCommand(line, "combat areas");
             }
+        }
+        static const struct { int value; const char* name; } kVehicles[] = {
+            { 0, "Land" }, { 1, "Sea" }, { 2, "Plane" }, { 3, "Helicopter" }, { 5, "Plane/Helicopter" }, { 4, "All" },
+        };
+        std::string vehicles = std::to_string(area.vehicles);
+        for (const auto& kind : kVehicles)
+            if (kind.value == area.vehicles)
+                vehicles = kind.name;
+        ImGui::SetNextItemWidth(120.0f);
+        if (ImGui::BeginCombo("Vehicles", vehicles.c_str()))
+        {
+            for (const auto& kind : kVehicles)
+                if (ImGui::Selectable(kind.name, kind.value == area.vehicles) && kind.value != area.vehicles)
+                {
+                    std::snprintf(line, sizeof(line), "EditorCombatArea.set %s vehicles %d", area.name.c_str(), kind.value);
+                    session.runCommand(line, "combat areas");
+                }
+            ImGui::EndCombo();
         }
         bool pathFinding = area.usedByPathFinding;
         if (ImGui::Checkbox("Used by pathfinding", &pathFinding))
