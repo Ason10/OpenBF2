@@ -1565,6 +1565,20 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
                && m_records[l.lastRecord].createLine > m_templates[l.lastBlock].lastLine;
     }
     const std::string newline = m_crlf ? "\r\n" : "\n";
+    // The game plays a sound by its template's trigger line: the records of sounds stand in an editor block, which a file
+    // without any has empty.
+    size_t emptyBlock = npos, emptyBlockEnd = npos;
+    for (size_t i = 0; i < m_lines.size() && emptyBlock == npos; ++i)
+    {
+        size_t next = i + 1;
+        while (next < m_lines.size() && trimmed(m_lines[next].text).empty())
+            ++next;
+        if (startsEditorBlock(m_lines[i].text) && next < m_lines.size() && lowered(trimmed(m_lines[next].text)) == "endif")
+        {
+            emptyBlock = i;
+            emptyBlockEnd = next;
+        }
+    }
 
     // New templates, each where its class's templates end (or, for pairs, after the class's last
     // record, with its own new records after it); in the order they were made.
@@ -1591,6 +1605,8 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
             insertion.at = sectionTemplates;
             insertion.opensSection = true;
         }
+        else if (at == npos && block.addTrigger)
+            insertion.at = emptyBlock;
         // The banner as the class's last block has it.
         std::string bannerPrefix;
         if (l != layout.end() && l->second.lastBlock != npos && m_templates[l->second.lastBlock].createLine > 0)
@@ -1629,8 +1645,8 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
 
     // New records: after their class's last record where the file has one (inside its host block, at
     // its indentation); else at the end - inside a new `if v_arg1 == host` block for host-only ones.
-    Insertion tailRecords, tailHost;
-    tailRecords.at = tailHost.at = npos;
+    Insertion tailRecords, tailHost, tailSounds;
+    tailRecords.at = tailHost.at = tailSounds.at = npos;
     for (size_t r = 0; r < m_records.size(); ++r)
     {
         const Record& record = m_records[r];
@@ -1674,6 +1690,16 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
             renderNewRecord(record, "   ", tailHost.text);
             tailHost.records.push_back(r);
         }
+        else if (block && templateHasTrigger(block->name))
+        {
+            Insertion insertion;
+            insertion.at = emptyBlockEnd;
+            Insertion& sounds = emptyBlockEnd == npos ? tailSounds : insertion;
+            renderNewRecord(record, std::string(), sounds.text, false);
+            sounds.records.push_back(r);
+            if (emptyBlockEnd != npos)
+                inserts.push_back(insertion);
+        }
         else
         {
             renderNewRecord(record, std::string(), tailRecords.text);
@@ -1690,6 +1716,11 @@ void LevelObjectFile::planNewBlocks(std::vector<Insertion>& inserts, std::vector
     {
         tailHost.text = "if v_arg1 == host" + newline + newline + tailHost.text + "endIf" + newline + newline;
         tail.push_back(tailHost);
+    }
+    if (!tailSounds.text.empty())
+    {
+        tailSounds.text = "if v_arg1 == BF2Editor" + newline + newline + tailSounds.text + "endIf" + newline;
+        tail.push_back(tailSounds);
     }
 }
 

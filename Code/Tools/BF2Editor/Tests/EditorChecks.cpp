@@ -1263,6 +1263,23 @@ void checkLevelObjectFileSounds()
     LevelObjectFile reread;
     reread.parse(file.render());
     CHECK(reread.recordCount() == 3 && reread.templateHasTrigger("S_C") && reread.templateNamesOf("Sound").size() == 3);
+    // The first sound of a file: its record in the editor block, which the file has empty, or in one of its own.
+    const std::string title = "rem ************ AmbientSounds ************\r\n\r\n", block = "if v_arg1 == BF2Editor\r\n\r\n";
+    const std::string starts[] = { title + block + "endIf\r\n", title };
+    for (const std::string& start : starts)
+    {
+        LevelObjectFile first;
+        first.parse(start);
+        CHECK(first.appendTemplate("Sound", "S_C", lines, true) && first.appendRecord(sound) == 0);
+        const std::string saved = first.render();
+        const size_t from = saved.find(block);
+        CHECK(saved.compare(0, title.size(), title) == 0 && from != std::string::npos
+              && saved.find("Sound.addTrigger S_C\r\n\r\n" + block) != std::string::npos
+              && saved.substr(from) == block + replacedOnce(recordC, "Object.rotation 0.000/0.000/0.000\r\n", "") + "endIf\r\n");
+        first.setDeleted(0, true);
+        CHECK(first.setTemplateDeleted("S_C", true) && first.render() == start);
+    }
+
     // A moved sound: its position line in place, its record's position line in place.
     CHECK(reread.setTemplateValue("S_B", "position", "40/5/60"));
     ObjectPlacement moved = reread.placement(1);
