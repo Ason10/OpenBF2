@@ -84,8 +84,9 @@ public:
     bool setLowDetailTexture(const std::string& file, std::string& result);
     bool showLowDetailTexture(int number, std::string& error);
     int  shownLowDetailTexture() const { return m_lowDetailShown; }
-    // The chosen file's bytes until the level is saved; empty without a change.
+    // The chosen file's bytes until the level is saved; empty without a change, and when the level is to have none again.
     const std::string& lowDetailTexture() const { return m_lowDetailTexture; }
+    bool lowDetailTextureChanged() const { return m_lowDetailShown != m_lowDetailSaved; }
     void markLowDetailTextureSaved() { m_lowDetailTexture.clear(); m_lowDetailSaved = m_lowDetailShown; }
 
     // The level's overgrowth (retail mode 9), through the renderer's Overgrowth rows: whether there is one to paint
@@ -201,6 +202,7 @@ private:
     std::vector<std::string>           m_baseNames;    // the four texture base names, as Terrain.con gives them
     std::string                        m_lightmapBase; // the lightmap one
     std::string                        m_lowDetailTexture;      // the chosen file, not saved yet
+    bool                               m_lowDetailOwn = false;  // the level had one when it was opened
     int                                m_lowDetailTextures = 0; // files chosen, each staged under its own name
     int                                m_lowDetailShown = 0;    // the number of the one shown
     int                                m_lowDetailSaved = 0;    // and of the one the level's folder holds

@@ -792,7 +792,7 @@ SavePart* EditSession::planTerrainMaps(SavePlan& plan)
 
 void EditSession::planLowDetailTexture(SavePlan& plan)
 {
-    if (m_editableTerrain.lowDetailTexture().empty())
+    if (!m_editableTerrain.lowDetailTextureChanged())
         return;
     SavePart& part = plan.part("low detail texture");
     if (!m_document || !m_document->isOpen())
@@ -800,7 +800,11 @@ void EditSession::planLowDetailTexture(SavePlan& plan)
         part.refuse("no level document: the low detail texture lives in the level's folder");
         return;
     }
-    part.add(m_document->levelDirectory() + "lowdetailtexture.dds", m_editableTerrain.lowDetailTexture());
+    const std::string path = m_document->levelDirectory() + "lowdetailtexture.dds";
+    if (m_editableTerrain.lowDetailTexture().empty())
+        part.addRemoval(path);
+    else
+        part.add(path, m_editableTerrain.lowDetailTexture());
     part.onWritten([this]() { m_editableTerrain.markLowDetailTextureSaved(); });
     part.onReport([](const SavePart&) { return std::string("low detail texture saved (lowdetailtexture.dds)"); });
 }

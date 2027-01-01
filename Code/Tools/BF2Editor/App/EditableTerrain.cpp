@@ -1204,8 +1204,12 @@ bool EditableTerrain::setLowDetailTexture(const std::string& file, std::string& 
     }
     // A name of its own each time: the renderer keeps loaded textures by name.
     std::string own;
-    if (!m_lowDetailTextures && readEngineFile("Levels/" + m_level + "/lowdetailtexture.dds", own))
-        writeWhole(m_staging + "/lowdetailtexture_0.dds", own);
+    if (!m_lowDetailTextures)
+    {
+        m_lowDetailOwn = readEngineFile("Levels/" + m_level + "/lowdetailtexture.dds", own);
+        if (m_lowDetailOwn)
+            writeWhole(m_staging + "/lowdetailtexture_0.dds", own);
+    }
     if (!writeWhole(m_staging + "/lowdetailtexture_" + std::to_string(m_lowDetailTextures + 1) + ".dds", bytes))
     {
         result = "cannot write into " + m_staging;
@@ -1221,10 +1225,11 @@ bool EditableTerrain::showLowDetailTexture(int number, std::string& error)
 {
     const std::string staged = m_staging + "/lowdetailtexture_" + std::to_string(number) + ".dds";
     std::string bytes;
-    if (!m_editable || !readWholeFile(staged, bytes))
+    // Without one of its own the level shows the default texture, which the renderer takes for a file that is not there.
+    const bool none = number == 0 && !m_lowDetailOwn;
+    if (!m_editable || (!none && !readWholeFile(staged, bytes)))
     {
-        error = number ? "there is no low detail texture " + std::to_string(number)
-                       : "the level had no low detail texture of its own to go back to";
+        error = "there is no low detail texture " + std::to_string(number);
         return false;
     }
     m_editable->setLowDetailTexture(staged);
