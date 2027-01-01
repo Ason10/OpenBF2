@@ -848,7 +848,7 @@ bool EditSession::shownBox(IObject* object, float minimum[3], float maximum[3])
 // Transform edits
 
 bool EditSession::applyTransforms(const std::vector<TransformChange>& changes, const std::string& label,
-                                  std::string& error)
+                                  std::string& error, const std::string& alsoDo, const std::string& alsoUndo)
 {
     if (changes.empty())
     {
@@ -861,6 +861,8 @@ bool EditSession::applyTransforms(const std::vector<TransformChange>& changes, c
         entry.doScript += transformScript(changes[i].id, changes[i].after);
     for (size_t i = changes.size(); i-- > 0;)
         entry.undoScript += transformScript(changes[i].id, changes[i].before);
+    entry.doScript += alsoDo;
+    entry.undoScript += alsoUndo;
     if (!m_history.execute(entry, error))
         return false;
     // The console said nothing; the objects must now hold what was asked for.

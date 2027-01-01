@@ -573,7 +573,7 @@ bool RoadNetwork::open(const std::string& levelName, const std::string& levelPat
     m_pendingRebuild.clear();
     for (size_t i = 0; i < m_roads.size(); ++i)
         m_loadedRoads.insert(m_roads[i].name);
-    m_changed = false;
+    m_changed = m_movedWithGround = false;
     m_changedRoads.clear();
 
     char text[256];
@@ -616,7 +616,7 @@ void RoadNetwork::close()
     m_previewedFinal.clear();
     m_refusals.clear();
     m_refusedRows = 0;
-    m_open = m_changed = m_hadFiles = m_loading = false;
+    m_open = m_changed = m_movedWithGround = m_hadFiles = m_loading = false;
 }
 
 // ---- the retail rows -------------------------------------------------------------------------------------------------
@@ -1226,6 +1226,20 @@ bool RoadNetwork::applySpline(int id, const SplineRecord* record, std::string& e
     return true;
 }
 
+bool RoadNetwork::placeSpline(const SplineRecord& record, bool moved, std::string& error)
+{
+    const std::map<int, Spline>::iterator it = m_splines.find(record.id);
+    if (it == m_splines.end())
+    {
+        error = "no spline " + number(record.id);
+        return false;
+    }
+    writeSplineState(it->second.object, record);
+    rebuildRoadOn(record.id);
+    m_movedWithGround = moved;
+    return true;
+}
+
 void RoadNetwork::previewSpline(const SplineRecord& record)
 {
     const std::map<int, Spline>::iterator it = m_splines.find(record.id);
@@ -1425,7 +1439,7 @@ std::string RoadNetwork::describe() const
     char text[160];
     std::snprintf(text, sizeof(text), "%u templates, %u splines, %u roads%s", static_cast<unsigned>(m_templates.size()),
                   static_cast<unsigned>(m_splines.size()), static_cast<unsigned>(m_roads.size()),
-                  m_changed ? ", changed" : "");
+                  changed() ? ", changed" : "");
     std::string line = text;
     if (m_refusedRows)
         line += "; the open refused " + number(m_refusedRows) + " rows";
@@ -1447,7 +1461,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
         result = "no level's roads are open";
         return false;
     }
-    if (!m_changed && groundMoved.empty() && !(force && hasEditableRoads()))
+    if (!changed() && groundMoved.empty() && !(force && hasEditableRoads()))
         return true;
     if (!settings || !io::fileManager)
     {
@@ -1616,7 +1630,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
 
 void RoadNetwork::markSaved()
 {
-    m_changed = false;
+    m_changed = m_movedWithGround = false;
     m_changedRoads.clear();
     for (size_t t = 0; t < m_templates.size(); ++t)
         m_templates[t].changed = false;

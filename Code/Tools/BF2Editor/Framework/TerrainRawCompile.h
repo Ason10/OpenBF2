@@ -32,6 +32,10 @@ struct TerrainCompileSource
     std::function<double(float x, float z)> height;
     // The sea level the deep-water rule and the water record compare with (the cluster's sea water level).
     float seaWaterLevel = 0.0f;
+    // The vertical scales to write, and the unit of the heights written; 0 keeps the template's. `heightBefore` answers in
+    // the template's.
+    float primaryScaleY = 0.0f;
+    float secondaryScaleY = 0.0f;
     // The primary heightmap's columns (patchCount * patchSize + 1); 0 takes that from the template.
     int heightmapSize = 0;
     // Patch p's (file order) weight map for layer 0..5: weightSize^2 bytes, texel (x, z) at x + weightSize * z;

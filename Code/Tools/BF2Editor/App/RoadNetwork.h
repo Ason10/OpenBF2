@@ -82,6 +82,9 @@ public:
     // a road is built on is not removed, nor a road given a spline or template that does not exist. The edit commands
     // and the undo history's replays go through these.
     bool applySpline(int id, const SplineRecord* record, std::string& error);
+    // A spline moved with the ground under it, not by an edit of its own: `moved` says whether the ground is now another
+    // than the saved one. The road on it is compiled because its ground moved (stageSave).
+    bool placeSpline(const SplineRecord& record, bool moved, std::string& error);
     // A spline and its road drawn as `record` has it, with no change noted: a drag shows itself this way, and gives the
     // spline its first state back before the edit is made. A final road is drawn as its ghost until endSplinePreview,
     // as a long one takes seconds to build.
@@ -111,7 +114,7 @@ public:
     bool projectToTerrain(const std::string& name, std::string& error);
 
     // Changed since the open or the last save.
-    bool changed() const { return m_changed; }
+    bool changed() const { return m_changed || m_movedWithGround; }
     // A one-line summary: counts, and what the open refused.
     std::string describe() const;
     // Everything a save writes, staged under a folder of the editor's own: Editor/Splines.con, Editor/Roads.con,
@@ -185,6 +188,7 @@ private:
 
     bool                                  m_open = false;
     bool                                  m_changed = false;
+    bool                                  m_movedWithGround = false;
     bool                                  m_hadFiles = false;     // the level had Editor/Splines.con or Roads.con
     std::string                           m_levelName;
     std::string                           m_levelPath;

@@ -135,6 +135,8 @@ public:
     double savedHeight(float x, float z) const;
     // The ground at a world position is not where the open or the last save had it.
     bool heightMoved(float x, float z) const;
+    // The vertical scale of the primary map or of the surrounding ones, where it changed since the last save; else 0.
+    float changedScale(bool primary) const;
     float savedSeaLevel() const { return m_savedSeaLevel; }
 
     // The surrounding terrain (census §10)
@@ -183,6 +185,7 @@ private:
         int  sizeX;
         int  sizeZ;
         int  sampleBytes;
+        float scaleY;
         bool modified;
         std::vector<unsigned char> data;
     };

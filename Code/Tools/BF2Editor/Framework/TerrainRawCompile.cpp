@@ -265,7 +265,8 @@ public:
     // `before` compiles the unedited terrain; null: everything is written anew.
     Compiler(const TerrainRawFile& templ, const TerrainCompileSource& source, const Compiler* before)
         : m_t(templ), m_s(source), m_before(before), m_n(static_cast<int>(templ.patchSize)), m_count(static_cast<int>(templ.patchCount)),
-          m_scale(templ.primaryScale[0]), m_scaleY(templ.primaryScale[1])
+          m_scale(templ.primaryScale[0]), m_scaleY(source.primaryScaleY > 0.0f ? source.primaryScaleY : templ.primaryScale[1]),
+          m_secondaryY(source.secondaryScaleY > 0.0f ? source.secondaryScaleY : templ.secondaryScale[1])
     {
     }
 
@@ -292,6 +293,7 @@ private:
     int                         m_count;
     float                       m_scale;
     float                       m_scaleY;
+    float                       m_secondaryY;
 };
 
 // Patch `index` (file order) at (gx, gz): the header, the vertices, the layers. What the edits left the same keeps the
@@ -644,11 +646,10 @@ void Compiler::addLayer(TerrainRawPatch& out, unsigned index, std::vector<unsign
 void Compiler::heightSubGrid(int x0, int z0, int x1, int z1, int step, const float m[16], int flags,
                              std::vector<float>& out) const
 {
-    const float secondaryY = m_t.secondaryScale[1];
     int zIndex = 0;
     for (int z = z0; z < z1 + 1; z += step, ++zIndex)
     {
-        const float inverse = 1.0f / secondaryY;
+        const float inverse = 1.0f / m_secondaryY;
         int xIndex = 0;
         for (int x = x0, xPrevious = x0 - step; x < x1 + 1; x += step, xPrevious += step, ++xIndex)
         {
@@ -808,7 +809,7 @@ void Compiler::sector(TerrainRawRingPatch& out, int slot) const
             continue;
         TerrainRawRingPatch then;
         m_before->sector(then, slot);
-        if (then.heights == out.heights && then.normals == out.normals)
+        if (then.heights == out.heights && then.normals == out.normals && then.maxY == out.maxY && then.minY == out.minY)
             out = m_t.ring[r];
         break;
     }
@@ -973,6 +974,10 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
         return false;
     }
     out = templ;
+    if (source.primaryScaleY > 0.0f)
+        out.primaryScale[1] = source.primaryScaleY;
+    if (source.secondaryScaleY > 0.0f)
+        out.secondaryScale[1] = source.secondaryScaleY;
     if (source.replaceDetailTextures)
         out.detailTextures = source.detailTextures;
     if (source.replaceFar)
@@ -988,6 +993,7 @@ bool compileTerrainRaw(const TerrainRawFile& templ, const TerrainCompileSource& 
     {
         unedited.height = source.heightBefore;
         unedited.seaWaterLevel = source.seaWaterLevelBefore;
+        unedited.primaryScaleY = unedited.secondaryScaleY = 0.0f;
         for (size_t p = 0; p < templ.patches.size(); ++p)
         {
             if (templ.patches[p].vertices.size() != static_cast<size_t>(24) * (kPatchSize + 1) * (kPatchSize + 1))

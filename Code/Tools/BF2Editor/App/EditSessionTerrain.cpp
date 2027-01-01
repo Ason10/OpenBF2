@@ -278,7 +278,7 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
         result = "the terrain's height is 1 to 10000 metres";
         return false;
     }
-    char text[96];
+    char text[160];
     HistoryEntry entry;
     std::snprintf(text, sizeof(text), "Terrain height %g", metres);
     entry.label = text;
@@ -287,9 +287,29 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
     std::snprintf(text, sizeof(text), "EditorTerrain.applyHeightRange %.9g %.9g", current,
                   m_editableTerrain.editable()->getSecondaryWorldScale().y * 256.0f);
     entry.undoScript = text;
-    if (metres != current && !m_history.execute(entry, result))
-        return false;
     result = entry.label;
+    if (metres == current)
+        return true;
+    // The objects move with the ground in the same step, as the original's do (LevelEditor.dll 10019690, event 5).
+    // [CHOSEN, not recovered] the roads' spline points move with them: a road is drawn from its points' own heights.
+    std::vector<TransformChange> changes;
+    std::string scaleDo, scaleUndo, splinesDo, splinesUndo;
+    objectMovesForScale(metres / 65536.0f, changes, scaleDo, scaleUndo);
+    splineMovesForScale(metres / 65536.0f, splinesDo, splinesUndo);
+    entry.doScript += "\n" + splinesDo + scaleDo;
+    entry.undoScript += "\n" + splinesUndo + scaleUndo;
+    if (changes.empty() ? !m_history.execute(entry, result)
+                        : !applyTransforms(changes, entry.label, result, entry.doScript, entry.undoScript))
+        return false;
+    std::snprintf(text, sizeof(text), "; %u objects moved with the ground", static_cast<unsigned>(changes.size()));
+    result = entry.label + text;
+    if (!m_finishedRoads.empty())
+    {
+        std::snprintf(text, sizeof(text), "; %u finished roads without a spline keep their old height",
+                      static_cast<unsigned>(m_finishedRoads.size()));
+        result += text;
+        logLine(LogLevel::Warning, "terrain: %s", result.c_str());
+    }
     return true;
 }
 
@@ -315,6 +335,12 @@ bool EditSession::terrainApplyHeightRange(float metres, float surrounding, std::
     };
     line("terrain.primaryWorldScale", primary);
     line("terrain.secondaryWorldScale", secondary);
+    overgrowth();                       // reads the level's script the first time
+    std::string grown;
+    if (overgrowthGrows() && !applyOvergrowthOrRestore(m_overgrowth, grown))
+        logLine(LogLevel::Warning, "terrain: the overgrowth does not stand on the new height: %s", grown.c_str());
+    if (undergrowthMap())
+        growUndergrowth();
     return true;
 }
 

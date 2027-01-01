@@ -299,21 +299,42 @@ bool EditSession::reloadObjects(bool selectedOnly, std::string& result)
 bool EditSession::repositionObjects(std::string& result)
 {
     const float current = m_terrain.verticalScale();
-    if (current <= 0.0f || m_verticalScaleAtLoad <= 0.0f || !dice::hfe::world::objectManager)
+    if (current <= 0.0f || m_objectsVerticalScale <= 0.0f || !dice::hfe::world::objectManager)
     {
         result = "the level has no terrain whose scale is known";
         return false;
     }
     char text[200];
-    if (current == m_verticalScaleAtLoad)
+    if (current == m_objectsVerticalScale)
     {
-        std::snprintf(text, sizeof(text), "the terrain's vertical scale is the one the level opened with (%g): nothing to move",
+        std::snprintf(text, sizeof(text), "the terrain's vertical scale is the one the objects stand for (%g): nothing to move",
                       current);
         result = text;
         return true;
     }
-    const float ratio = m_verticalScaleAtLoad / current;
     std::vector<TransformChange> changes;
+    std::string now, before;
+    objectMovesForScale(current, changes, now, before);
+    std::snprintf(text, sizeof(text), "Re-position %u objects for the terrain's vertical scale %g (it was %g)",
+                  static_cast<unsigned>(changes.size()), current, m_objectsVerticalScale);
+    if (!changes.empty() && !applyTransforms(changes, text, result, now, before))
+        return false;
+    m_objectsVerticalScale = current;
+    result = text;
+    return true;
+}
+
+// The original's rule (LevelEditor.dll 10025FE0): a root object moves by as much as the ground under it.
+void EditSession::objectMovesForScale(float target, std::vector<TransformChange>& changes, std::string& doLine,
+                                      std::string& undoLine)
+{
+    char line[64];
+    std::snprintf(line, sizeof(line), "EditorLevel.objectsScale %.9g\n", target);
+    doLine = line;
+    std::snprintf(line, sizeof(line), "EditorLevel.objectsScale %.9g\n", m_objectsVerticalScale);
+    undoLine = line;
+    const float groundRatio = target / m_terrain.verticalScale();
+    const float ratio = m_objectsVerticalScale / target;
     const std::map<unsigned int, IObject*>& roots = dice::hfe::world::objectManager->getAllObjectsFromGrid();
     for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
     {
@@ -324,22 +345,26 @@ bool EditSession::repositionObjects(std::string& result)
             continue;
         TransformChange change;
         change.id = it->first;
+        LevelDocument::RecordRef record;
+        if (m_document && !m_document->recordOf(change.id, record))
+            continue;       // a finished road and the like: no file the editor writes holds it
         if (!transformOf(change.id, change.before))
             continue;
         float h = 0.0f;
         if (!m_level.groundHeight(change.before.m[12], change.before.m[14], h))
             continue;
+        h *= groundRatio;
         change.after = change.before;
         change.after.m[13] = change.before.m[13] + h - ratio * h;
         if (change.after.m[13] != change.before.m[13])
             changes.push_back(change);
     }
-    std::snprintf(text, sizeof(text), "Re-position %u objects for the terrain's vertical scale %g (it was %g)",
-                  static_cast<unsigned>(changes.size()), current, m_verticalScaleAtLoad);
-    if (!changes.empty() && !applyTransforms(changes, text, result))
-        return false;
-    m_verticalScaleAtLoad = current;
-    result = text;
+}
+
+bool EditSession::applyObjectsScale(const std::string& scale, std::string& result)
+{
+    m_objectsVerticalScale = static_cast<float>(std::atof(scale.c_str()));
+    result.clear();
     return true;
 }
 

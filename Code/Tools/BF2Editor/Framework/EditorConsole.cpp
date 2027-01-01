@@ -1673,6 +1673,7 @@ std::string previewTurnPart(int part, float degrees)
 std::string selectionReload() { return hostToolAction("reloadSelected", ""); }
 std::string levelReloadObjects() { return hostToolAction("reloadAll", ""); }
 std::string levelRepositionObjects() { return hostToolAction("reposition", ""); }
+std::string levelObjectsScale(const std::string& scale) { return hostToolAction("objectsScale", scale); }   // the history's replay
 std::string lightingCleanLightmaps(int move) { return hostToolAction("cleanLightmaps", move ? "1" : "0"); }
 std::string templateOp(const std::string& op, const std::string& a, const std::string& b, const std::string& c)
 {
@@ -3189,6 +3190,7 @@ BF2_CONSOLE_METHOD_0_RET_ACTIVE(backups, levelBackups, std::string, g_commands !
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(restore, levelRestore, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(reloadObjects, levelReloadObjects, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(repositionObjects, levelRepositionObjects, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(objectsScale, levelObjectsScale, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(description, levelDescription, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(setDescription, levelSetDescription, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(snapAllToGround, levelSnapAll, std::string, g_commands != 0, kEditorConsoleTag)

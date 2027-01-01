@@ -355,6 +355,7 @@ bool TerrainEditing::readTiles(std::vector<TileData>& tiles, std::string& error)
             t.modified = tile->getModified();
             tile->getSize(t.sizeX, t.sizeZ);
             t.sampleBytes = tile->getBitResolution() / 8;
+            t.scaleY = tile->getScale().y;
             if (t.sampleBytes != 1 && t.sampleBytes != 2)
                 continue;
             const size_t bytes = static_cast<size_t>(t.sizeX) * static_cast<size_t>(t.sizeZ) * t.sampleBytes;
@@ -533,7 +534,7 @@ bool TerrainEditing::changedSinceSave() const
         return true;
     for (size_t i = 0; i < now.size(); ++i)
         if (now[i].sectorX != m_saved[i].sectorX || now[i].sectorZ != m_saved[i].sectorZ
-            || now[i].modified != m_saved[i].modified || now[i].data != m_saved[i].data)
+            || now[i].modified != m_saved[i].modified || now[i].scaleY != m_saved[i].scaleY || now[i].data != m_saved[i].data)
             return true;
     return false;
 }
@@ -560,11 +561,12 @@ double TerrainEditing::savedHeight(float x, float z) const
             break;
         const size_t at = (static_cast<size_t>(row) * was.sizeX + column) * was.sampleBytes;
         if (std::memcmp(static_cast<const unsigned char*>(e->getHeightData()) + at, &was.data[at], was.sampleBytes) == 0)
-            break;
+            return was.scaleY == tile->getScale().y ? c->getHeightInWorldCoords(x, z)
+                 : static_cast<double>(c->getHeightInWorldCoords(x, z)) * was.scaleY / tile->getScale().y;
         unsigned sample = was.data[at];
         if (was.sampleBytes == 2)
             sample |= static_cast<unsigned>(was.data[at + 1]) << 8;
-        return static_cast<float>(sample) * tile->getScale().y;
+        return static_cast<float>(sample) * was.scaleY;
     }
     return c->getHeightInWorldCoords(x, z);
 }
@@ -573,6 +575,21 @@ bool TerrainEditing::heightMoved(float x, float z) const
 {
     IHeightmapCluster* const c = cluster();
     return c && savedHeight(x, z) != c->getHeightInWorldCoords(x, z);
+}
+
+float TerrainEditing::changedScale(bool primary) const
+{
+    IHeightmapCluster* const c = cluster();
+    for (size_t i = 0; c && i < m_saved.size(); ++i)
+    {
+        const TileData& was = m_saved[i];
+        if ((was.sectorX == 0 && was.sectorZ == 0) != primary)
+            continue;
+        const float now = c->getHeightmapInSector(was.sectorX, was.sectorZ)->getScale().y;
+        if (now != was.scaleY)
+            return now;
+    }
+    return 0.0f;
 }
 
 std::vector<TerrainEditing::Sector> TerrainEditing::sectors() const

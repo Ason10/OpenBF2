@@ -3598,6 +3598,17 @@ void checkTerrainRawCompile()
         CHECK(kept.patches[0].layers.size() == 1 && kept.patches[0].layers[0].indices == ground.indices
               && kept.patches[0].layers[0].int30 == 7 && kept.culler.size() == level.culler.size());
 
+        // Another vertical scale: the samples stay, and with them the heights in the vertices; the scales, bounds and boxes follow.
+        edit.height = [](float, float) { return 200.0f; };
+        edit.primaryScaleY = 2.0f * level.primaryScale[1];
+        edit.secondaryScaleY = 2.0f * level.secondaryScale[1];
+        CHECK(compileTerrainRaw(level, edit, kept, error) && kept.primaryScale[1] == edit.primaryScaleY
+              && kept.secondaryScale[1] == edit.secondaryScaleY && kept.primaryScale[0] == 2.0f
+              && kept.maxHeight == 200.0f && kept.patches[0].minHeight == 200.0f && kept.culler[0].maximum[1] == 200.0f
+              && kept.ring[0].maxY == 200.0f && kept.ring[0].heights == level.ring[0].heights
+              && kept.patches[0].vertices.compare(4, 4, level.patches[0].vertices, 4, 4) == 0);
+        edit.primaryScaleY = edit.secondaryScaleY = 0.0f;
+
         edit.height = source.height;
         edit.painted = [](int) { return true; };
         CHECK(compileTerrainRaw(level, edit, kept, error) && kept.patches[0].layers.empty());

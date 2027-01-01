@@ -1726,6 +1726,8 @@ bool EditableTerrain::compileTerrain(const TerrainEditing& saved, RoadNetwork& r
     if (!first)
         source.heightBefore = [&saved](float x, float z) { return saved.savedHeight(x, z); };
     source.seaWaterLevelBefore = saved.savedSeaLevel();
+    source.primaryScaleY = saved.changedScale(true);
+    source.secondaryScaleY = saved.changedScale(false);
     source.painted = [this, &templ](int patch) {
         return m_detailPainted.count(std::make_pair(templ.patches[patch].gridX, templ.patches[patch].gridZ)) != 0;
     };

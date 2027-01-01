@@ -85,7 +85,16 @@ const OvergrowthScript& EditSession::overgrowth()
 
 bool EditSession::overgrowthChanged() const
 {
-    return m_editableTerrain.overgrowthPainted() || m_overgrowth.render() != m_overgrowthSaved;
+    return m_editableTerrain.overgrowthPainted() || m_overgrowth.render() != m_overgrowthSaved
+           || (overgrowthGrows() && m_terrain.changedScale(true) != 0.0f);      // the plants stand on the ground
+}
+
+bool EditSession::overgrowthGrows() const
+{
+    for (size_t m = 0; m < m_overgrowth.materials.size(); ++m)
+        if (!m_overgrowth.materials[m].types.empty())
+            return true;
+    return false;
 }
 
 void EditSession::markOvergrowthSaved()

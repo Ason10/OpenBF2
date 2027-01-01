@@ -301,6 +301,8 @@ bool EditSession::applyRoadChange(const RoadChange& change, bool after, std::str
     case 1:
         return m_roads.applyTemplate(change.name,
                                      exists ? (after ? &change.templateAfter : &change.templateBefore) : 0, error);
+    case 3:
+        return m_roads.placeSpline(after ? change.splineAfter : change.splineBefore, m_terrain.changedScale(true) != 0.0f, error);
     default:
         return m_roads.applyRoad(change.name, exists ? (after ? &change.roadAfter : &change.roadBefore) : 0, error);
     }
@@ -328,6 +330,33 @@ bool EditSession::applyRoadEdit(int id, const std::string& state, std::string& e
                 return false;
     }
     return true;
+}
+
+void EditSession::splineMovesForScale(float target, std::string& doLine, std::string& undoLine)
+{
+    const float rise = target / m_terrain.verticalScale() - m_objectsVerticalScale / m_terrain.verticalScale();
+    RoadEdit edit;
+    for (int id : m_roads.splineIds())
+    {
+        RoadChange change;
+        change.kind = 3;
+        if (!m_roads.splineRecord(id, change.splineBefore))
+            continue;
+        change.splineAfter = change.splineBefore;
+        for (SplinePointRecord& point : change.splineAfter.points)
+        {
+            float ground = 0.0f;
+            if (groundHeight(point.position[0], point.position[2], ground))
+                point.position[1] += ground * rise;
+        }
+        edit.changes.push_back(change);
+    }
+    if (edit.changes.empty())
+        return;
+    const int id = m_nextRoadEdit++;
+    m_roadEdits[id] = edit;
+    doLine = "EditorRoad.applyEdit " + std::to_string(id) + " after\n";
+    undoLine = "EditorRoad.applyEdit " + std::to_string(id) + " before\n";
 }
 
 bool EditSession::recordRoadEdit(const RoadEdit& edit, const std::string& label, std::string& result)

@@ -181,7 +181,8 @@ public:
         dice::hfe::Mat4 after;
     };
     bool applyTransforms(const std::vector<TransformChange>& changes, const std::string& label,
-                         std::string& error);
+                         std::string& error, const std::string& alsoDo = std::string(),
+                         const std::string& alsoUndo = std::string());
 
     // Shared by the Edit menu, the shortcuts and the History panel: run the console command and log
     // what happened.
@@ -207,7 +208,7 @@ public:
         m_document = document;
         m_valuesWithoutLine.clear();
         m_terrain.markSaved();
-        m_verticalScaleAtLoad = m_terrain.verticalScale();
+        m_objectsVerticalScale = m_terrain.verticalScale();
         adoptLayerModel();
     }
     // The retail layer model's view flags and active layer once the document has opened (E14).
@@ -1263,6 +1264,11 @@ public:
     // E6: after the terrain's vertical scale changed from the one the level loaded with, each root object's
     // height moved by as much as the ground under it did (one undoable edit).
     bool repositionObjects(std::string& result);
+    bool applyObjectsScale(const std::string& scale, std::string& result);
+    // The moves that bring the objects to the ground as it stands under the vertical scale `target`, and the history
+    // lines that go with them.
+    void objectMovesForScale(float target, std::vector<TransformChange>& changes, std::string& doLine,
+                             std::string& undoLine);
     // L2: the level's Lightmaps/Objects lightmaps (<template>=<n>=<x>=<y>=<z>.dds) no object uses and the atlas pages
     // its LightmapAtlas.tai no longer names, reported; with `move`, moved into Lightmaps/Objects/Unused (never deleted).
     bool cleanLightmapFolder(bool move, std::string& result);
@@ -1626,7 +1632,7 @@ private:
     void collectPreviewParts(dice::hfe::world::IObjectTemplate* objectTemplate, const dice::hfe::Mat4& world, int depth,
                              std::vector<PreviewPart>& parts);
     void addExitParts(const std::string& seat, const dice::hfe::Mat4& world, int depth, std::vector<PreviewPart>& parts);
-    float                         m_verticalScaleAtLoad = 0.0f;     // E6: the terrain's scale.y as the level opened
+    float                         m_objectsVerticalScale = 0.0f;    // E6: the terrain's scale.y the objects stand for
     std::vector<dice::hfe::Vec3>  m_measurePoints;
     std::map<int, MaterialEdit>   m_materialEdits;
     int                           m_nextMaterialEdit;
@@ -1677,6 +1683,7 @@ private:
     bool applyOvergrowthOrRestore(const OvergrowthScript& script, std::string& result);
     bool editOvergrowth(const OvergrowthScript& changed, const std::string& label, std::string& result);
     void markOvergrowthSaved();
+    bool overgrowthGrows() const;       // some material has a plant type
     OvergrowthScript              m_overgrowth;
     std::string                   m_overgrowthLevel;        // whose m_overgrowth is
     std::string                   m_overgrowthSaved;        // as read or last saved
@@ -1690,7 +1697,7 @@ private:
     // order (after) or in reverse order (before) by the history's EditorRoad.applyEdit <id> <before|after>.
     struct RoadChange
     {
-        int                kind = 0;            // 0 a spline, 1 a template, 2 a road
+        int                kind = 0;            // 0 a spline, 1 a template, 2 a road, 3 a spline moved with the ground
         int                splineId = -1;       // a spline's id
         std::string        name;                // a template's or road's name
         bool               existedBefore = false;
@@ -1706,6 +1713,8 @@ private:
     bool roadEditCommand(const std::string& method, const std::vector<std::string>& args, std::string& result);
     bool recordRoadEdit(const RoadEdit& edit, const std::string& label, std::string& result);
     bool applyRoadEdit(int id, const std::string& state, std::string& error);
+    // The splines' points moved as objectMovesForScale moves the objects, as history lines ("" without splines).
+    void splineMovesForScale(float target, std::string& doLine, std::string& undoLine);
     bool applyRoadChange(const RoadChange& change, bool after, std::string& error);
     RoadNetwork                   m_roads;
     std::map<int, RoadEdit>       m_roadEdits;
