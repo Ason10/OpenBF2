@@ -1153,6 +1153,8 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
     // The HUD scripts edited with the level (the HUD editor).
     if (m_hudDocument)
         m_hudDocument->planSave(plan);
+    if (!everything)
+        m_document->planLoadLines(plan);
     // Every part written: the history's saved point is now.
     plan.part("history").onWritten([this, planned]() {
         if (!planned->anyRefused())

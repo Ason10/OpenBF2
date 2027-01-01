@@ -168,6 +168,9 @@ public:
     // (File > Resave: an unchanged one gets the same bytes back). Each part binds its file's records to the text
     // once it is written. `report` says what the save does. False with `error` when no document is open.
     bool planSave(SavePlan& plan, Report& report, bool always, std::string& error);
+    // Adds to Init.con the lines that load what `plan` writes, where it has none: the original did the same. To be called
+    // once every file is planned.
+    void planLoadLines(SavePlan& plan);
 
 private:
     struct Snapshot

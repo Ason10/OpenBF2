@@ -1262,6 +1262,8 @@ bool EditSession::saveRoads(bool force, std::string& result)
         return false;
     SavePlan plan;
     planRoads(plan, force, planGround(plan));
+    if (m_document)
+        m_document->planLoadLines(plan);
     plan.dropUnchanged();
     return writeSave(plan, "roads", result) && !plan.anyRefused();
 }

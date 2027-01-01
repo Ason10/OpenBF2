@@ -286,6 +286,41 @@ bool LevelSettingsFile::removeAdded(const std::string& command, const std::strin
     return false;
 }
 
+bool LevelSettingsFile::mentions(const std::string& word, Branch branch) const
+{
+    for (size_t i = 0; i < m_lines.size(); ++i)
+    {
+        const std::string text = lowered(trimmed(m_lines[i].text));
+        if ((m_lines[i].branch == branch || m_lines[i].branch == Always) && text.compare(0, 3, "rem") != 0
+            && text.find(lowered(word)) != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+bool LevelSettingsFile::insertBefore(const std::vector<std::string>& words, Branch branch,
+                                     const std::vector<std::string>& lines)
+{
+    size_t after = npos, last = npos;
+    for (size_t i = 1; i < m_lines.size() && after == npos; ++i)
+    {
+        if (last != npos && m_lines[i].branch != branch)
+            break;
+        if (!m_lines[i].found || m_lines[i].branch != branch)
+            continue;
+        last = i;
+        for (size_t w = 0; w < words.size(); ++w)
+            if (lowered(m_lines[i].text).find(lowered(words[w])) != std::string::npos)
+                after = i - 1;
+    }
+    if (after == npos)
+        after = last;
+    if (after == npos)
+        return false;
+    m_added[after].insert(m_added[after].end(), lines.begin(), lines.end());
+    return true;
+}
+
 std::string LevelSettingsFile::render() const
 {
     std::string out;

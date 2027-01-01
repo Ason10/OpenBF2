@@ -38,6 +38,11 @@ public:
     void setValue(const std::string& command, const std::string& index, Branch branch, const std::string& value);
     // A statement setValue added, taken out again; false when the file had it itself.
     bool removeAdded(const std::string& command, const std::string& index, Branch branch);
+    // Whether a line of the branch, or one both branches run, has `word` in it (a comment does not count).
+    bool mentions(const std::string& word, Branch branch) const;
+    // Adds `lines` in the file's first block of the branch: before the first line with one of `words` in it, or after the last
+    // line. False when the file has no such block.
+    bool insertBefore(const std::vector<std::string>& words, Branch branch, const std::vector<std::string>& lines);
     // The edits made, back to none.
     void revert();
 

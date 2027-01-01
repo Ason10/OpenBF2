@@ -1067,4 +1067,51 @@ bool LevelDocument::planSave(SavePlan& plan, Report& report, bool always, std::s
     return true;
 }
 
+void LevelDocument::planLoadLines(SavePlan& plan)
+{
+    typedef LevelSettingsFile::Branch Branch;
+    size_t index = 0;
+    while (index < m_settings.size() && _stricmp(m_settings[index].name.c_str(), "Init.con") != 0)
+        ++index;
+    if (index == m_settings.size())
+        return;
+    const std::string folder = m_levelDirectory.substr(0, m_levelDirectory.size() - 1);
+    const std::string undergrowth = "Undergrowth.load Levels\\" + folder.substr(folder.rfind('/') + 1) + "\\";
+    // What a new level's Init.con has (Framework/NewLevel.cpp), and the lines it stands before.
+    const struct
+    {
+        const char*              file;
+        const char*              word;
+        Branch                   branch;
+        std::vector<std::string> lines;
+        std::vector<std::string> before;
+    } kLoads[] = {
+        { "CompiledRoads.con", "CompiledRoads", LevelSettingsFile::GameBranch, { "run CompiledRoads.con" },
+          { "Sounds.con", "tmp.con", "Undergrowth", "Overgrowth", "AmbientObjects", "Water.con", "TriggerableTemplates" } },
+        { "Undergrowth.raw", "Undergrowth", LevelSettingsFile::EditorBranch, { "UndergrowthEditable.create", undergrowth },
+          { "Overgrowth", "AmbientObjects", "Water.con", "TriggerableTemplates" } },
+        { "Undergrowth.raw", "Undergrowth", LevelSettingsFile::GameBranch, { undergrowth },
+          { "Overgrowth", "AmbientObjects", "Water.con", "TriggerableTemplates" } },
+        { "AmbientObjects.con", "AmbientObjects", LevelSettingsFile::EditorBranch, { "run AmbientObjects.con BF2Editor" },
+          { "Water.con", "TriggerableTemplates" } },
+        { "AmbientObjects.con", "AmbientObjects", LevelSettingsFile::GameBranch, { "run AmbientObjects.con" },
+          { "Water.con", "TriggerableTemplates" } },
+    };
+    LevelSettingsFile init = m_settings[index].file;
+    const std::string before = init.render();
+    for (const auto& load : kLoads)
+        if (plan.plans(m_levelDirectory + load.file) && !init.mentions(load.word, load.branch)
+            && !init.insertBefore(load.before, load.branch, load.lines))
+            logLine(LogLevel::Warning, "document: %s has no place for '%s', so the game will not load %s",
+                    m_settings[index].path.c_str(), load.lines.back().c_str(), load.file);
+    const std::string text = init.render();
+    if (text == before)
+        return;
+    // A change of its settings is planned already: the later text has both, and a target planned twice is written once.
+    SavePart& part = plan.part("Init.con's load lines");
+    part.add(m_settings[index].path, text);
+    part.onWritten([this, index, text]() { m_settings[index].file.parse(text); });
+    part.onReport([](const SavePart&) { return std::string("Init.con got the lines that load them"); });
+}
+
 } // namespace bf2editor

@@ -1389,6 +1389,19 @@ void checkLevelSettingsFile()
           && !file.value("LevelSettings.CustomTextureSuffix", "", LevelSettingsFile::Always, value));
     CHECK(!file.value("gameLogic.setTeamName", "3", LevelSettingsFile::Always, value));
 
+    // Lines that load a file, before the lines they have to come before, or last in their branch.
+    LevelSettingsFile loads;
+    loads.parse(init);
+    CHECK(loads.mentions("heightdata", LevelSettingsFile::GameBranch) && loads.mentions("setKit", LevelSettingsFile::EditorBranch)
+          && !loads.mentions("InitWorld", LevelSettingsFile::GameBranch) && !loads.mentions("Generated", LevelSettingsFile::EditorBranch));
+    CHECK(loads.insertBefore({ "Water.con", "InitWorld" }, LevelSettingsFile::EditorBranch, { "run A.con", "run B.con" })
+          && loads.insertBefore({ "Water.con" }, LevelSettingsFile::GameBranch, { "run A.con" }));
+    CHECK(loads.render() == replacedOnce(replacedOnce(init, "LevelSettings.InitWorld", "run A.con\r\nrun B.con\r\nLevelSettings.InitWorld"),
+                                         "Heightdata.con\r\n\r\nendIf", "Heightdata.con\r\nrun A.con\r\n\r\nendIf"));
+    LevelSettingsFile plain;
+    plain.parse("run A.con\r\n");
+    CHECK(!plain.insertBefore({ "B" }, LevelSettingsFile::GameBranch, { "run B.con" }) && !plain.hasChanges());
+
     // Edits in place: the command's spelling and index words kept.
     file.setValue("GAMELOGIC.SETTEAMNAME", "1", LevelSettingsFile::Always, "\"Rebels\"");
     file.setValue("gameLogic.setBeforeSpawnCamera", "", LevelSettingsFile::Always, "-150/170/-300 30/-10/0");
