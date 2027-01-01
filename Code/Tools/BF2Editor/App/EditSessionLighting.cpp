@@ -670,6 +670,12 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
         result = "object lightmaps NOT generated: " + error;
         return false;
     }
+    if (selectedOnly && lost.count("LightmapAtlas.tai"))
+    {
+        // An atlas with only these objects would hide the archive's from the game.
+        result = "object lightmaps NOT generated: " + lostLightmaps(lost);
+        return false;
+    }
     const std::string folder = levelPath + "/Lightmaps/Objects";
     const std::string staged = root + "/" + folder + "/";
     FILETIME before;
