@@ -956,4 +956,22 @@ std::vector<std::string> MaterialCellFile::violations() const
     return out;
 }
 
+bool saysDoNotEdit(const std::string& text)
+{
+    for (size_t at = 0; at < text.size();)
+    {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string line = text.substr(at, end - at);
+        const size_t word = line.find_first_not_of(" \t\r");
+        if (word != std::string::npos && _strnicmp(line.c_str() + word, "rem", 3) != 0)
+            return false;
+        if (line.find("DO NOT EDIT") != std::string::npos)
+            return true;
+        at = end + 1;
+    }
+    return false;
+}
+
 } // namespace bf2editor

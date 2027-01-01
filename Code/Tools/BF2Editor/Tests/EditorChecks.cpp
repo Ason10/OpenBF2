@@ -5180,6 +5180,8 @@ void checkMaterialFiles()
                                   "MaterialManager.createCell 0 0\r\nMaterialManager.createCell 0 12\r\nMaterialManager.damageMod 0\r\n"
                                   "MaterialManager.createCell 1 0\r\nMaterialManager.damageMod 1\r\n"
                                   "MaterialManager.setEffectTemplate 0 e_splash\r\nMaterialManager.setSoundTemplate 0 S_Splash\r\n";
+    CHECK(saysDoNotEdit("rem ****\r\nrem ===!!! DO NOT EDIT !!!===\r\n\r\nMaterial.active 1\r\n") && !saysDoNotEdit(cellsText)
+          && !saysDoNotEdit("rem made by hand\r\nMaterial.active 1\r\nrem DO NOT EDIT\r\n") && !saysDoNotEdit(""));
     MaterialCellFile cells;
     cells.parse(cellsText);
     CHECK(cells.render() == cellsText && cells.cells().size() == 3 && cells.cells()[1] == std::make_pair(0, 12)

@@ -130,6 +130,9 @@ private:
     std::map<std::pair<int, int>, size_t> m_byPair;
 };
 
+// Whether the comment lines the file starts with say DO NOT EDIT: another program makes the file and would replace an edit.
+bool saysDoNotEdit(const std::string& text);
+
 } // namespace bf2editor
 
 #endif // BF2EDITOR_FRAMEWORK_MATERIALFILES_H

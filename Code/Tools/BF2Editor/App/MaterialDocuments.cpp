@@ -102,6 +102,15 @@ void MaterialDocuments::planSave(SavePart& part)
     std::string written;
     const std::string defineText = m_defineFile.render();
     const std::string cellText = m_cellFile.render();
+    const File* const files[2] = { defineText != m_define.savedText ? &m_define : 0,
+                                           cellText != m_cells.savedText ? &m_cells : 0 };
+    for (int i = 0; i < 2; ++i)
+        if (files[i] && saysDoNotEdit(files[i]->savedText))
+        {
+            part.refuse("material files NOT saved: " + files[i]->writePath + " says DO NOT EDIT: another program makes it, "
+                        "and would take the change away again");
+            return;
+        }
     if (defineText != m_define.savedText)
     {
         part.add(m_define.writePath, defineText);
