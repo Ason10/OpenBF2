@@ -432,20 +432,9 @@ void* RoadCompiled::destroy(unsigned int flags)
 
 void RoadCompiled::updateChunkVisibility(const Frustum* frustum)
 {
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    // [CHOSEN, not recovered] editor-only region (agents.md, Editor): over the editor's TerrainEditable,
-    // which never builds a culler (Geom/TerrainEditable.cpp, region 2), no compiled road is visible - the walk
-    // below reads the culler's view distance unguarded, as shipped. The retail editor drew road editables there,
-    // not compiled roads.
-    if (!terrain()->m_culler)
-    {
-        m_anyChunkVisible = 0;
-        return;
-    }
-#endif
     if (m_versionMajor >= 1 && m_versionMinor >= 4)
     {
-        const float maxDistance = static_cast<float>(terrain()->m_culler->param18)
+        const float maxDistance = static_cast<float>(roadCullerValues(terrain()->m_culler)->param18)
                                 * roadCompiledRendererViewDistanceScale();
         m_anyChunkVisible = 0;
         for (unsigned int i = 0; i < m_chunkCount; ++i)

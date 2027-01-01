@@ -268,6 +268,9 @@ void ClassicLayout::renderMenu()
     if (item("Toggle Draw Splines", "", s && s->splinesShown(), s != 0))
         s->setSplinesShown(!s->splinesShown());
     part("Toggle Draw Roads", "renderer.drawRoads");
+    const bool finished = s && s->hasFinishedRoads();
+    if (item("Toggle Draw Roads Without Spline", "", finished && s->finishedRoadsShown(), finished))
+        s->showFinishedRoads(!s->finishedRoadsShown());
     ImGui::Separator();
     part("Toggle Draw Bundle Meshes", "renderer.drawBundledMeshes");
     part("Toggle Draw Static Meshes", "renderer.drawStaticMeshes");

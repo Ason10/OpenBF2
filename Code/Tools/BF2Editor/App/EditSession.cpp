@@ -775,8 +775,7 @@ std::vector<EditSession::PickHit> EditSession::hitsUnder(float x, float y, std::
             continue;
         PickHit hit = { it->first, 0.0f, std::string() };
         const VisibleShapes::Answer answer = m_shapes.meets(it->second, origin, direction, reach, hit.distance);
-        // A road is chosen by its spline, with the road tool.
-        if (answer == VisibleShapes::Answer::NothingShown && !VisibleShapes::isRoad(it->second))
+        if (answer == VisibleShapes::Answer::NothingShown)
             unseen.insert(it->second);
         if (answer != VisibleShapes::Answer::Hit)
             continue;
@@ -1137,6 +1136,11 @@ bool EditSession::selectObject(unsigned id, bool add, std::string& error)
         char text[64];
         std::snprintf(text, sizeof(text), "no object #%u in the level", id);
         error = text;
+        return false;
+    }
+    if (VisibleShapes::isRoad(object(id)))
+    {
+        error = "a finished road is not selected: no file the editor writes holds it";
         return false;
     }
     if (add)
@@ -4622,6 +4626,8 @@ bool EditSession::canPick(IObject* root) const
         return false;
     if (m_preview && root->getObjectId() == m_preview)
         return false;                               // the template preview is the viewer's, not the level's
+    if (VisibleShapes::isRoad(root))
+        return false;                               // a road is chosen by its spline, a finished one not at all
     if (isLayerLocked(static_cast<int>(root->getLayer())))
         return false;
     const dice::hfe::world::IObjectTemplate* objectTemplate = root->getTemplate();

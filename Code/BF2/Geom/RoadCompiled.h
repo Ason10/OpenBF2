@@ -25,6 +25,8 @@ class Frustum;
 
 namespace geom {
 
+class TerrainCuller;
+
 
 // Per-chunk visibility bits using the shared VC7.1 vector<bool> layout.
 
@@ -125,6 +127,15 @@ void roadCompiledRendererAdd(RoadCompiled* road);
 // RoadCompiledRenderer.cpp - the singleton's +0x8C view-distance scale (1.3f), which the per-chunk
 // visibility reads straight off g_RoadCompiledRenderer (0x1015AEA3).
 float roadCompiledRendererViewDistanceScale();
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] editor-only region (agents.md, Editor): the values of `culler`, and over the editor's
+// TerrainEditable, which has none (Geom/TerrainEditable.cpp, region 2), those a game terrain's culler starts with. So a
+// compiled road shows and fades there as in the game. The retail editor drew road editables only.
+const TerrainCuller* roadCullerValues(const TerrainCuller* culler);
+#else
+inline const TerrainCuller* roadCullerValues(const TerrainCuller* culler) { return culler; }
+#endif
 
 } // namespace geom
 } // namespace hfe

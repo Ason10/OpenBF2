@@ -1317,7 +1317,7 @@ bool EditableTerrain::stageMaterials(RoadNetwork& roads, dice::hfe::world::IHeig
     // Around a compiled road that is not editable, a square whose material is not its layer's may be the road's.
     std::vector<char> besideRoad(squares.size(), 0);
     const float cell = m_editable->getPrimaryWorldScale().x;
-    for (const RoadArea& area : roads.undrawnRoadAreas(levelPath))
+    for (const RoadArea& area : roads.finishedRoadAreas(levelPath))
         markSquares(besideRoad, sizeX, sizeZ, cell, area.x, area.z, area.radius + cell);
 
     m_savedMaterials = held;
@@ -1512,7 +1512,7 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
         result = "the colormaps' base name " + colormapBase + " lies outside " + levelPath + ": they are not this level's";
         return false;
     }
-    const std::vector<RoadArea> undrawn = roads.undrawnRoadAreas(levelPath);
+    const std::vector<RoadArea> finished = roads.finishedRoadAreas(levelPath);
     const auto patchName = [](const std::pair<int, int>& patch) {
         char name[16];
         std::snprintf(name, sizeof(name), "%02ix%02i", patch.first, patch.second);
@@ -1526,8 +1526,8 @@ bool EditableTerrain::compileColormaps(RoadNetwork& roads, bool every,
         if (x < 0 || z < 0 || x >= patches || z >= patches)
             continue;
         bool drawable = true;
-        for (size_t a = 0; a < undrawn.size() && drawable; ++a)
-            drawable = !touches(undrawn[a], *it);
+        for (size_t a = 0; a < finished.size() && drawable; ++a)
+            drawable = !touches(finished[a], *it);
         if (drawable)
             drawn.push_back(std::make_pair(x, z));
         else if (m_colorPainted.count(*it))

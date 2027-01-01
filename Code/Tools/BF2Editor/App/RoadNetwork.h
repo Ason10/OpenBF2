@@ -96,8 +96,10 @@ public:
     bool ghost(const std::string& name) const;
     // Runs `draw` with every road built final, as the game shows them; the ghosts are ghosts again afterwards.
     void drawFinal(const std::function<void()>& draw);
-    // The ground under the compiled roads of the level that have no editable road: the editor does not draw them.
-    std::vector<RoadArea> undrawnRoadAreas(const std::string& levelPath) const;
+    // The level's compiled roads, as its CompiledRoads.con has them: those an editable road stands for, or the others.
+    std::vector<CompiledRoadBlock> compiledRoads(const std::string& levelPath, bool editable) const;
+    // The ground under the compiled roads of the level that have no editable road.
+    std::vector<RoadArea> finishedRoadAreas(const std::string& levelPath) const;
     // The ground under the roads changed since the open or the last save, where they were and where they are.
     std::vector<RoadArea> changedRoadAreas() const;
     // The roads with ground under them that passes `test`, sampled every metre.

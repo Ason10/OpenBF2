@@ -1062,6 +1062,11 @@ public:
     // (+saveRoadAndClose) compiles every editable road even unchanged; a level without any saves nothing.
     bool openRoads(const std::string& levelName, std::string& report);
     RoadNetwork& roads() { return m_roads; }
+    // The level's finished game roads that have no editable road: shown as in the game, never selected or written. The
+    // finished road an editable one stands for stays hidden.
+    bool hasFinishedRoads() const { return !m_finishedRoads.empty(); }
+    bool finishedRoadsShown() const { return m_finishedRoadsShown; }
+    void showFinishedRoads(bool shown);
     bool roadCommand(const std::string& object, const std::string& method, const std::vector<std::string>& args,
                      std::string& result);
     // The roads, saved together with `ground` (the part that holds the ground under them) or not at all.
@@ -1378,6 +1383,7 @@ private:
     void recount();
     // Clears or restores the draw flag so exactly the hidden layers' root objects are hidden.
     void syncVisibility();
+    void findFinishedRoads(const std::string& levelPath);
     // Everything pick() can take under a pixel, in the order repeated clicks take it. `ground` says what the ray met
     // when that is nothing.
     struct PickHit
@@ -1705,6 +1711,8 @@ private:
     int                           m_activeSplinePoint = -1;
     std::vector<int>              m_activeSplinePoints;
     bool                          m_splinesShown = true;
+    std::vector<unsigned>         m_finishedRoads;          // object ids
+    bool                          m_finishedRoadsShown = true;
     int                           m_copiedSpline = -1;            // EditorRoad.splineCopy's spline
     float                         m_splinePasteOffset = 1.0f;     // the next paste's sideways offset in metres
     int                           m_markedSpline = -1;            // EditorRoad.splineMark's spline and point

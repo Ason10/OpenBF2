@@ -40,6 +40,9 @@ extern IBase* g_Renderer;           // dword_1023D098 - BF2Render.cpp
 namespace geom {
 
 extern IBase* g_RoadCompiledRenderer;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+extern LightManager* g_LightManager;
+#endif
 
 // StaticMesh.cpp - sub_1008DD80: a Vec3 and a w packed into a shared static Vec4, its address back.
 const float* staticMeshPackVec4(const float v[3], float w);
@@ -501,6 +504,23 @@ void RoadCompiledRenderer::onRenderPathNotification()
         return;
     }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] editor-only region (agents.md, Editor): the shader takes the ground's light from the target that
+    // a game terrain fills (Terrain::draw). The editor's TerrainEditable leaves the mask of RoadEditableRenderer there. So
+    // a compiled road gets the level's light as on open ground, without shadows: the sky's
+    // colour, and in alpha the sun by its height, which is what the levels' lightmaps hold for flat ground in the sun.
+    if (terrain() && !terrain()->m_culler)
+    {
+        Vec3 sky;
+        terrain()->getGIColorRaw(&sky);
+        const float height = -g_LightManager->getSunDirection().y;
+        const float sun = height < 0.0f ? 0.0f : height > 1.0f ? 1.0f : height;
+        lightManagerSetRenderTargetTexture(0, dx9rend::rendererGetHemiScratchTexture());
+        dx9rend::stateManagerClear(1u, D3DCOLOR_COLORVALUE(sky.x, sky.y, sky.z, sun), 0.0f, 0u);
+        lightManagerSetRenderTargetTexture(0, 0);
+    }
+#endif
+
     if (m_renderPath == 3)
     {
         m_paramTexLayer2->setValue(dx9rend::rendererGetHemiScratchTexture(), 0);
@@ -545,16 +565,6 @@ void RoadCompiledRenderer::drawAll()
     m_terrain = terrain();                                                                   // +0x9C
     if (!g_Terrain)
         return;
-#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-    // [CHOSEN, not recovered] editor-only region (agents.md, Editor): the editor's TerrainEditable has no
-    // culler (Geom/TerrainEditable.cpp, region 2), whose view distance this walk and updateFrameConstants read
-    // unguarded, as shipped; no compiled road is drawn over it (RoadCompiled::updateChunkVisibility queues none).
-    if (!m_terrain->m_culler)
-    {
-        m_roads.clear();
-        return;
-    }
-#endif
 
     dx9rend::stateManagerPush();
     dx9rend::effectBegin(m_effect);
@@ -574,7 +584,7 @@ void RoadCompiledRenderer::drawAll()
         const float dy = road->m_origin.y - camera.y;
         const float dz = road->m_origin.z - camera.z;
         const float distance = std::sqrt((dz * dz + dy * dy) + dx * dx);
-        const float limit = static_cast<float>(m_terrain->m_culler->param18) * m_viewDistanceScale
+        const float limit = static_cast<float>(roadCullerValues(m_terrain->m_culler)->param18) * m_viewDistanceScale
                           + road->m_radius;
         if (limit < distance)
             continue;
@@ -631,7 +641,7 @@ void RoadCompiledRenderer::updateFrameConstants()
         m_heightmapCluster = ::dice::hfe::classManager->getSingleton(
             ::renddx9abi::HostString("HeightmapCluster"));                                 // +0x48
 
-    const TerrainCuller* const culler = m_terrain->m_culler;
+    const TerrainCuller* const culler = roadCullerValues(m_terrain->m_culler);
     const float viewDistance = static_cast<float>(culler->param18) * m_viewDistanceScale;
     const float fadeStart = viewDistance * culler->lodFactor20;
     const float scale = 1.0f / (viewDistance - fadeStart);
@@ -708,6 +718,15 @@ void roadCompiledRendererAdd(RoadCompiled* road)
 {
     static_cast<RoadCompiledRenderer*>(static_cast<void*>(g_RoadCompiledRenderer))->add(road);
 }
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+const TerrainCuller* roadCullerValues(const TerrainCuller* culler)
+{
+    // Never destroyed: a culler's destructor needs its terrain.
+    static const TerrainCuller* const start = new TerrainCuller();
+    return culler ? culler : start;
+}
+#endif
 
 // RoadCompiled::updateChunkVisibility's `mov edx, g_RoadCompiledRenderer; fmul [edx+8Ch]` (0x1015AEA3).
 float roadCompiledRendererViewDistanceScale()

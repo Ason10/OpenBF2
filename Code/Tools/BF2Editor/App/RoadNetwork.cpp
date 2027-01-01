@@ -1362,24 +1362,33 @@ void RoadNetwork::drawFinal(const std::function<void()>& draw)
         ghosts[g]->setGhost(true);
 }
 
-std::vector<RoadArea> RoadNetwork::undrawnRoadAreas(const std::string& levelPath) const
+std::vector<CompiledRoadBlock> RoadNetwork::compiledRoads(const std::string& levelPath, bool editable) const
 {
-    std::vector<RoadArea> areas;
+    std::vector<CompiledRoadBlock> roads;
     std::string text;
     if (!readEngineFile(levelPath + "CompiledRoads.con", text))
-        return areas;
-    const CompiledRoadsFile file = parseCompiledRoads(text);
-    for (size_t b = 0; b < file.blocks.size(); ++b)
+        return roads;
+    for (const CompiledRoadBlock& block : parseCompiledRoads(text).blocks)
     {
-        const std::string& mesh = file.blocks[b].mesh;
-        bool editable = mesh.empty();
-        for (std::set<std::string, NoCase>::const_iterator it = m_loadedRoads.begin(); it != m_loadedRoads.end() && !editable; ++it)
-            editable = compiledMeshIsRoad(mesh, *it);
-        std::string data, error;
-        if (editable)
+        if (block.mesh.empty())
             continue;
-        if (!readEngineFile(mesh, data) || !readRoadMeshAreas(data, areas, error))
-            logLine(LogLevel::Warning, "roads: %s could not be read: %s", mesh.c_str(), error.c_str());
+        const bool replaced = std::any_of(m_loadedRoads.begin(), m_loadedRoads.end(), [&](const std::string& name) {
+            return compiledMeshIsRoad(block.mesh, name);
+        });
+        if (replaced == editable)
+            roads.push_back(block);
+    }
+    return roads;
+}
+
+std::vector<RoadArea> RoadNetwork::finishedRoadAreas(const std::string& levelPath) const
+{
+    std::vector<RoadArea> areas;
+    for (const CompiledRoadBlock& road : compiledRoads(levelPath, false))
+    {
+        std::string data, error;
+        if (!readEngineFile(road.mesh, data) || !readRoadMeshAreas(data, areas, error))
+            logLine(LogLevel::Warning, "roads: %s could not be read: %s", road.mesh.c_str(), error.c_str());
     }
     return areas;
 }

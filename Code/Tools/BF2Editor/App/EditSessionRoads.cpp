@@ -6,17 +6,20 @@
 
 #include "App/LevelDocument.h"
 #include "App/LooseContent.h"
+#include "App/VisibleShapes.h"
 #include "Framework/EditorLog.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/SourceControl.h"
 
 #include "Core/SettingsRepostitory.h"
 #include "IO/File/FileManager.h"
+#include "Scene/Object/ObjectManager.h"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -164,7 +167,62 @@ bool EditSession::openRoads(const std::string& levelName, std::string& report)
     const std::string levelPath =
         (dice::hfe::settings ? dice::hfe::settings->stringGet("GSLevelDirectory", "Levels/") : std::string("Levels/"))
         + levelName + "/";
-    return m_roads.open(levelName, levelPath, report);
+    const bool opened = m_roads.open(levelName, levelPath, report);
+    findFinishedRoads(levelPath);
+    return opened;
+}
+
+void EditSession::findFinishedRoads(const std::string& levelPath)
+{
+    m_finishedRoads.clear();
+    m_finishedRoadsShown = true;
+    if (!dice::hfe::world::objectManager)
+        return;
+    // Where the roads stand that an editable road is drawn for.
+    std::vector<dice::hfe::Vec3> replaced;
+    for (const CompiledRoadBlock& road : m_roads.compiledRoads(levelPath, true))
+        for (const std::string& line : road.lines)
+        {
+            int skipped = 0;
+            float at[3];
+            for (const ConsoleRow& row : consoleRows(line, std::string(), skipped))
+                if (_stricmp(row.method.c_str(), "absolutePosition") == 0 && !row.args.empty() && parseVec3(row.args[0], at))
+                    replaced.push_back(dice::hfe::Vec3{ at[0], at[1], at[2] });
+        }
+    for (const auto& root : dice::hfe::world::objectManager->getAllObjectsFromGrid())
+    {
+        dice::hfe::world::IObject* const object = root.second;
+        if (!object || !VisibleShapes::isRoad(object))
+            continue;
+        const dice::hfe::Vec3& at = object->getAbsolutePosition();
+        const bool stoodFor = std::any_of(replaced.begin(), replaced.end(), [&](const dice::hfe::Vec3& place) {
+            return std::fabs(at.x - place.x) < 0.01f && std::fabs(at.y - place.y) < 0.01f && std::fabs(at.z - place.z) < 0.01f;
+        });
+        if (stoodFor)
+            object->updateFlags(0, dice::hfe::world::IObject::OFIsVisible);
+        else
+            m_finishedRoads.push_back(root.first);
+    }
+    if (!m_finishedRoads.empty())
+        logLine(LogLevel::Info, "roads: %u finished roads without a spline, shown but not editable",
+                static_cast<unsigned>(m_finishedRoads.size()));
+}
+
+void EditSession::showFinishedRoads(bool shown)
+{
+    m_finishedRoadsShown = shown;
+    for (unsigned id : m_finishedRoads)
+    {
+        dice::hfe::world::IObject* const road = object(id);
+        if (!road)
+            continue;
+        if (shown)
+            road->updateFlags(dice::hfe::world::IObject::OFIsVisible, 0);
+        else
+            road->updateFlags(0, dice::hfe::world::IObject::OFIsVisible);
+        m_hiddenByEditor.erase(id);
+    }
+    syncVisibility();       // a hidden layer's roads stay hidden
 }
 
 bool EditSession::roadCommand(const std::string& object, const std::string& method, const std::vector<std::string>& args,
