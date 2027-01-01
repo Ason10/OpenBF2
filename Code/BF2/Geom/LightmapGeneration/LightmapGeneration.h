@@ -342,6 +342,8 @@ static_assert(sizeof(LightmapGeneration) == 0x14C, "the creator allocates 0x14C 
 // Drops the list of objects that block light: the next trace makes it again from the level as it is then. To be called
 // before an object of the last trace is destroyed.
 void forgetLightBlockers();
+// The object blocks light until the next forgetLightBlockers, but traceAllObjects makes no lightmap for it.
+void addLightBlockerOnly(unsigned int object);
 #endif
 
 // The singleton the creator makes; the terrain sampler's lightmap writer reads its format.

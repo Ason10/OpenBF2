@@ -1105,6 +1105,10 @@ public:
     bool traceTerrainLightmaps(int quality, bool primary, bool surrounding, bool nearest, bool resume,
                                const std::string& levelDir, const std::string& levelPath, std::string& result);
     bool traceObjectLightmaps(int quality, bool selectedOnly, std::string& result);
+    // The overgrowth's plants with collision as objects, which block light in a trace and get no lightmap themselves. The
+    // level's script has them, or after a change of the overgrowth the grown plants. False with `error` when they cannot
+    // be made.
+    bool placeLightBlockers(std::vector<unsigned>& ids, std::string& error);
     // Roads and splines (App/EditSessionRoads.cpp, App/RoadNetwork.h): opened once the level loaded; the retail rows
     // (`object` SplineManager, Road, RoadTemplate or RoadTemplateTexture) and the editor's own (`object` EditorRoad:
     // docs/editor-console.md), whose edits are undoable; saved with the level when they changed. The batch part

@@ -44,14 +44,21 @@ std::string engineLine(const std::string& line)
     return answer.substr(begin, answer.find_last_not_of(" \t\r\n") - begin + 1);
 }
 
-// A trace's light blockers: listed anew for each, as objects change between two traces.
+// A trace's light blockers: listed anew for each, as objects change between two traces, and the objects made for it taken
+// out again at its end.
 struct LightBlockers
 {
-    LightBlockers() { forget(); }
-    ~LightBlockers() { forget(); }
+    LightBlockers(EditorLevel& level, const std::vector<unsigned>& made) : m_level(level), m_made(made) { forget(); }
+    ~LightBlockers()
+    {
+        forget();
+        m_level.removeObjects(m_made);
+    }
 
 private:
     static void forget() { runConsoleLine("lightmapGeneration.forgetBlockers"); }
+    EditorLevel& m_level;
+    const std::vector<unsigned>& m_made;
 };
 
 bool fileThere(const std::string& path)
@@ -287,7 +294,13 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
             return false;
         }
     }
-    const LightBlockers blockers;
+    std::vector<unsigned> plants;
+    const LightBlockers blockers(m_level, plants);
+    if (!placeLightBlockers(plants, result))
+    {
+        result = "lightmaps NOT generated: " + result;
+        return false;
+    }
     std::string summary;
     if (terrain && !traceTerrainLightmaps(quality, primary, surrounding, nearest, resume, levelDir, levelPath, summary))
     {
@@ -306,6 +319,28 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
     }
     result = summary + " (written now: not an undoable edit)";
     logLine(LogLevel::Info, "lighting: %s", result.c_str());
+    return true;
+}
+
+bool EditSession::placeLightBlockers(std::vector<unsigned>& ids, std::string& error)
+{
+    std::string script;
+    if (overgrowthChanged())
+    {
+        std::vector<std::pair<std::string, std::string> > files;
+        if (!m_editableTerrain.saveOvergrowth(files, error))
+            return false;
+        for (size_t i = 0; i < files.size(); ++i)
+            if (files[i].second.find("OvergrowthCollision.con") != std::string::npos
+                && !ObjectLibrary::readTextFile(files[i].first, script, error))
+                return false;
+    }
+    else
+        script = m_level.overgrowthCollision();
+    ids = m_level.placeObjects(script);
+    for (size_t i = 0; i < ids.size(); ++i)
+        runConsoleLine("lightmapGeneration.blockerOnly " + std::to_string(ids[i]));
+    logLine(LogLevel::Info, "lighting: %u plants of the overgrowth block light in this trace", static_cast<unsigned>(ids.size()));
     return true;
 }
 

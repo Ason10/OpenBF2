@@ -651,7 +651,8 @@ EditorLighting.lightmaps <quality 0..3> <parts> <-|nearest|resume|nearest+resume
                 then packed again (StaticMeshRenderer.loadAllLightMapFilesDLL: LightmapAtlas.tai and its
                 pages, into Lightmaps/Objects/) and the traced single lightmaps go into
                 Editor/Lightmaps/Objects/. Pages of the old atlas the new index no longer names are
-                reported. Resume keeps Logs/LightmapGeneration.log. Needs the editor's renderer, which
+                reported. The overgrowth's plants with collision block light but get no lightmap; roads and
+                water objects let it through. Resume keeps Logs/LightmapGeneration.log. Needs the editor's renderer, which
                 binds the 2006 editor's lightmapGeneration object and terrain.drawPrimaryLightmaps /
                 drawSurroundingLightmaps. Written at once, not undoable)
 

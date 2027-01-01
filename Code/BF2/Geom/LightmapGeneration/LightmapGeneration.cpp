@@ -60,6 +60,7 @@
 #include <cstring>
 #include <map>
 #include <new>
+#include <set>
 
 // The D3DX sphere factory (d3dx9_25 exports undecorated names, XpLightManager.cpp's bridge).
 extern "C" HRESULT WINAPI D3DXCreateSphere(
@@ -112,6 +113,9 @@ namespace {
 
 // Raised when the progress callback answers false; every trace clears it.
 bool g_traceAborted = false;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+std::set<unsigned int> g_blockersOnly;
+#endif
 // The object being traced by traceAllObjects and the count it shows; the single-object traces
 // clear the count.
 int  g_traceObjectIndex = 0;
@@ -1178,8 +1182,11 @@ void createLightmapGenerationSingleton()
 }
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void addLightBlockerOnly(unsigned int object) { g_blockersOnly.insert(object); }
+
 void forgetLightBlockers()
 {
+    g_blockersOnly.clear();
     LightmapGeneration* const generator = g_LightmapGeneration;
     if (!generator || !generator->m_occluderTree)
         return;
@@ -1821,6 +1828,13 @@ bool LightmapGeneration::traceAllObjects()
             it = objects.erase(it);
             continue;
         }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        if (g_blockersOnly.count(it->first))
+        {
+            it = objects.erase(it);
+            continue;
+        }
+#endif
         IBase* const geometry =
             static_cast<IBase*>(world::object_detail::LayoutAccess::geometry(record.object));
         if (!geometry || !geometry->queryInterface(kIIDLightSampleable))

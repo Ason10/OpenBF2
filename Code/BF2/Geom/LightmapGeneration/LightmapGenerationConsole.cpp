@@ -117,6 +117,8 @@ BF2_CONSOLE_PROPERTY(sampleOffset, float, generator(), setSampleOffset, getSampl
                      kLightmapGenerationConsoleTag)
 BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(forgetBlockers, forgetLightBlockers, generatorExists(),
                                    kLightmapGenerationConsoleTag)
+BF2_CONSOLE_METHOD_1_STATIC_ACTIVE(blockerOnly, addLightBlockerOnly, generatorExists(), uint,
+                                   kLightmapGenerationConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(traceTerrain, consoleTraceTerrain, bool, generatorExists(),
                                 kLightmapGenerationConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(traceAllObjects, consoleTraceAllObjects, bool, generatorExists(),

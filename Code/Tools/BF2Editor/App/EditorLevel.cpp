@@ -751,6 +751,56 @@ int EditorLevel::runObjectLines(const std::vector<std::string>& lines, std::stri
     return run.made;
 }
 
+std::vector<unsigned> EditorLevel::placeObjects(const std::string& script)
+{
+    std::vector<unsigned> made;
+    if (!m_open || !io::mainConsole || !world::objectManager)
+        return made;
+    std::vector<std::string> lines;
+    for (size_t start = 0; start < script.size();)
+    {
+        const size_t end = std::min(script.find('\n', start), script.size());
+        const std::string line = trimmedLower(script.substr(start, end - start));
+        if (!line.empty() && line.compare(0, 3, "rem") != 0)
+            lines.push_back(line);
+        start = end + 1;
+    }
+    world::IObject* const active = world::objectManager->getActiveObject();
+    const std::map<unsigned int, world::IObject*> before = world::objectManager->getAllObjectsFromGrid();
+    runEngineLines(lines);
+    const std::map<unsigned int, world::IObject*>& now = world::objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, world::IObject*>::const_iterator it = now.begin(); it != now.end(); ++it)
+        if (!before.count(it->first))
+            made.push_back(it->first);
+    world::objectManager->setActiveObject(active);
+    return made;
+}
+
+std::string EditorLevel::overgrowthCollision() const
+{
+    std::string text;
+    if (m_open)
+        readEngineText("Levels/" + m_name + "/Overgrowth/OvergrowthCollision.con", text);
+    return text;
+}
+
+void EditorLevel::removeObjects(const std::vector<unsigned>& ids)
+{
+    if (ids.empty() || !world::objectManager)
+        return;
+    const std::map<unsigned int, world::IObject*>& objects = world::objectManager->getAllObjectsFromGrid();
+    std::vector<world::IObject*> doomed;
+    for (size_t i = 0; i < ids.size(); ++i)
+    {
+        const std::map<unsigned int, world::IObject*>::const_iterator it = objects.find(ids[i]);
+        if (it != objects.end() && it->second)
+            doomed.push_back(it->second);
+    }
+    for (size_t i = 0; i < doomed.size(); ++i)
+        doomed[i]->forceDestroy();
+    world::objectManager->destroyObjects();
+}
+
 void EditorLevel::holdUntilClosed(IBase* object)
 {
     object->addRef();
