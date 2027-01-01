@@ -823,6 +823,16 @@ void checkLevelObjectFileProperties()
     CHECK(fresh.render() == "rem *** c ***\r\nObject.create c\r\nObject.absolutePosition 0.000/5.000/0.000\r\n"
                             "Object.layer 1\r\nObject.group 2\r\nObject.disableChildren 1\r\n"
                             "Object.setLightSourceMask 0\r\n\r\n");
+
+    // One the game has no use for stands in an editor block of its own.
+    LevelObjectFile own;
+    own.parse("");
+    ObjectPlacement d;
+    d.templateName = "d";
+    d.editorOnly = true;
+    own.appendRecord(d);
+    CHECK(own.render() == "if v_arg1 == BF2Editor\r\nrem *** d ***\r\nObject.create d\r\n"
+                          "Object.absolutePosition 0.000/0.000/0.000\r\nendIf\r\n\r\n");
 }
 
 // Template blocks (phase C): found by name, their lines keyed (indexed properties by their index),

@@ -7,6 +7,9 @@
 #include "../../RendDX9Abi/Vc71Vector.h"
 #include "../../RendDX9Abi/Frontier.h"
 #include "EnvMapSystem/EnvMapManager.h"
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+#include "EnvMapSystem/EnvMapObject.h"
+#endif
 #if BF2_PLUGIN_ABI_NATIVE
 #include "../Core/ConsoleObjectMacro.h"
 #include "../Core/ConsoleObjects.h"
@@ -120,6 +123,30 @@ void consoleSaveEnvMaps()
     envMapManager()->save();
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The editor lists the level's objects here before a capture: each gets one cube, in this order.
+void consoleAddEnvMap(const std::string& name, const Vec3& position)
+{
+    EnvMapObjectTemplate* const objectTemplate =
+        envMapManager()->getTemplate(vc71::string(name.c_str(), static_cast<unsigned int>(name.size())));
+    Mat4 transform = {};
+    transform.m[12] = position.x;
+    transform.m[13] = position.y;
+    transform.m[14] = position.z;
+    envMapManager()->createObject(objectTemplate)->update(transform, objectTemplate, 0);
+}
+
+// The list emptied again. The captured cubes stay in use.
+void consoleForgetEnvMaps()
+{
+    EnvMapManager* const manager = envMapManager();
+    for (EnvMapObject** item = reinterpret_cast<EnvMapObject**>(manager->m_objects.first);
+         item != reinterpret_cast<EnvMapObject**>(manager->m_objects.last); ++item)
+        manager->queueRemoval(*item);
+    manager->flushRemovals();
+}
+#endif
+
 bool consoleGetPerPixelEnvironmentMapping()
 {
     return envMapManager()->getPerPixelEnabled();
@@ -138,6 +165,12 @@ BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(generateEnvMaps, consoleGenerateEnvMaps, g_En
                                    kEnvMapManagerConsoleTag)
 BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(save, consoleSaveEnvMaps, g_EnvMapManager != 0,
                                    kEnvMapManagerConsoleTag)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+BF2_CONSOLE_METHOD_2_STATIC_ACTIVE(addEnvMap, consoleAddEnvMap, g_EnvMapManager != 0, std::string, Vec3,
+                                   kEnvMapManagerConsoleTag)
+BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(forgetEnvMaps, consoleForgetEnvMaps, g_EnvMapManager != 0,
+                                   kEnvMapManagerConsoleTag)
+#endif
 BF2_CONSOLE_PROPERTY_FN(perPixelEnvironmentMappingEnabled, bool, g_EnvMapManager != 0,
                         consoleGetPerPixelEnvironmentMapping(),
                         consoleSetPerPixelEnvironmentMapping, kEnvMapManagerConsoleTag)

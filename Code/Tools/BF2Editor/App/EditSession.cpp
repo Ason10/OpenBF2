@@ -461,6 +461,8 @@ EditSession::MarkerKind EditSession::markerKind(IObject* object) const
         kind = MarkerTrigger;
     else if (_stricmp(name.c_str(), "AmbientEffectArea") == 0)
         kind = MarkerEffectArea;
+    else if (_stricmp(name.c_str(), "EnvMap") == 0)
+        kind = MarkerEnvMap;
     m_markerClasses[classId] = kind;
     return kind;
 }
@@ -474,6 +476,7 @@ const char* EditSession::markerName(MarkerKind kind)
     case MarkerControlPoint: return "control point";
     case MarkerTrigger:      return "trigger";
     case MarkerEffectArea:   return "effect area";
+    case MarkerEnvMap:       return "reflection";
     default:                 return "";
     }
 }
@@ -1992,6 +1995,7 @@ bool EditSession::createObjectOn(const std::string& templateName, const Vec3& po
     placement.rotation[2] = yawPitchRoll.z;
     placement.layer = layer;
     placement.hasLayer = true;
+    placement.editorOnly = markerKind(made) == MarkerEnvMap;
     m_document->addRecord(0, id, placement);
 
     // Made already (its id was needed for the undo), so the history records it as done.
@@ -2057,6 +2061,7 @@ bool EditSession::recreateObject(unsigned originalId, const std::string& templat
         }
         ObjectPlacement placement = placementFor(templateName, transform, layer);
         setGameplayFlags(className, placement);
+        placement.editorOnly = markerKind(object(id)) == MarkerEnvMap;
         m_document->addRecord(file, id, placement);
     }
     m_selection.set(id);
@@ -4372,6 +4377,7 @@ bool EditSession::makeObjects(const std::vector<NewObject>& objects, std::vector
             placement.lightSourceMask = p.lightSourceMask;
             placement.hasLightSourceMask = objects[i].hasLightSourceMask;
         }
+        placement.editorOnly = markerKind(object(id)) == MarkerEnvMap;
         m_document->addRecord(0, id, placement);
         made.push_back(id);
     }

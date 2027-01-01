@@ -206,6 +206,7 @@ ObjectPlacement::ObjectPlacement()
     , hasControlPointId(false)
     , hostOnly(false)
     , omitZeroRotation(false)
+    , editorOnly(false)
 {
     for (int i = 0; i < 3; ++i)
         position[i] = rotation[i] = 0.0f;
@@ -1773,6 +1774,8 @@ void LevelObjectFile::renderNewRecord(const Record& record, const std::string& i
     // defines the template, else StaticObjects.con's "rem * <template> *"; none where they have none
     // (the ambient sounds' records).
     const TemplateBlock* block = templateBlock(p.templateName);
+    if (p.editorOnly)
+        appendLine(out, indent + "if v_arg1 == " + kEditorWord, m_crlf);
     if (banner)
         appendLine(out, indent + (block ? "rem [" + block->className + ": " + p.templateName + "]"
                                         : "rem *** " + p.templateName + " ***"), m_crlf);
@@ -1791,6 +1794,8 @@ void LevelObjectFile::renderNewRecord(const Record& record, const std::string& i
         if (!text.empty())
             appendLine(out, indent + text, m_crlf);
     }
+    if (p.editorOnly)
+        appendLine(out, indent + "endIf", m_crlf);
     out += m_crlf ? "\r\n" : "\n";
 }
 

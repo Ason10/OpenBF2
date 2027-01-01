@@ -153,6 +153,13 @@ SessionPanels::SessionPanels()
     m_newSoundName[0] = m_newSoundFile[0] = 0;
 }
 
+void SessionPanels::generateEnvMaps(EditSession& session)
+{
+    m_envMapQuestion = session.envMapQuestion();
+    if (m_envMapQuestion.empty())
+        session.runCommand("EditorLighting.envMaps", "lighting");
+}
+
 void SessionPanels::draw(EditSession& session)
 {
     if (m_showSelection)
@@ -206,6 +213,22 @@ void SessionPanels::draw(EditSession& session)
         ImGui::SameLine();
         if (ImGui::Button("No") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (!m_envMapQuestion.empty() && !ImGui::IsPopupOpen("Generate Envmaps"))
+        ImGui::OpenPopup("Generate Envmaps");
+    if (ImGui::BeginPopupModal("Generate Envmaps", 0, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted(m_envMapQuestion.c_str());
+        const bool make = ImGui::Button("Generate");
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || make || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        {
+            m_envMapQuestion.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        if (make)
+            session.runCommand("EditorLighting.envMaps", "lighting");
         ImGui::EndPopup();
     }
     // Edit > Snap all objects to the ground asks first, as retail did.

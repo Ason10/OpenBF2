@@ -948,7 +948,7 @@ void EditorShell::drawMenu()
         if (ImGui::MenuItem("Capture the minimap picture", 0, false, m_session != 0))
             m_session->runCommand("EditorLighting.minimap 512", "lighting");
         if (ImGui::MenuItem("Generate environment maps", 0, false, m_session != 0))
-            m_session->runCommand("EditorLighting.envMaps", "lighting");
+            m_panels.generateEnvMaps(*m_session);
         if (ImGui::MenuItem("Generate lightmaps...", 0, false, m_session != 0))
             openLightmaps();
         ImGui::Separator();

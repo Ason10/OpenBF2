@@ -451,6 +451,7 @@ void ViewportTools::drawMarkers(EditSession& session, const float viewProjection
         case EditSession::MarkerControlPoint: colour = IM_COL32(80, 150, 255, alpha); break;
         case EditSession::MarkerTrigger:      colour = IM_COL32(200, 110, 255, alpha); break;
         case EditSession::MarkerEffectArea:   colour = IM_COL32(60, 220, 220, alpha); break;
+        case EditSession::MarkerEnvMap:       colour = IM_COL32(170, 210, 255, alpha); break;
         default: break;
         }
         const bool selected = session.selection().contains(it->first);

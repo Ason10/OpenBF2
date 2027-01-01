@@ -39,6 +39,8 @@ struct ObjectPlacement
     // left out even where the file writes zeros (control points: the stock layers give them none).
     bool        hostOnly;
     bool        omitZeroRotation;
+    // For a new record only: in an editor block of its own, for an object the game has no use for.
+    bool        editorOnly;
     ObjectPlacement();
 };
 

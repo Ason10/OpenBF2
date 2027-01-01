@@ -5,6 +5,7 @@
 #include "App/EditorGame.h"
 #include "App/LooseContent.h"
 #include "App/ModObjects.h"
+#include "App/StagingFolder.h"
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/GameplayLayers.h"
@@ -219,6 +220,25 @@ BlockRun runEngineLines(const std::vector<std::string>& lines)
         }
     }
     return run;
+}
+
+// The objects of the editor itself, such as the one that marks where a reflection is wanted: each file of its object
+// folder defines the template it is named after.
+void loadEditorObjects()
+{
+    const std::string folder = "bf2editor/Content/Objects";
+    std::vector<std::string> files;
+    listFolderFiles(folder, "", files);
+    for (const std::string& file : files)
+    {
+        const size_t name = file.find_last_of("/\\") + 1, dot = file.rfind('.');
+        if (dot == std::string::npos || dot < name || trimmedLower(file.substr(dot)) != ".con"
+            || world::objectTemplateManager->getTemplate(file.substr(name, dot - name)))
+            continue;
+        const BlockRun run = runEngineLines(std::vector<std::string>(1, "run /" + folder + "/" + file));
+        if (run.complaints || !world::objectTemplateManager->getTemplate(file.substr(name, dot - name)))
+            logLine(LogLevel::Warning, "level: the editor's object %s is not loaded: %s", file.c_str(), run.firstComplaint.c_str());
+    }
 }
 
 // One object of an overgrowth collision script as Overgrowth.save writes it: `Object.create <template>`, then
@@ -659,7 +679,9 @@ bool EditorLevel::loadEditorContent(int& made)
     struct Source { std::string file; const char* argument; } sources[] = {
         { levelPath + layer, "host" },
         { levelPath + "AmbientObjects.con", "BF2Editor" },
+        { levelPath + "StaticObjects.con", "BF2Editor" },
     };
+    loadEditorObjects();
     for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); ++i)
     {
         std::string text;
@@ -670,7 +692,14 @@ bool EditorLevel::loadEditorContent(int& made)
             continue;
         }
         int refused = 0;
-        const std::vector<std::string> lines = blockLines(text, sources[i].argument, refused);
+        std::vector<std::string> lines = blockLines(text, sources[i].argument, refused);
+        // StaticObjects.con also has a block of load lines: the mod's objects are loaded already.
+        if (i == 2)
+            lines.erase(std::remove_if(lines.begin(), lines.end(), [](const std::string& line) {
+                return trimmedLower(line).compare(0, 7, "object.") != 0;
+            }), lines.end());
+        if (lines.empty())
+            continue;
         const BlockRun run = runEngineLines(lines);
         logLine(LogLevel::Info, "level: %s: its `if v_arg1 == %s` blocks made %d of %d objects for the editor%s",
                 sources[i].file.c_str(), sources[i].argument, run.made, run.asked,

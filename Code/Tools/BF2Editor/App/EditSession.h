@@ -410,7 +410,8 @@ public:
     // Markers (phase C)
     // Objects of these template classes have no geometry to see or click, so the view draws a marker
     // for each and a click near one picks it. 0 when the class gets no marker.
-    enum MarkerKind { MarkerNone = 0, MarkerSpawner, MarkerSpawnPoint, MarkerControlPoint, MarkerTrigger, MarkerEffectArea };
+    enum MarkerKind { MarkerNone = 0, MarkerSpawner, MarkerSpawnPoint, MarkerControlPoint, MarkerTrigger, MarkerEffectArea,
+                      MarkerEnvMap };
     MarkerKind markerKind(dice::hfe::world::IObject* object) const;
     static const char* markerName(MarkerKind kind);
     bool markersShown() const { return m_markersShown; }
@@ -1093,6 +1094,10 @@ public:
     bool bakeGroundHemi(int resolution, const dice::hfe::Vec3& position, float size, std::string& result);
     bool captureMinimap(int resolution, std::string& result);
     bool generateEnvMaps(std::string& result);
+    // The level's reflection objects, in the order their pictures are numbered.
+    std::vector<dice::hfe::world::IObject*> envMapObjects() const;
+    // What to ask before the pictures are made; empty when nothing is lost.
+    std::string envMapQuestion() const;
     bool generateLightmaps(int quality, const std::string& parts, const std::string& options, std::string& result);
     // The terrain part of generateLightmaps (the generator already set up): the level's terrain preset, the trace and
     // the copy into the level; and the object part: every static object (or the selected ones) traced from its mesh's

@@ -560,7 +560,7 @@ void ClassicLayout::compileMenu()
     if (submenu("Envmaps"))
     {
         if (item("Generate Envmaps", "", false, levelOpen()))
-            run("EditorLighting.envMaps", "lighting");
+            m_shell.panels().generateEnvMaps(*m_shell.m_session);
         unavailable("Create Default Envmaps");
         ImGui::EndMenu();
     }

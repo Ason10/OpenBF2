@@ -328,7 +328,12 @@ BF2_LEAF_IBASE_IMPL(EnvMapTemplate, SimpleObjectTemplate)
 
 // `xor eax` with a dead 0x148-byte frame: the compiler left the object-construction frame
 // behind after the body was reduced to `return 0`. Reproduced as the null return it is.
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] In the editor it makes an object that can be placed and moved, as in the retail editor.
+IObject* EnvMapTemplate::createObject() const { return SimpleObjectTemplate::createObject(); }
+#else
 IObject* EnvMapTemplate::createObject() const { return 0; }
+#endif
 
 // 7-byte binary stubs, as shipped.
 bool EnvMapTemplate::writeBinary(io::IStream*) const { return false; }

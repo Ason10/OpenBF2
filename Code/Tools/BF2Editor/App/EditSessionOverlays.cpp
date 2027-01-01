@@ -99,6 +99,7 @@ bool EditSession::markerShown(MarkerKind kind) const
     case MarkerSpawnPoint:   return m_overlays.spawnPoints;
     case MarkerSpawner:      return m_overlays.spawners;
     case MarkerTrigger:
+    case MarkerEnvMap:
     case MarkerEffectArea:   return m_overlays.ambient;
     default:                 return false;
     }

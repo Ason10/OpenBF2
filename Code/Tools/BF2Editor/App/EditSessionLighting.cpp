@@ -1,8 +1,7 @@
 // Lighting and minimap bakes invoke renderer commands and write files immediately, outside undo (RW-273).
 // Terrain lightmaps are traced into the editable terrain's staging folder, then copied into the level.
 // Minimap capture disables shadow updates to avoid window-sized depth clipping.
-// Environment saves stage files before copying them into the level; the 1.50 EnvMapTemplate factory
-// returns null, so it currently produces no environment objects. Remove only the bake's temporary lightingTex.dds.
+// Environment saves stage files before copying them into the level. Remove only the bake's temporary lightingTex.dds.
 #include "Framework/EditorConfig.h"
 #include "App/EditSession.h"
 
@@ -16,6 +15,7 @@
 
 #include "Core/SettingsRepostitory.h"
 #include "Core/SmartItf.h"
+#include "Game/Objects/IObjectTemplate.h"
 #include "Geom/XpLightManager.h"
 #include "Scene/Object/ObjectManager.h"
 #include "IO/Console/Console.h"
@@ -562,15 +562,59 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
     return true;
 }
 
+std::vector<dice::hfe::world::IObject*> EditSession::envMapObjects() const
+{
+    std::vector<dice::hfe::world::IObject*> found;
+    if (!dice::hfe::world::objectManager)
+        return found;
+    const std::map<unsigned int, dice::hfe::world::IObject*>& objects = dice::hfe::world::objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, dice::hfe::world::IObject*>::const_iterator it = objects.begin(); it != objects.end(); ++it)
+        if (it->second && markerKind(it->second) == MarkerEnvMap)
+            found.push_back(it->second);
+    return found;
+}
+
+std::string EditSession::envMapQuestion() const
+{
+    const size_t objects = envMapObjects().size();
+    size_t pictures = 0;
+    while (hasLevelFile(("Envmaps/EnvMap" + std::to_string(pictures) + ".dds").c_str()))
+        ++pictures;
+    if (!objects || pictures <= objects)
+        return std::string();
+    return "This level has " + std::to_string(pictures) + " reflection pictures, but only " + std::to_string(objects)
+           + (objects == 1 ? " reflection object." : " reflection objects.") + " The list will be replaced.";
+}
+
 bool EditSession::generateEnvMaps(std::string& result)
 {
     std::string levelDir, levelPath;
     if (!lightingLevel(levelDir, levelPath, result))
         return false;
+    const std::vector<dice::hfe::world::IObject*> objects = envMapObjects();
+    if (objects.empty())
+    {
+        result = "Cannot generate environment maps. Environment object not placed in level. (Common/DefaultEnvMap)";
+        return false;
+    }
     if (!dice::hfe::settings)
     {
         result = "no settings repository";
         return false;
+    }
+    runConsoleLine("envmapManager.forgetEnvMaps");
+    for (size_t i = 0; i < objects.size(); ++i)
+    {
+        const dice::hfe::Mat4& m = objects[i]->getAbsoluteTransformation();
+        char line[256];
+        std::snprintf(line, sizeof(line), "envmapManager.addEnvMap %s %.3f/%.3f/%.3f", objects[i]->getTemplate()->getName().c_str(),
+                      m.m[12], m.m[13], m.m[14]);
+        const std::string refused = engineLine(line);
+        if (!refused.empty())
+        {
+            result = std::string(line) + " answered '" + refused + "'";
+            return false;
+        }
     }
     const std::string generated = engineLine("envmapManager.generateEnvMaps");
     if (!generated.empty())
@@ -608,12 +652,7 @@ bool EditSession::generateEnvMaps(std::string& result)
         DeleteFileA(files[i].first.c_str());
     if (written.empty())
     {
-        // The save is a void row: an empty answer is its only one. In 1.50 EnvMapTemplate::createObject returns
-        // no object (its shipped body is `return 0`), so no environment-map object ever reaches the manager
-        // and EnvMapManager::save has none to write - retail's editor generated them on its own 2006 engine.
-        result = "envmapManager.save wrote nothing: in 1.50 an environment-map template makes no object "
-                 "(EnvMapTemplate::createObject returns null, as shipped), so the manager holds none to save"
-               + (saved.empty() ? std::string() : " (it answered '" + saved + "')");
+        result = "envmapManager.save wrote nothing" + (saved.empty() ? std::string() : " (it answered '" + saved + "')");
         return false;
     }
     if (copied == 0)
@@ -625,6 +664,11 @@ bool EditSession::generateEnvMaps(std::string& result)
     std::snprintf(count, sizeof(count), "%d file%s", copied, copied == 1 ? "" : "s");
     result = std::string("generated the environment maps and wrote ") + count + " into " + levelDir + "Envmaps"
            + (failed.empty() ? std::string() : "; not copied: " + failed) + " (written now: not an undoable edit)";
+    size_t pictures = objects.size();
+    while (hasLevelFile(("Envmaps/EnvMap" + std::to_string(pictures) + ".dds").c_str()))
+        ++pictures;
+    if (pictures > objects.size())
+        result += "; " + std::to_string(pictures - objects.size()) + " older pictures are in no list now";
     logLine(LogLevel::Info, "lighting: %s", result.c_str());
     return failed.empty();
 }

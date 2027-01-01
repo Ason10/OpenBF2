@@ -631,7 +631,9 @@ EditorLight.presets | apply <preset> | save <name> | resetToLevel | sunFromCamer
              settings; the sun or flare direction from the camera's view)
 
 EditorLighting.groundHemi <resolution> <x/y/z> <size> | minimap <resolution> | envMaps  (the
-                ground hemi map, the editor's minimap picture, the environment maps; written at once)
+                ground hemi map, the editor's minimap picture, the environment maps; written at once.
+                envMaps takes a picture at every DefaultEnvMap object, in the order of their ids, and replaces the
+                level's list; it refuses without one)
 
 EditorLighting.lightmaps <quality 0..3> <parts> <-|nearest|resume|nearest+resume>
                 (lightmaps as the retail Compile > Generate Lightmaps traced them, with the renderer's

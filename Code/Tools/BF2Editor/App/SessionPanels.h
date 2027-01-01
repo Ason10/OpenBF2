@@ -55,6 +55,8 @@ public:
     void combatAreasContents(EditSession& session);
     void objectTree(EditSession& session, ClassicList& list);   // the level's folders: Objects, Gameplay, Ambient, Triggerables
     void confirmSnapAll() { m_confirmSnapAll = true; }
+    // Generate Envmaps, with a question first when the level would lose pictures.
+    void generateEnvMaps(EditSession& session);
     // The object chosen elsewhere is to be shown in the tree: the branches down to it open.
     bool revealsObject(EditSession& session) const;
     void newGameplayMenu(const std::string& resourceTemplate);
@@ -122,6 +124,7 @@ private:
     std::string m_descriptionEditing;   // "mod.title": the field whose buffer holds the user's typing
     char m_descriptionBuffer[1024];
     int  m_askedTile[2] = { 0, 0 }; // the surrounding tile asked about
+    std::string m_envMapQuestion;   // the open question of generateEnvMaps
     bool m_confirmSnapAll;          // Edit > Snap all objects to the ground: the confirmation is open
     char m_newSoundName[96];
     char m_newSoundFile[256];
