@@ -475,7 +475,7 @@ void ClassicLayout::layersMenu()
     const bool disabled = layer && layer->disabled; // read before a command below replaces the list
     if (item("Create Layer", "", false, model))
     {
-        run("EditorLayer.add \"Layer " + std::to_string(s->layerModel().freeLayerId()) + "\"", "layers");
+        askLayer(LayerAsk::Name);
         m_sections["Layers"] = m_showEditor = true;
     }
     if (item("Add to Layer", "", false, selected))
@@ -485,11 +485,7 @@ void ClassicLayout::layersMenu()
     if (item("Select all in Layer", "", false, s != 0))
         run("EditorLayer.select " + number, "layers");
     if (item("Delete", "", false, own))
-    {
-        run("EditorLayer.remove " + number + " move", "layers");
-        m_layer = 1;
-    }
-    ImGui::SetItemTooltip("Its objects go to the Default layer.");
+        askLayer(LayerAsk::Delete, m_layer);
     const bool locked = s && s->isLayerLocked(m_layer);
     if (item("Lock Layer", "", locked, s != 0))
         run((locked ? "EditorLayer.unlock " : "EditorLayer.lock ") + number, "layers");

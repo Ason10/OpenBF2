@@ -421,7 +421,10 @@ void ClassicLayout::drawWindows(const ShellStatus& status, bool fullView)
     if (m_showOutput)
         drawOutput();
     if (EditSession* const s = session())
+    {
         roadDialog(*s);
+        layerDialog(*s);
+    }
     g_firstDraw = false;
 }
 
@@ -1307,8 +1310,11 @@ void ClassicLayout::layerSection(EditSession& session)
     if (model.active())
         m_layer = model.activeLayer;
     if (model.active())
+    {
         for (size_t i = 0; i < model.layers().size(); ++i)
-            layers.push_back(model.layers()[i].id);
+            if (fitsFilters(model.layers()[i]))
+                layers.push_back(model.layers()[i].id);
+    }
     else
     {
         const std::vector<EditSession::LayerRow>& rows = session.layerRows();
@@ -1334,7 +1340,10 @@ void ClassicLayout::layerSection(EditSession& session)
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             bool visible = !session.isLayerHidden(layers[i]);
-            if (ImGui::Checkbox(id.c_str(), &visible))
+            // A disabled layer's number stands between underscores, a locked one's before a star.
+            const GameplayLayer* const layer = model.active() ? model.layer(layers[i]) : 0;
+            const std::string number = (layer && layer->disabled ? "_" + id + "_" : id) + (session.isLayerLocked(layers[i]) ? "*" : "");
+            if (ImGui::Checkbox((number + "###" + id).c_str(), &visible))
                 run((visible ? "EditorLayer.show " : "EditorLayer.hide ") + id, "layers");
             ImGui::TableNextColumn();
             if (ImGui::Selectable((session.layerName(layers[i]) + "##" + id).c_str(), m_layer == layers[i]))
@@ -1343,6 +1352,8 @@ void ClassicLayout::layerSection(EditSession& session)
                 if (model.active())
                     run("EditorLayer.active " + id, "layers");      // where new gameplay objects go
             }
+            if (layer && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+                askLayer(LayerAsk::Properties, layers[i]);
         }
         ImGui::EndTable();
     }
@@ -1381,16 +1392,119 @@ void ClassicLayout::layerSection(EditSession& session)
     ImGui::EndDisabled();
 }
 
-void ClassicLayout::showLayers(EditSession& session)
+void ClassicLayout::askLayer(LayerAsk ask, int layer)
+{
+    m_layerAsk = ask;
+    m_layerAskOpens = true;
+    m_askedLayer = layer;
+    m_layerWhy.clear();
+    const GameplayLayer* const asked = ask == LayerAsk::Name ? 0 : session()->layerModel().layer(layer);
+    std::snprintf(m_layerInput, sizeof(m_layerInput), "%s", asked ? asked->name.c_str() : "");
+    m_layerModes = asked ? asked->modes : std::vector<std::string>();
+    m_layerPlayers = asked ? asked->players : std::vector<std::string>();
+}
+
+void ClassicLayout::layerDialog(EditSession& session)
+{
+    const char* const title = m_layerAsk == LayerAsk::Name ? "Enter Layer Name"
+                            : m_layerAsk == LayerAsk::Properties ? "Layer Properties" : "Delete Layer";
+    if (m_layerAskOpens)
+        ImGui::OpenPopup(title);
+    m_layerAskOpens = false;
+    if (!ImGui::BeginPopupModal(title, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const std::string id = std::to_string(m_askedLayer);
+    bool ok = false, done = false;
+    if (m_layerAsk == LayerAsk::Delete)
+    {
+        ImGui::Text("Are you sure you want to delete layer [%s]?", m_layerInput);
+        ImGui::TextUnformatted("Its objects go to the Default layer.");
+        ok = ImGui::Button("Yes") || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+        ImGui::SameLine();
+        done = ImGui::Button("No") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ok;
+        if (ok)
+        {
+            run("EditorLayer.remove " + id + " move", "layers");
+            m_layer = 1;
+        }
+    }
+    else
+    {
+        const bool isDefault = m_layerAsk == LayerAsk::Properties && m_askedLayer == 1;
+        ImGui::BeginDisabled(isDefault);
+        if (ImGui::IsWindowAppearing() && !isDefault)
+            ImGui::SetKeyboardFocusHere();
+        ok = ImGui::InputText(m_layerAsk == LayerAsk::Name ? "Layer Name:" : "Layer Name", m_layerInput, sizeof(m_layerInput),
+                              ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+        if (m_layerAsk == LayerAsk::Properties)
+        {
+            const GameplayFilters& known = session.layerModel().filters();
+            const auto boxes = [&](const char* heading, const std::vector<std::string>& values, const std::vector<std::string>& labels,
+                                   const char* after, std::vector<std::string>& ticked) {
+                ImGui::SeparatorText(heading);
+                for (size_t i = 0; i < values.size(); ++i)
+                {
+                    const std::vector<std::string>::iterator found = std::find(ticked.begin(), ticked.end(), values[i]);
+                    bool on = isDefault || found != ticked.end();
+                    if (!ImGui::Checkbox((labels[i] + after).c_str(), &on))
+                        continue;
+                    if (on)
+                        ticked.push_back(values[i]);
+                    else
+                        ticked.erase(found);
+                }
+            };
+            boxes("Game Types", known.modes, known.modeLabels, "", m_layerModes);
+            boxes("Players", known.players, known.players, " Players", m_layerPlayers);
+        }
+        ImGui::EndDisabled();
+        if (!m_layerWhy.empty())
+            ImGui::TextUnformatted(m_layerWhy.c_str());
+        ok = ImGui::Button("OK") || ok;
+        ImGui::SameLine();
+        done = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || (ok && isDefault);
+        if (ok && !done && m_layerInput[0])
+        {
+            const auto inOrder = [](const std::vector<std::string>& values, const std::vector<std::string>& ticked) {
+                std::string text;
+                for (size_t i = 0; i < values.size(); ++i)
+                    if (std::find(ticked.begin(), ticked.end(), values[i]) != ticked.end())
+                        text += (text.empty() ? "" : " ") + values[i];
+                return " \"" + text + "\"";
+            };
+            const GameplayFilters& known = session.layerModel().filters();
+            const std::string name = std::string(" \"") + m_layerInput + "\"";
+            const ConsoleLineResult result = runConsoleLine(
+                m_layerAsk == LayerAsk::Name ? "EditorLayer.add" + name
+                                             : "EditorLayer.properties " + id + name + inOrder(known.modes, m_layerModes)
+                                                   + inOrder(known.players, m_layerPlayers));
+            done = !result.failed;
+            m_layerWhy = done ? std::string() : plainReason(result.output);
+        }
+    }
+    if (done)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    // A new layer's filters are asked for at once.
+    if (ok && done && m_layerAsk == LayerAsk::Name)
+        askLayer(LayerAsk::Properties, session.layerModel().activeLayer);
+}
+
+// The Default layer is in every game mode.
+bool ClassicLayout::fitsFilters(const GameplayLayer& layer) const
 {
     const auto has = [](const std::vector<std::string>& values, const std::string& wanted) {
         return wanted.empty() || std::find(values.begin(), values.end(), wanted) != values.end();
     };
+    return layer.id == 1 || (has(layer.modes, m_modeFilter) && has(layer.players, m_playersFilter));
+}
+
+void ClassicLayout::showLayers(EditSession& session)
+{
     const std::vector<GameplayLayer> layers = session.layerModel().layers();
     for (size_t i = 0; i < layers.size(); ++i)
     {
-        // The Default layer is in every game mode.
-        const bool visible = layers[i].id == 1 || (has(layers[i].modes, m_modeFilter) && has(layers[i].players, m_playersFilter));
+        const bool visible = fitsFilters(layers[i]);
         if (visible == session.isLayerHidden(layers[i].id))
             run((visible ? "EditorLayer.show " : "EditorLayer.hide ") + std::to_string(layers[i].id), "layers");
     }

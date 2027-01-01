@@ -296,20 +296,31 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
         result = "the Default layer keeps its name and every filter, and is not removed";
         return false;
     }
-    else if (action == "rename")
+    else if (action == "rename" || action == "filters" || action == "properties")
     {
-        if (a1.empty() || a1.find('"') != std::string::npos)
+        if (action != "filters")
         {
-            result = "EditorLayer.rename <id> <name>";
-            return false;
+            if (a1.empty() || a1.find('"') != std::string::npos)
+            {
+                result = "EditorLayer." + action + " <id> <name>" + (action == "rename" ? "" : " <modes> <players>");
+                return false;
+            }
+            for (size_t i = 0; i < layers.size(); ++i)
+                if (layers[i].id != id && _stricmp(layers[i].name.c_str(), a1.c_str()) == 0)
+                {
+                    result = "the level has a layer named " + a1 + " already";
+                    return false;
+                }
+            label = "Rename the layer " + a0 + " to " + a1;
+            target->name = a1;
         }
-        label = "Rename the layer " + a0 + " to " + a1;
-        target->name = a1;
-    }
-    else if (action == "filters")
-    {
-        const std::vector<std::string> modes = wordsOf(a1);
-        const std::vector<std::string> players = wordsOf(a2);
+        if (action == "rename")
+        {
+            m_layerModel.layers() = layers;
+            return recordLayerEdit(before, label, result);
+        }
+        const std::vector<std::string> modes = wordsOf(action == "filters" ? a1 : a2);
+        const std::vector<std::string> players = wordsOf(action == "filters" ? a2 : args.size() > 3 ? args[3] : std::string());
         const GameplayFilters& known = m_layerModel.filters();
         for (size_t i = 0; i < modes.size(); ++i)
         {
@@ -330,7 +341,7 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
             }
         target->modes = modes;
         target->players = players;
-        label = "Filter the layer " + a0 + " to " + (modes.empty() ? std::string("no game mode") : joined(modes)) + "; "
+        label = (action == "filters" ? "Filter the layer " + a0 : "Set the layer " + a0 + " to " + a1 + ":") + " to " + (modes.empty() ? std::string("no game mode") : joined(modes)) + "; "
               + (players.empty() ? std::string("no size") : joined(players));
     }
     else if (action == "disable")

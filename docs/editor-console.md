@@ -209,8 +209,8 @@ EditorGameplayLayers.overview | compare <mode> <size> | compareNone   (every lay
 EditorLevelSettings.list <group|all> | get <key> | set <key> <value> | spawnCameraFromView
                (undoable; apply <key> <value> | unset <key> are the replays)
 
-EditorLayer.status | list | add <name> | rename <id> <name> | filters <id> <"modes"> <"players"> | disable <id>
-             <0|1> | active <id> | remove <id> [move|delete] |
+EditorLayer.status | list | add <name> | rename <id> <name> | filters <id> <"modes"> <"players"> |
+             properties <id> <name> <"modes"> <"players"> | disable <id> <0|1> | active <id> | remove <id> [move|delete] |
              duplicate <id>   (the retail layer model: Editor/Layer.con and
              Editor/GamePlayObjects.con, the game-mode files made from them at save; applyLayers the replay)
 ```

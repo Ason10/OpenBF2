@@ -1952,6 +1952,10 @@ std::string layerFilters(int id, const std::string& modes, const std::string& pl
 {
     return layersAction("filters", layerArgs(layerNumber(id), modes, players, 3));
 }
+void layerProperties(int id, const std::string& name, const std::string& modes, const std::string& players)
+{
+    layersAction("properties", { layerNumber(id), name, modes, players });
+}
 std::string layerDisable(int id, int on) { return layersAction("disable", layerArgs(layerNumber(id), layerNumber(on), "", 2)); }
 std::string layerActive(int id) { return layersAction("active", layerArgs(layerNumber(id))); }
 std::string layerDuplicate(int id) { return layersAction("duplicate", layerArgs(layerNumber(id))); }
@@ -2905,6 +2909,7 @@ BF2_CONSOLE_METHOD_0_RET_ACTIVE(list, layerList, std::string, g_commands != 0, k
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(add, layerAdd, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(rename, layerRename, std::string, g_commands != 0, int, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(filters, layerFilters, std::string, g_commands != 0, int, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_4(properties, layerProperties, g_commands != 0, int, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(disable, layerDisable, std::string, g_commands != 0, int, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(active, layerActive, std::string, g_commands != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(duplicate, layerDuplicate, std::string, g_commands != 0, int, kEditorConsoleTag)

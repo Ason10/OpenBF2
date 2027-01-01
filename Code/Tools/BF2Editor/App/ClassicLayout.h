@@ -172,6 +172,10 @@ private:
     enum class RoadAsk { Message, Connect, NewTemplate, Rename, Delete };
     void askRoad(RoadAsk ask);
     void roadDialog(EditSession& session);
+    // Asks for a new layer's name, a layer's name and filters, or whether to remove the layer.
+    enum class LayerAsk { Name, Properties, Delete };
+    void askLayer(LayerAsk ask, int layer = 0);
+    void layerDialog(EditSession& session);
     // Runs the line, or shows why it cannot be run when "why" says so.
     void runRoad(const std::string& line, const std::string& why, const std::string& built = std::string());
     void drawTweaker();
@@ -207,6 +211,7 @@ private:
     void paintSection(EditSession& session);
     void roadSection(EditSession& session);
     void layerSection(EditSession& session);
+    bool fitsFilters(const GameplayLayer& layer) const;
     void showLayers(EditSession& session);      // those the two filters let through; hides the others
     void terrainSections(EditSession& session);
     void textureSection(EditSession& session);
@@ -259,6 +264,12 @@ private:
     RoadAsk      m_roadAsk = RoadAsk::Message;
     bool         m_roadAskOpens = false;
     char         m_roadInput[64] = "";
+    LayerAsk     m_layerAsk = LayerAsk::Name;
+    bool         m_layerAskOpens = false;
+    int          m_askedLayer = 1;
+    char         m_layerInput[64] = "";
+    std::string  m_layerWhy;                // why the last OK did nothing
+    std::vector<std::string> m_layerModes, m_layerPlayers;      // the filters ticked in the window
     std::string  m_roadName;                // the last road connected, offered for the next one
     std::string  m_roadWhy;                 // what stopped the last road command
     std::string  m_consoleObject;           // the Output panel's console line
