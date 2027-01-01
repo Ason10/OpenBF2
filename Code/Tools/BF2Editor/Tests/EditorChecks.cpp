@@ -2449,7 +2449,7 @@ void checkTemplateFile()
         CHECK(effect("weaponHud.deviationFactor")("../../common/deviation.con") == TemplateFile::IncludeEffect::Sets);
         CHECK(effect("weaponHud.guiIndex")("../../common/deviation.con") == TemplateFile::IncludeEffect::None);
         CHECK(effect("heatAddWhenFire")("../../common/overheat.con") == TemplateFile::IncludeEffect::SetsAndSwitches
-              && effect("velocity")("../../common/overheat.con") == TemplateFile::IncludeEffect::None);
+              && effect("velocity")("../../common/overheat.con") == TemplateFile::IncludeEffect::Switches);
         const std::string weapon =
             "ObjectTemplate.activeSafe GenericFireArm a\r\n"
             "rem ---BeginComp:WeaponHud ---\r\n"
@@ -2474,7 +2474,18 @@ void checkTemplateFile()
         const std::string before = shared.render();
         CHECK(!shared.setProperty("a", "heatAddWhenFire", "1", -1, error, effect("heatAddWhenFire")) && shared.render() == before);
         CHECK(shared.setProperty("a", "hasMobilePhysics", "1", -1, error, effect("hasMobilePhysics"))
-              && shared.line(shared.lineCount() - 1) == "ObjectTemplate.hasMobilePhysics 1");
+              && shared.line(shared.lineCount() - 5) == "ObjectTemplate.hasMobilePhysics 1"
+              && shared.line(shared.lineCount() - 4) == "if v_arg1 == 1");
+        // An include that leaves another template active: a new line goes before it, also when a later one sets the property.
+        shared.parse("ObjectTemplate.activeSafe GenericFireArm a\r\ninclude ../../common/overheat.con\r\n"
+                     "include ../../common/deviation.con \"rifle\"\r\n");
+        CHECK(shared.setProperty("a", "weaponHud.deviationFactor", "2", -1, error, effect("weaponHud.deviationFactor"))
+              && shared.line(1) == "ObjectTemplate.weaponHud.deviationFactor 2");
+        // Both in one `if`: after the one is inside it, and out of it is after the other.
+        shared.parse("ObjectTemplate.activeSafe GenericFireArm a\r\nif v_arg1 == 1\r\ninclude ../../common/deviation.con \"rifle\"\r\n"
+                     "include ../../common/overheat.con\r\nendIf\r\n");
+        CHECK(!shared.setProperty("a", "weaponHud.deviationFactor", "2", -1, error, effect("weaponHud.deviationFactor"))
+              && !shared.hasChanges());
         // The same value in the template's own line, ahead of the include.
         shared.parse("ObjectTemplate.activeSafe GenericFireArm a\r\nObjectTemplate.weaponHud.deviationFactor 1\r\n"
                      "include ../../common/deviation.con \"rifle\"\r\n");

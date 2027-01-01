@@ -2,6 +2,7 @@
 #include "Framework/EditorConfig.h"
 #include "Framework/TemplateFile.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <cstdio>
@@ -327,7 +328,29 @@ TemplateFile::IncludeEffect TemplateFile::includeEffect(const std::string& path,
             }
         }
     }
-    return !sets ? IncludeEffect::None : switches ? IncludeEffect::SetsAndSwitches : IncludeEffect::Sets;
+    if (switches)
+        return sets ? IncludeEffect::SetsAndSwitches : IncludeEffect::Switches;
+    return sets ? IncludeEffect::Sets : IncludeEffect::None;
+}
+
+size_t TemplateFile::nestingStart(const TemplateBlock& block, const std::string& property, size_t at) const
+{
+    size_t condition = at, section = at;
+    int depth = 0;
+    std::string name;
+    for (size_t i = block.first + 1; i < at; ++i)
+    {
+        const std::vector<std::string> words = wordsOf(m_lines[i].text);
+        if (!words.empty() && sameText(words[0], "if"))
+            condition = depth++ ? condition : i;
+        else if (!words.empty() && sameText(words[0], "endIf"))
+            condition = --depth ? condition : at;
+        else if (beginComponent(m_lines[i].text, name))
+            section = sameText(name, componentOf(property)) ? at : i;
+        else if (endComponent(m_lines[i].text))
+            section = at;
+    }
+    return std::min(condition, section);
 }
 
 size_t TemplateFile::outOfNesting(const TemplateBlock& block, const std::string& property, size_t at) const
@@ -441,18 +464,26 @@ bool TemplateFile::setProperty(const std::string& name, const std::string& prope
         return false;
     }
     size_t at = matches.empty() ? insertionPoint(block, property) : matches[which < 0 ? 0 : static_cast<size_t>(which)];
-    for (size_t i = at; included && i < block.end; ++i)
+    // A new line stands at `after` or later, as an include before it sets the property too, and at `limit` or earlier, as
+    // one behind it makes another template active.
+    size_t after = 0, limit = block.end;
+    for (size_t i = matches.empty() ? block.first + 1 : at; included && i < block.end; ++i)
     {
         const IncludeEffect effect = includeLine(m_lines[i].text, p) ? included(p) : IncludeEffect::None;
         if (effect == IncludeEffect::None)
             continue;
+        if (effect == IncludeEffect::Switches)
+        {
+            limit = nestingStart(block, property, i);
+            break;
+        }
         if (!matches.empty() || effect == IncludeEffect::SetsAndSwitches)
         {
             error = p + ", included on line " + std::to_string(i + 1) + ", sets " + property + " too and runs after the lines of "
-                  + name + ": the change would have no effect in the game";
+                  + name + ": the change may have no effect in the game";
             return false;
         }
-        at = i + 1;
+        after = i + 1;
     }
     if (!matches.empty())
     {
@@ -465,7 +496,12 @@ bool TemplateFile::setProperty(const std::string& name, const std::string& prope
     Line line;
     line.text = indentationOf(m_lines[block.first].text) + kPrefix + property + (value.empty() ? "" : " " + value);
     line.end = newline();
-    at = outOfNesting(block, property, at);
+    at = outOfNesting(block, property, std::max(after, std::min(at, limit)));
+    if (at > limit)
+    {
+        error = property + " has no place in the lines of " + name + ": an include among them makes another template active";
+        return false;
+    }
     if (at == m_lines.size() && !m_lines.empty() && m_lines.back().end.empty())
     {
         m_lines.back().end = line.end;      // the old last line needs one now
