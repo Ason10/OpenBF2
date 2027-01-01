@@ -1305,6 +1305,8 @@ void ClassicLayout::layerSection(EditSession& session)
     const GameplayLayerModel& model = session.layerModel();
     std::vector<int> layers;
     if (model.active())
+        m_layer = model.activeLayer;
+    if (model.active())
         for (size_t i = 0; i < model.layers().size(); ++i)
             layers.push_back(model.layers()[i].id);
     else

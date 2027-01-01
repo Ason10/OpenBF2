@@ -63,7 +63,7 @@ public:
     // level document's part writes the editor file already. False, with the part refused, when the editor file is not
     // in the retail layout.
     bool planGenerated(const std::string& editorText, SavePlan& plan, bool editorFilePlanned);
-    int  activeLayer = 1;           // where new gameplay objects go
+    int  activeLayer = 1;           // where new gameplay objects go, and pasted and painted ones
     // A free layer id: the smallest of 2..19 no layer holds (retail refuses 20 and more).
     int  freeLayerId() const;
 

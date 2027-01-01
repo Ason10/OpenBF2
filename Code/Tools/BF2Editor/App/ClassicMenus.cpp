@@ -466,6 +466,8 @@ void ClassicLayout::layersMenu()
     // They work on the layer chosen in the Layers section.
     EditSession* const s = session();
     const bool model = s && s->layerModel().active();
+    if (model)
+        m_layer = s->layerModel().activeLayer;
     const bool selected = s && !s->selection().empty();
     const std::string number = std::to_string(m_layer);
     const GameplayLayer* const layer = model ? s->layerModel().layer(m_layer) : 0;

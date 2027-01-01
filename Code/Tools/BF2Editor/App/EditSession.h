@@ -1413,6 +1413,9 @@ private:
     NewObject copyOf(unsigned id) const;
     // Whether the layer takes a new object: not while it is locked or hidden.
     bool layerTakes(const std::string& name, int layer, std::string& error) const;
+    // Says once in the log that a gameplay object on the Default layer alone reaches no game mode of the level.
+    void warnOfDefaultLayer(const std::string& name, int layer);
+    bool m_defaultLayerWarned = false;
     bool makeObjects(const std::vector<NewObject>& objects, std::vector<unsigned>& made, std::string& error);
     // The history's scripts for objects the editor made (remade by redo, removed by undo), and the replay
     // of one creation (EditSession.cpp's helpers, for the other files of the session).

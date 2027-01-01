@@ -94,20 +94,10 @@ void EditSession::adoptLayerModel()
     ++m_visibilityRevision;
     if (!m_hiddenLayers.empty())
         syncVisibility();
-    // New objects go where the loaded game mode's own objects are: its one layer besides the Default, when it has one.
-    char size[16];
-    std::snprintf(size, sizeof(size), "%d", m_level.layerSize());
-    int only = 0, count = 0;
-    for (size_t i = 0; i < m_layerModel.layers().size(); ++i)
-    {
-        const GameplayLayer& l = m_layerModel.layers()[i];
-        if (l.id != 1 && l.takes(m_level.gameMode(), size))
-        {
-            only = l.id;
-            ++count;
-        }
-    }
-    m_layerModel.activeLayer = count == 1 ? only : 1;
+    // [CHOSEN]: the retail editor starts on the last layer of Layer.con that is shown, where a pasted static object would
+    // land on a game mode's layer unasked.
+    m_layerModel.activeLayer = 1;
+    m_defaultLayerWarned = false;
     m_countsStale = true;
 }
 
@@ -139,6 +129,24 @@ int EditSession::newObjectLayer(size_t file) const
         return m_layerModel.activeLayer;
     const int fileLayer = m_document ? m_document->fileLayer(file) : -1;
     return fileLayer >= 0 ? fileLayer : 1;
+}
+
+void EditSession::warnOfDefaultLayer(const std::string& name, int layer)
+{
+    size_t file = 0;
+    if (m_defaultLayerWarned || layer != 1 || !m_layerModel.active() || !m_layerModel.modeFiles().empty() || !m_document
+        || !m_document->gameplayFile(file))
+        return;
+    GameplaySet set;
+    std::string ignored;
+    if (!set.parse(m_document->objects(file).render(), ignored))
+        return;
+    for (size_t i = 0; i < set.objects().size(); ++i)
+        if (set.objects()[i].layer != 1)
+            return;
+    m_defaultLayerWarned = true;
+    logLine(LogLevel::Warning, "layers: %s is on the Default layer, and no other layer has objects yet: no game mode's file is "
+            "made from the Default layer alone", name.c_str());
 }
 
 bool EditSession::recordLayerEdit(const std::vector<GameplayLayer>& before, const std::string& label, std::string& result)
@@ -243,13 +251,8 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
     }
     if (action == "active")
     {
-        if (target->locked)
-        {
-            result = "layer " + a0 + " is locked: nothing is placed on it";
-            return false;
-        }
         m_layerModel.activeLayer = id;
-        result = "new gameplay objects go to layer " + describeLayer(*target);
+        result = "new gameplay objects, pasted and painted ones go to layer " + describeLayer(*target);
         return true;
     }
     if (action == "duplicate")
@@ -276,6 +279,11 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
         layer.players = m_layerModel.filters().players;
         layers.push_back(layer);
         label = "Add the layer " + number(free) + " " + a0;
+        m_layerModel.layers() = layers;
+        if (!recordLayerEdit(before, label, result))
+            return false;
+        m_layerModel.activeLayer = free;
+        return true;
     }
     else if (target->id == 1 && action != "disable")
     {

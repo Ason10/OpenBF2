@@ -2500,6 +2500,7 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
     const int layer = newObjectLayer(file);
     if (!layerTakes(name, layer, result))
         return false;
+    warnOfDefaultLayer(name, layer);
     const float at[3] = { position.x, position.y, position.z };
     const LevelObjectRow* const nearest = nearestOwner(owners, at, layer);
     int highest = 0;
@@ -2676,6 +2677,8 @@ bool EditSession::duplicateGameplayLayer(int source, std::string& result)
         result = "layer " + from->name + " is the active one: make the layer the copies go to active first";
         return false;
     }
+    if (!layerTakes("the copy of " + from->name, target, result))
+        return false;
 
     struct Original
     {
@@ -3051,6 +3054,8 @@ bool EditSession::createCombatAreaOf(const std::string& name, const std::vector<
     const std::vector<LevelObjectFile::CombatAreaData> areas = combatAreas();
     area.layer = m_layerModel.active() ? m_layerModel.activeLayer
                : !areas.empty() ? areas.back().layer : (m_document->fileLayer(file) >= 0 ? m_document->fileLayer(file) : 1);
+    if (!layerTakes(name, area.layer, result))
+        return false;
     HistoryEntry entry;
     entry.label = "Create combat area " + name;
     entry.doScript = defineAreaScript(area) + syncLine(name);
@@ -4752,8 +4757,12 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
         pointAtViewCentre(point);
     std::vector<NewObject> objects = m_clipboard;
     for (size_t i = 0; i < objects.size(); ++i)
+    {
+        if (m_layerModel.active())
+            objects[i].layer = m_layerModel.activeLayer;
         for (int k = 0; k < 3; ++k)
             objects[i].transform.m[12 + k] += point[k];
+    }
     std::vector<unsigned> made;
     std::string error;
     if (!makeObjects(objects, made, error))

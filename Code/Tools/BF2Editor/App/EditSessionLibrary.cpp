@@ -1025,7 +1025,7 @@ bool EditSession::stampBrush(const float at[3], std::vector<unsigned>& made, std
         }
         NewObject object;
         object.templateName = item.templateName;
-        object.layer = 1;
+        object.layer = m_layerModel.active() ? m_layerModel.activeLayer : 1;
         object.transform = rotationMatrix(rotation);
         object.transform.m[12] = position[0];
         object.transform.m[13] = position[1];
