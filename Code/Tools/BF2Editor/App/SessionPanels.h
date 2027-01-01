@@ -121,6 +121,7 @@ private:
     bool m_showMod;
     std::string m_descriptionEditing;   // "mod.title": the field whose buffer holds the user's typing
     char m_descriptionBuffer[1024];
+    int  m_askedTile[2] = { 0, 0 }; // the surrounding tile asked about
     bool m_confirmSnapAll;          // Edit > Snap all objects to the ground: the confirmation is open
     char m_newSoundName[96];
     char m_newSoundFile[256];

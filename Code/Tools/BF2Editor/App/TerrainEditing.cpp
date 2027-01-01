@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace dice { namespace hfe {
@@ -184,6 +185,21 @@ float TerrainEditing::highest() const
     IHeightmapCluster* const c = cluster();
     IHeightmap* const tile = c ? c->getPrimaryHeightmap() : 0;
     return tile ? static_cast<float>((1 << tile->getBitResolution()) - 1) * tile->getScale().y : 0.0f;
+}
+
+bool TerrainEditing::inactiveTileAt(float x, float z, int& sectorX, int& sectorZ) const
+{
+    IHeightmapCluster* const c = cluster();
+    const float size = c ? static_cast<float>(c->getHeightmapSize()) : 0.0f;
+    if (size <= 0.0f)
+        return false;
+    sectorX = static_cast<int>(std::floor(x / size + 0.5f));
+    sectorZ = static_cast<int>(std::floor(z / size + 0.5f));
+    const int half = c->getClusterSize() / 2;
+    if ((!sectorX && !sectorZ) || std::abs(sectorX) > half || std::abs(sectorZ) > half)
+        return false;
+    IHeightmap* const tile = c->getHeightmapInSector(sectorX, sectorZ);
+    return tile && !tile->getModified();
 }
 
 float TerrainEditing::spacing() const
@@ -398,7 +414,8 @@ void TerrainEditing::endStroke(TerrainChange& change)
         for (size_t j = 0; j < now.size(); ++j)
             if (now[j].sectorX == before.sectorX && now[j].sectorZ == before.sectorZ)
                 after = &now[j];
-        if (!after || after->data.size() != before.data.size() || after->data == before.data)
+        if (!after || after->data.size() != before.data.size()
+            || (after->data == before.data && after->modified == before.modified))
             continue;
         // The rectangle of samples that changed.
         const int b = before.sampleBytes;
@@ -419,15 +436,18 @@ void TerrainEditing::endStroke(TerrainChange& change)
                 }
             }
         }
-        if (maxX < 0)
-            continue;
         TerrainTileChange t;
+        t.activeBefore = before.modified;
+        t.activeAfter = after->modified;
         t.sectorX = before.sectorX;
         t.sectorZ = before.sectorZ;
-        t.column = minX;
-        t.row = minZ;
-        t.columns = maxX - minX + 1;
-        t.rows = maxZ - minZ + 1;
+        if (maxX >= 0)
+        {
+            t.column = minX;
+            t.row = minZ;
+            t.columns = maxX - minX + 1;
+            t.rows = maxZ - minZ + 1;
+        }
         t.sampleBytes = b;
         for (int row = minZ; row <= maxZ; ++row)
         {
@@ -480,7 +500,9 @@ bool TerrainEditing::restore(const TerrainChange& change, bool after, std::strin
         }
         // Retail's undo call (plugin 0x1001D1C0): the whole tile, its quadtree rebuilt, the modified
         // event posted for the renderer's terrain.
-        e->setHeightData(&data[0]);
+        if (t.rows)
+            e->setHeightData(&data[0]);
+        tile->setModified(after ? t.activeAfter : t.activeBefore);
     }
     return true;
 }

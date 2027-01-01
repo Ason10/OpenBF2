@@ -69,8 +69,18 @@ bool parseInt(const std::string& text, int low, int high, int& out)
 
 } // namespace
 
+bool EditSession::takeTileQuestion(int& x, int& z)
+{
+    x = m_askedTile[0];
+    z = m_askedTile[1];
+    const bool asked = m_tileAsked;
+    m_tileAsked = false;
+    return asked;
+}
+
 bool EditSession::beginTerrainStroke(std::string& error)
 {
+    m_strokeRests = false;
     if (!m_terrain.available(error))
         return false;
     if (m_terrainBrush.mode == TerrainBrush::Paint)
@@ -103,6 +113,10 @@ bool EditSession::beginTerrainStroke(std::string& error)
 
 bool EditSession::terrainStrokeTick(float x, float z, bool secondary, float frameTime, std::string& error)
 {
+    if (!m_strokeRests && m_terrain.inactiveTileAt(x, z, m_askedTile[0], m_askedTile[1]))
+        m_strokeRests = m_tileAsked = true;
+    if (m_strokeRests)
+        return true;
     if (m_terrainBrush.mode == TerrainBrush::Paint)
     {
         // The retail brush state (census §2.1): the raw cursor, the radius size * the primary tile's spacing.
@@ -373,7 +387,10 @@ bool EditSession::terrainApplyHeightRange(float metres, float surrounding, std::
 
 bool EditSession::terrainApplySector(int x, int z, bool active, std::string& error)
 {
-    return m_terrain.setSectorModified(x, z, active, error);
+    if (!m_terrain.setSectorModified(x, z, active, error))
+        return false;
+    std::string shown;
+    return !m_editableTerrain.active() || m_editableTerrain.setSectorShown(x, z, active, shown);
 }
 
 bool EditSession::terrainImportSurrounding(const std::string& path, std::string& result)
@@ -625,6 +642,12 @@ bool EditSession::terrainStroke(float x, float z, int ticks, bool secondary, std
     const int before = m_nextTerrainChange;
     const bool painting = m_paintStroke;
     endTerrainStroke();
+    int tile[2];
+    if (takeTileQuestion(tile[0], tile[1]))
+    {
+        result = "the surrounding tile " + std::to_string(tile[0]) + "," + std::to_string(tile[1]) + " is not active";
+        return false;
+    }
     if (painting)
     {
         char text[160];

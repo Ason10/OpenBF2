@@ -69,6 +69,8 @@ struct TerrainTileChange
     int sampleBytes = 1;
     std::vector<unsigned char> before;
     std::vector<unsigned char> after;
+    bool activeBefore = false;      // a save writes the tile
+    bool activeAfter  = false;
 };
 
 struct TerrainChange
@@ -98,6 +100,8 @@ public:
     // The primary tile's vertex spacing (scale.x): a brush of size n reaches n times this. 0 without a
     // cluster.
     float spacing() const;
+    // The surrounding tile under the brush's centre that is not active: a stroke there would make the save write it.
+    bool inactiveTileAt(float x, float z, int& sectorX, int& sectorZ) const;
     // The greatest height the primary tile's samples can hold, in metres.
     float highest() const;
     // The primary tile's vertical scale (scale.y): heights are its raw samples times this. 0 without a cluster.

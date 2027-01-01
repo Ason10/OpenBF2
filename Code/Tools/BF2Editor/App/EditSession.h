@@ -224,6 +224,9 @@ public:
     bool beginTerrainStroke(std::string& error);
     bool terrainStrokeTick(float x, float z, bool secondary, float frameTime, std::string& error);
     void endTerrainStroke();
+    // The surrounding tile a stroke met and has to ask about: the stroke rests until the button is pressed again.
+    void askTile(int x, int z) { m_tileAsked = true; m_askedTile[0] = x; m_askedTile[1] = z; }
+    bool takeTileQuestion(int& x, int& z);
     bool terrainStrokeActive() const { return m_terrain.strokeActive() || m_paintStroke; }
     // Something is being dragged in the view, or a stroke is under way: the level is in no state to undo or save.
     bool editUnderWay() const { return m_viewDrag || terrainStrokeActive() || m_brushStroke || m_undergrowthStroke; }
@@ -1543,6 +1546,9 @@ private:
     TerrainEditing                m_terrain;
     TerrainBrushSettings          m_terrainBrush;
     bool                          m_viewDrag = false;           // ViewportTools is dragging something
+    bool                          m_strokeRests = false;        // the stroke met a surrounding tile that is not active
+    bool                          m_tileAsked = false;          // and the panels have not asked about it yet
+    int                           m_askedTile[2] = { 0, 0 };
     bool                          m_paintStroke = false;        // a Paint stroke is under way (no height snapshot)
     std::map<int, TerrainChange>  m_terrainChanges;
     int                           m_nextTerrainChange;

@@ -191,6 +191,23 @@ void SessionPanels::draw(EditSession& session)
         m_animationPanel.draw(session, &m_showAnimations);
     if (m_showMod)
         drawMod(session);
+    // A stroke that comes onto a surrounding tile which is not active asks first, as retail did.
+    if (session.takeTileQuestion(m_askedTile[0], m_askedTile[1]))
+        ImGui::OpenPopup("Activate heightmap");
+    if (ImGui::BeginPopupModal("Activate heightmap", 0, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted("Do you really want to activate this heightmap?");
+        if (ImGui::Button("Yes"))
+        {
+            session.runCommand("EditorTerrain.sector " + std::to_string(m_askedTile[0]) + " " + std::to_string(m_askedTile[1]) + " 1",
+                               "terrain");
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("No") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
     // Edit > Snap all objects to the ground asks first, as retail did.
     if (m_confirmSnapAll)
     {
