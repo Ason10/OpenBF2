@@ -115,7 +115,7 @@ const SettingSpec kSettings[] = {
     { "water.scroll", "Water", "Scroll", "Water.con", "renderer.waterScroll", "", LSF::Always, 0, SettingKind::Numbers, 2, true },
     { "water.animSpeed", "Water", "Animation speed", "Water.con", "renderer.waterAnimSpeed", "", LSF::Always, 0, SettingKind::Number, 0, true },
     { "water.normalMap", "Water", "Normal map", "Water.con", "renderer.waterNormalMap", "", LSF::Always, 0, SettingKind::Word, 0, true },
-    { "water.sunIntensity", "Water", "Sun intensity on the terrain's water", "Water.con", "terrain.waterSunIntensity", "", LSF::Always, 0, SettingKind::Number, 0, true },
+    { "water.sunIntensity", "Water", "Sun intensity on the terrain's water", "Water.con", "terrain.waterSunIntensity", "", LSF::Always, 0, SettingKind::Number, 0, true, 0, false, "Sky.con", "LightmapSettings.waterSunIntensity" },
 };
 
 std::string trimmed(const std::string& text)

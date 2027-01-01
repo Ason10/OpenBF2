@@ -171,6 +171,8 @@ public:
     virtual bool levelSetting(const std::string& key, std::string& value, std::string& error) const = 0;
     virtual bool setLevelSetting(const std::string& key, const std::string& value, std::string& result) = 0;
     virtual bool applyLevelSetting(const std::string& key, const std::string& value, std::string& error) = 0;
+    virtual bool applyLevelSettingCopy(const std::string& key, const std::string& branch, const std::string& value,
+                                       std::string& error) = 0;
     virtual bool unsetLevelSetting(const std::string& key, std::string& error) = 0;
     virtual bool listLevelSettings(const std::string& group, std::string& result) = 0;
     virtual bool spawnCameraFromView(std::string& result) = 0;

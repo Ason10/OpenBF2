@@ -4046,6 +4046,24 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
     return true;
 }
 
+bool EditSession::applyLevelSettingCopy(const std::string& key, const std::string& branch, const std::string& value,
+                                        std::string& error)
+{
+    const SettingSpec* const spec = findLevelSetting(key);
+    LevelSettingsFile* const file = spec && spec->copyFile && m_document ? m_document->settingsFile(spec->copyFile) : 0;
+    const bool editor = branch == "editor";
+    const LevelSettingsFile::Branch in = editor ? LevelSettingsFile::EditorBranch : LevelSettingsFile::GameBranch;
+    const char* const command = !spec ? "" : editor ? spec->copyTwin : spec->command;
+    std::string old;
+    if (!file || !file->value(command, spec->index, in, old))
+    {
+        error = "no other line of the setting '" + key + "' for the " + branch;
+        return false;
+    }
+    file->setValue(command, spec->index, in, settingToFile(*spec, value));
+    return true;
+}
+
 bool EditSession::unsetLevelSetting(const std::string& key, std::string& error)
 {
     const SettingSpec* spec = findLevelSetting(key);
@@ -4101,6 +4119,17 @@ bool EditSession::setLevelSetting(const std::string& key, const std::string& val
     entry.doScript = "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + value + "\"\n";
     entry.undoScript = had ? "EditorLevelSettings.apply " + std::string(spec->key) + " \"" + old + "\"\n"
                            : "EditorLevelSettings.unset " + std::string(spec->key) + "\n";
+    LevelSettingsFile* const copies = spec->copyFile ? m_document->settingsFile(spec->copyFile) : 0;
+    for (const bool editor : { true, false })
+    {
+        std::string line;
+        if (!copies || !copies->value(editor ? spec->copyTwin : spec->command, spec->index,
+                                      editor ? LevelSettingsFile::EditorBranch : LevelSettingsFile::GameBranch, line))
+            continue;
+        const std::string apply = "EditorLevelSettings.applyCopy " + std::string(spec->key) + (editor ? " editor \"" : " game \"");
+        entry.doScript += apply + value + "\"\n";
+        entry.undoScript += apply + settingFromFile(*spec, line) + "\"\n";
+    }
     if (!m_history.execute(entry, result))
         return false;
     logLine(LogLevel::Info, "edit: %s", entry.label.c_str());

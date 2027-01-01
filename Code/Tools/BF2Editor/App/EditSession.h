@@ -673,6 +673,8 @@ public:
     bool levelSetting(const std::string& key, std::string& value, std::string& error) const;
     bool setLevelSetting(const std::string& key, const std::string& value, std::string& result);
     bool applyLevelSetting(const std::string& key, const std::string& value, std::string& error);
+    // The value's line in the setting's other file, in the branch of the editor or of the game.
+    bool applyLevelSettingCopy(const std::string& key, const std::string& branch, const std::string& value, std::string& error);
     // Whether the engine can be asked for the setting, or given it: without a sun light its own sun commands crash.
     static bool engineHasSetting(const SettingSpec& spec);
     bool unsetLevelSetting(const std::string& key, std::string& error);

@@ -928,6 +928,12 @@ std::string settingsApply(const std::string& key, const std::string& value)
     return outcome(g_commands->applyLevelSetting(key, value, error), error);
 }
 
+std::string settingsApplyCopy(const std::string& key, const std::string& branch, const std::string& value)
+{
+    std::string error;
+    return outcome(g_commands->applyLevelSettingCopy(key, branch, value, error), error);
+}
+
 std::string settingsUnset(const std::string& key)
 {
     std::string error;
@@ -3156,6 +3162,7 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(set, settingsSet, std::string, g_commands != 0, 
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(teams, levelSettingsTeams, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(team, levelSettingsTeam, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(apply, settingsApply, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_RET_ACTIVE(applyCopy, settingsApplyCopy, std::string, g_commands != 0, std::string, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(unset, settingsUnset, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(spawnCameraFromView, settingsSpawnCameraFromView, std::string, g_commands != 0, kEditorConsoleTag)
 

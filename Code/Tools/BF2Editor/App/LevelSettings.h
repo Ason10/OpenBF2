@@ -47,6 +47,8 @@ struct SettingSpec
     bool                      live;         // run in the engine when it changes
     const char*               alsoSets = 0; // the engine's value that the command sets besides its own, or 0
     bool                      ofSun = false; // a value of the sun light, which Sky.con's Lightmanager.init makes
+    const char*               copyFile = 0; // another file with the value, in the same command for the game or in
+    const char*               copyTwin = 0; // this one for the editor: an edit changes the lines it has, and adds none
 };
 
 const std::vector<SettingSpec>& levelSettingSpecs();
