@@ -1200,6 +1200,24 @@ void checkLevelObjectFileCombatAreas()
     CHECK(bare.render() == "rem x\r\n\r\nCombatAreaManager.use 1\r\nCombatAreaManager.timeAllowedOutside 10.000000\r\n"
                            + LevelObjectFile::formatCombatArea(fresh, "\r\n") + "\r\n");
 
+    // A file with the manager's lines and no area: the first one directly after them, as the gameplay layers are read.
+    const std::string use = "CombatAreaManager.use 0\r\n", time = "CombatAreaManager.timeAllowedOutside 10.000000\r\n";
+    LevelObjectFile empty;
+    empty.parse("endIf\r\n\r\n" + use + time);
+    LevelObjectFile::CombatAreaSettings switched = empty.combatAreaSettings();
+    switched.use = true;
+    empty.setCombatAreaSettings(switched);
+    empty.appendCombatArea(fresh);
+    const std::string areaText = LevelObjectFile::formatCombatArea(fresh, "\r\n") + "\r\n";
+    CHECK(empty.render() == "endIf\r\n\r\nCombatAreaManager.use 1\r\n" + time + areaText);
+    LevelObjectFile lacking;
+    lacking.parse("endIf\r\n\r\n" + use + "\r\n");
+    switched.hasTimeAllowedOutside = true;
+    switched.timeAllowedOutside = 10.0f;
+    lacking.setCombatAreaSettings(switched);
+    lacking.appendCombatArea(fresh);
+    CHECK(lacking.render() == "endIf\r\n\r\nCombatAreaManager.use 1\r\n" + time + areaText + "\r\n");
+
     // A block with a line the editor does not write is kept as it is.
     LevelObjectFile odd;
     odd.parse("CombatArea.create CA_4\r\nCombatArea.min 0.000000/0.000000\r\nCombatArea.somethingElse 1\r\n");

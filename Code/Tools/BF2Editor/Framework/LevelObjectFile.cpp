@@ -1252,6 +1252,12 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
         for (size_t a = 0; a < m_areas.size(); ++a)
             if (m_areas[a].isNew && !m_areas[a].deleted)
                 areas.text += formatCombatArea(m_areas[a].current, newline) + newline;
+        // The first area follows the manager's lines directly, as in the original's files: after a blank line the gameplay
+        // layers could not be read from the file.
+        for (int s = 0; s < 3 && lastArea == npos; ++s)
+            if (m_settingLine[s] != npos && (areas.at == npos || areas.at <= m_settingLine[s]))
+                areas.at = m_settingLine[s] + 1;
+        areas.opensSection = lastArea == npos && areas.at != npos;
         // Manager lines the file lacks: before the first manager line that follows them in the stock
         // order, else after the last that precedes them, else before the first block, else at the end.
         std::string settingsText;
@@ -1283,6 +1289,12 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
         }
         else if (!areas.text.empty())
         {
+            const std::map<size_t, std::string>::iterator added = pendingSettings.find(areas.at);
+            if (areas.opensSection && added != pendingSettings.end())
+            {
+                areas.text = added->second + areas.text;
+                pendingSettings.erase(added);
+            }
             inserts.push_back(areas);
             std::stable_sort(inserts.begin(), inserts.end(), insertionBefore);
         }

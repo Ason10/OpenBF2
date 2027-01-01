@@ -2790,6 +2790,18 @@ std::string syncLine(const std::string& name)
     return "EditorCombatArea.sync " + name + "\n";
 }
 
+// The game heeds combat areas only with the manager's switch on, which the original had on in a level with areas and off in
+// one without: it goes on with a level's first area and off with its last, in the same step.
+void switchCombatAreas(bool on, std::string& doScript, std::string& undoScript)
+{
+    const dice::hfe::CombatAreaManager* const manager = dice::hfe::CombatAreaManager::getInstance();
+    if (!manager || manager->m_useCombatAreas == on || manager->m_areas.size() != (on ? 0u : 1u))
+        return;
+    const std::string use = "CombatAreaManager.use ", sync = "\nEditorCombatArea.syncManager\n";
+    doScript += use + (on ? "1" : "0") + sync;
+    undoScript += use + (on ? "0" : "1") + sync;
+}
+
 } // namespace
 
 bool EditSession::engineCombatArea(const std::string& name, LevelObjectFile::CombatAreaData& out)
@@ -2994,9 +3006,9 @@ bool EditSession::createCombatAreaOf(const std::string& name, const std::vector<
     entry.label = "Create combat area " + name;
     entry.doScript = defineAreaScript(area) + syncLine(name);
     entry.undoScript = removeAreaScript(name) + syncLine(name);
+    switchCombatAreas(true, entry.doScript, entry.undoScript);
     if (!m_history.execute(entry, result))
         return false;
-    // A file with no manager lines gets the master switch on, or the game ignores its areas.
     dice::hfe::CombatAreaManager* manager = dice::hfe::CombatAreaManager::getInstance();
     if (manager && !manager->m_useCombatAreas)
         logLine(LogLevel::Warning, "combat area: CombatAreaManager.use is off, so the game ignores the areas "
@@ -3105,6 +3117,7 @@ bool EditSession::pasteCombatArea(const std::string& name, std::string& result)
     entry.label = "Paste combat area " + name + " (a copy of " + m_copiedArea.name + ")";
     entry.doScript = defineAreaScript(area) + syncLine(name);
     entry.undoScript = removeAreaScript(name) + syncLine(name);
+    switchCombatAreas(true, entry.doScript, entry.undoScript);
     if (!m_history.execute(entry, result))
         return false;
     m_activeCombatArea = name;
@@ -3130,6 +3143,7 @@ bool EditSession::deleteCombatArea(const std::string& name, std::string& result)
     entry.label = "Delete combat area " + before.name;
     entry.doScript = removeAreaScript(before.name) + syncLine(before.name);
     entry.undoScript = defineAreaScript(before) + syncLine(before.name);
+    switchCombatAreas(false, entry.doScript, entry.undoScript);
     if (!m_history.execute(entry, result))
         return false;
     if (_stricmp(m_activeCombatArea.c_str(), name.c_str()) == 0)
