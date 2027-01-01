@@ -417,6 +417,10 @@ struct NameLessNoCase
 // Returns false only for an empty input list; build and save failures are not propagated.
 // dxt5 selects the output compression group. Atlas resources stay owned by the DLL.
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+int g_textureAtlasPageSize = 0;
+#endif
+
 bool textureAtlasBuild(TextureAtlas* /*thisAtlas - never read*/, vc71::string outputDirectory,
                        vc71::string atlasName, vc71::string inputDirectory,
                        const std::list<vc71::string>& textures, bool dxt5)
@@ -474,7 +478,11 @@ bool textureAtlasBuild(TextureAtlas* /*thisAtlas - never read*/, vc71::string ou
     configuration->setWarningCallback(discardAtlasBuilderWarning);
     configuration->setInputPath(inputDirectory.c_str());
     configuration->setOutputPath(outputDirectory.c_str());
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    configuration->addGroup(atlasName.c_str(), g_textureAtlasPageSize, g_textureAtlasPageSize, format.c_str(), 0, 1);
+#else
     configuration->addGroup(atlasName.c_str(), 0, 0, format.c_str(), 0, 1);
+#endif
     for (std::map<vc71::string, int, NameLessNoCase>::const_iterator it = uniqueNames.begin();
          it != uniqueNames.end(); ++it)
         configuration->addTexture(it->first.c_str(), false);

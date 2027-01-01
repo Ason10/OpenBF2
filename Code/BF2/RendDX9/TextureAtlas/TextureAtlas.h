@@ -69,6 +69,10 @@ void               textureAtlasCollectNames(TextureAtlas* atlas,
 bool               textureAtlasBuild(TextureAtlas* atlas, vc71::string outputDirectory,
                                      vc71::string atlasName, vc71::string inputDirectory,
                                      const std::list<vc71::string>& textures, bool dxt5);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] The largest page side textureAtlasBuild makes; 0 is the device's.
+extern int g_textureAtlasPageSize;
+#endif
 // the entry the callers use (Overgrowth.generateAtlas / save /
 // reload, DecalManager.generateTexture, the undergrowth rebuild): copies its three strings BY value
 // and forwards to the builder.

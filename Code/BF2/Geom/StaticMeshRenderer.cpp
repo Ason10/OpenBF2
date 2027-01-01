@@ -512,6 +512,26 @@ const unsigned int kAtlasCommandLineLimit = 32300u;
 
 } // anonymous namespace
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool staticMeshRendererPackLightMapFiles(StaticMeshRenderer* self, const vc71::string& directory,
+                                         const vc71::string& extension, int pageSize, bool dxt5)
+{
+    vc71::string normalised;
+    std::list<vc71::string> files;
+    collectLightmapFiles(directory, extension, normalised, files);
+
+    vc71::string savePath;
+    dx9rend::readStringSettingDefault("Editor_LevelSavePath", " ERROR ", savePath);
+    vc71::string atlasName(normalised);
+    atlasName += "LightmapAtlas";
+    dx9rend::g_textureAtlasPageSize = pageSize;
+    const bool packed = dx9rend::textureAtlasBuild(self->m_lightmapAtlases[0], savePath, atlasName, savePath,
+                                                   files, dxt5);
+    dx9rend::g_textureAtlasPageSize = 0;
+    return packed;
+}
+#endif
+
 bool staticMeshRendererLoadAllLightMapFilesDll(StaticMeshRenderer* self,
                                                const vc71::string& directory,
                                                const vc71::string& extension)

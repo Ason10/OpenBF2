@@ -1099,12 +1099,18 @@ public:
     // What to ask before the pictures are made; empty when nothing is lost.
     std::string envMapQuestion() const;
     bool generateLightmaps(int quality, const std::string& parts, const std::string& options, std::string& result);
+    // Packs the level's object lightmaps anew, in pages of at most `size` pixels a side; `dxt5` stores all in DXT5,
+    // `clean` leaves out those no object uses.
+    bool packLightmapAtlas(int size, bool dxt5, bool clean, std::string& result);
     // The terrain part of generateLightmaps (the generator already set up): the level's terrain preset, the trace and
     // the copy into the level; and the object part: every static object (or the selected ones) traced from its mesh's
     // samples into a staging folder, the atlas packed, both copied into the level's Lightmaps/Objects.
     bool traceTerrainLightmaps(int quality, bool primary, bool surrounding, bool nearest, bool resume,
                                const std::string& levelDir, const std::string& levelPath, std::string& result);
     bool traceObjectLightmaps(int quality, bool selectedOnly, std::string& result);
+    // A staging folder `root` with every object lightmap the level has: its atlas unpacked, its single ones over them.
+    bool stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root, int& unpacked,
+                              int& kept, std::string& error);
     // The overgrowth's plants with collision as objects, which block light in a trace and get no lightmap themselves. The
     // level's script has them, or after a change of the overgrowth the grown plants. False with `error` when they cannot
     // be made.
@@ -1320,6 +1326,8 @@ public:
     // L2: the level's Lightmaps/Objects lightmaps (<template>=<n>=<x>=<y>=<z>.dds) no object uses and the atlas pages
     // its LightmapAtlas.tai no longer names, reported; with `move`, moved into Lightmaps/Objects/Unused (never deleted).
     bool cleanLightmapFolder(bool move, std::string& result);
+    // Those of the lightmap `files` whose name fits no object's template and place.
+    std::vector<std::string> unusedLightmaps(const std::vector<std::string>& files) const;
     bool hasCopiedTransform() const { return m_haveCopiedTransform; }
 
     // An object deleted and made again gets a new engine id; history scripts keep naming it by an

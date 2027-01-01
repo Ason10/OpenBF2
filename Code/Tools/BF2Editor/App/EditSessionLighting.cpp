@@ -22,6 +22,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -401,6 +402,124 @@ bool EditSession::traceTerrainLightmaps(int quality, bool primary, bool surround
     return true;
 }
 
+bool EditSession::stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root,
+                                       int& unpacked, int& kept, std::string& error)
+{
+    if (!makeStagingFolder("lightmaps", root, error))
+        return false;
+    const std::string folder = levelPath + "/Lightmaps/Objects";
+    const std::string staged = root + "/" + folder + "/";
+    CreateDirectoryA((root + "/Levels").c_str(), 0);
+    CreateDirectoryA((root + "/" + levelPath).c_str(), 0);
+    CreateDirectoryA((root + "/" + levelPath + "/Lightmaps").c_str(), 0);
+    CreateDirectoryA((root + "/" + folder).c_str(), 0);
+    unpacked = kept = 0;
+    std::string index, why;
+    if (ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", index, why))
+    {
+        std::vector<AtlasEntry> entries;
+        if (!parseAtlasIndex(index, entries, why))
+        {
+            error = "the level's LightmapAtlas.tai: " + why;
+            return false;
+        }
+        std::map<std::string, std::string> pages;
+        for (size_t i = 0; i < entries.size(); ++i)
+        {
+            const std::string pageName = atlasFileName(entries[i].atlasFile);
+            std::map<std::string, std::string>::iterator page = pages.find(pageName);
+            if (page == pages.end())
+            {
+                std::string bytes;
+                ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/" + pageName, bytes, why);
+                page = pages.insert(std::make_pair(pageName, bytes)).first;
+            }
+            std::string texture;
+            if (cutAtlasTexture(page->second, entries[i], texture, why)
+                && ObjectLibrary::writeTextFile(staged + atlasFileName(entries[i].texture), texture, why))
+                ++unpacked;
+        }
+    }
+    std::vector<std::string> own;
+    listFolderFiles(levelDir + "Editor/Lightmaps/Objects", std::string(), own);
+    for (size_t i = 0; i < own.size(); ++i)
+    {
+        std::string data;
+        if (own[i].find('/') == std::string::npos
+            && ObjectLibrary::readTextFile(levelDir + "Editor/Lightmaps/Objects/" + own[i], data, why)
+            && ObjectLibrary::writeTextFile(staged + own[i], data, why))
+            ++kept;
+    }
+    return true;
+}
+
+bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string& result)
+{
+    std::string levelDir, levelPath, root, error;
+    if (!lightingLevel(levelDir, levelPath, result))
+        return false;
+    if (size != 256 && size != 512 && size != 1024 && size != 2048)
+    {
+        result = "the texture size is 256, 512, 1024 or 2048";
+        return false;
+    }
+    int unpacked = 0, kept = 0;
+    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, error))
+    {
+        result = "the lightmap atlas NOT packed: " + error;
+        return false;
+    }
+    const std::string folder = levelPath + "/Lightmaps/Objects";
+    std::vector<std::string> names;
+    listFolderFiles(root + "/" + folder, std::string(), names);
+    if (clean)
+    {
+        const std::vector<std::string> unused = unusedLightmaps(names);
+        for (size_t i = 0; i < unused.size(); ++i)
+        {
+            DeleteFileA((root + "/" + folder + "/" + unused[i]).c_str());   // the staged copy
+            names.erase(std::find(names.begin(), names.end(), unused[i]));
+        }
+        logLine(LogLevel::Info, "lighting: %u object lightmaps no object uses are left out of the atlas",
+                static_cast<unsigned>(unused.size()));
+    }
+    if (names.empty())
+    {
+        result = "the lightmap atlas NOT packed: the level has no object lightmaps";
+        return false;
+    }
+    {
+        StagingRedirect redirect(root);
+        runConsoleLine("StaticMeshRenderer.packLightMapFiles " + folder + "/ .dds " + std::to_string(size) + (dxt5 ? " 1" : " 0"));
+    }
+    // The packer leaves out what is larger than a page and says nothing, so its list is counted.
+    std::string index;
+    std::vector<AtlasEntry> packed;
+    if (!ObjectLibrary::readTextFile(root + "/" + folder + "/LightmapAtlas.tai", index, error)
+        || !parseAtlasIndex(index, packed, error) || packed.size() != names.size())
+    {
+        result = "the lightmap atlas NOT packed: " + std::to_string(packed.size()) + " of " + std::to_string(names.size())
+               + " object lightmaps fit into pages of " + std::to_string(size) + " pixels";
+        return false;
+    }
+    names.clear();
+    listFolderFiles(root + "/" + folder, std::string(), names);
+    std::vector<std::pair<std::string, std::string> > files;
+    for (size_t i = 0; i < names.size(); ++i)
+        if (_strnicmp(names[i].c_str(), "LightmapAtlas", 13) == 0)
+            files.push_back(std::make_pair(root + "/" + folder + "/" + names[i], "Lightmaps/Objects/" + names[i]));
+    int written = 0;
+    if (!copyStagedFiles(files, written, error))
+    {
+        result = "the lightmap atlas was packed, but not copied into the level: " + error;
+        return false;
+    }
+    result = "packed " + std::to_string(packed.size()) + " object lightmaps into " + std::to_string(files.size() - 1)
+           + " atlas pages, " + std::to_string(written) + " files written (written now: not an undoable edit)";
+    logLine(LogLevel::Info, "lighting: %s", result.c_str());
+    return true;
+}
+
 bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::string& result)
 {
     std::string levelDir, levelPath;
@@ -436,57 +555,16 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, std::stri
     }
     // The samplers write <Editor_LevelSavePath>/<level path>/Lightmaps/Objects/<template>=<geom>=<position>.dds; the atlas
     // reads that folder through the file manager and writes LightmapAtlas.tai and its pages beside the lightmaps. The
-    // folder starts with every object lightmap the level has - its atlas unpacked (a stock level has nothing else), then
-    // its own single lightmaps over them - so the atlas keeps the objects this trace does not reach.
+    // folder starts with the level's own ones, so the atlas keeps the objects this trace does not reach.
     std::string root, error;
-    if (!makeStagingFolder("lightmaps", root, error))
+    int unpacked = 0, kept = 0;
+    if (!stageObjectLightmaps(levelDir, levelPath, root, unpacked, kept, error))
     {
         result = "object lightmaps NOT generated: " + error;
         return false;
     }
     const std::string folder = levelPath + "/Lightmaps/Objects";
     const std::string staged = root + "/" + folder + "/";
-    CreateDirectoryA((root + "/Levels").c_str(), 0);
-    CreateDirectoryA((root + "/" + levelPath).c_str(), 0);
-    CreateDirectoryA((root + "/" + levelPath + "/Lightmaps").c_str(), 0);
-    CreateDirectoryA((root + "/" + folder).c_str(), 0);
-    int unpacked = 0, kept = 0;
-    std::string index;
-    if (ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/LightmapAtlas.tai", index, error))
-    {
-        std::vector<AtlasEntry> entries;
-        if (!parseAtlasIndex(index, entries, error))
-        {
-            result = "object lightmaps NOT generated: the level's LightmapAtlas.tai: " + error;
-            return false;
-        }
-        std::map<std::string, std::string> pages;
-        for (size_t i = 0; i < entries.size(); ++i)
-        {
-            const std::string pageName = atlasFileName(entries[i].atlasFile);
-            std::map<std::string, std::string>::iterator page = pages.find(pageName);
-            if (page == pages.end())
-            {
-                std::string bytes;
-                ObjectLibrary::readTextFile(levelDir + "Lightmaps/Objects/" + pageName, bytes, error);
-                page = pages.insert(std::make_pair(pageName, bytes)).first;
-            }
-            std::string texture;
-            if (cutAtlasTexture(page->second, entries[i], texture, error)
-                && ObjectLibrary::writeTextFile(staged + atlasFileName(entries[i].texture), texture, error))
-                ++unpacked;
-        }
-    }
-    std::vector<std::string> own;
-    listFolderFiles(levelDir + "Editor/Lightmaps/Objects", std::string(), own);
-    for (size_t i = 0; i < own.size(); ++i)
-    {
-        std::string data;
-        if (own[i].find('/') == std::string::npos
-            && ObjectLibrary::readTextFile(levelDir + "Editor/Lightmaps/Objects/" + own[i], data, error)
-            && ObjectLibrary::writeTextFile(staged + own[i], data, error))
-            ++kept;
-    }
     FILETIME before;
     GetSystemTimeAsFileTime(&before);
     const DWORD start = GetTickCount();

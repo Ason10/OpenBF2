@@ -315,6 +315,7 @@ void EditorShell::draw(const ShellStatus& status)
     drawSaveAsPopup();
     drawNewLevelPopup();
     drawLightmapsPopup();
+    drawLightmapAtlasPopup();
     drawRecordPopup();
     if (m_showDemo)
         ImGui::ShowDemoWindow(&m_showDemo);
@@ -1615,6 +1616,51 @@ void EditorShell::drawLightmapsPopup()
     ImGui::SameLine();
     if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void EditorShell::drawLightmapAtlasPopup()
+{
+    if (m_lightmapAtlas == AtlasShut)
+        return;
+    if (m_lightmapAtlas == AtlasOpening)
+    {
+        ImGui::OpenPopup("Generate Lightmap Atlas");
+        m_lightmapAtlas = AtlasChoices;
+    }
+    if (!ImGui::BeginPopupModal("Generate Lightmap Atlas", 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    bool done = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    if (m_lightmapAtlas == AtlasChoices)
+    {
+        static const char* const kSizes[] = { "256", "512", "1024", "2048" };
+        static const char* const kFormats[] = { "DXT1", "DXT5" };
+        ImGui::SetNextItemWidth(120.0f);
+        ImGui::Combo("Texture Size", &m_atlasSize, kSizes, 4);
+        ImGui::SetNextItemWidth(120.0f);
+        ImGui::Combo("DXT format", &m_atlasFormat, kFormats, 2);
+        ImGui::SetItemTooltip("The format the lightmaps were traced in. Another one gives no better picture.");
+        if (ImGui::Button("Generate"))
+            m_lightmapAtlas = AtlasQuestion;
+        ImGui::SameLine();
+        done = ImGui::Button("Cancel") || done;
+    }
+    else
+    {
+        ImGui::TextUnformatted("Do you want to check for obsolete object lightmaps?");
+        const bool yes = ImGui::Button("Yes");
+        ImGui::SameLine();
+        const bool no = ImGui::Button("No");
+        if ((yes || no) && m_session)
+            m_session->runCommand("EditorLighting.atlas " + std::to_string(256 << m_atlasSize) + (m_atlasFormat ? " 1" : " 0")
+                                  + (yes ? " 1" : " 0"), "lighting");
+        done = yes || no || done;
+    }
+    if (done)
+    {
+        m_lightmapAtlas = AtlasShut;
+        ImGui::CloseCurrentPopup();
+    }
     ImGui::EndPopup();
 }
 

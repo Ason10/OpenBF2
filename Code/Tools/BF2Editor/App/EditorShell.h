@@ -177,6 +177,7 @@ private:
     void openSaveAs();
     void openPack();
     void openLightmaps();
+    void openLightmapAtlas() { m_lightmapAtlas = AtlasOpening; }
     void drawOpenLevelMenu(const char* label);
     void drawPanelItems();
     void drawLayoutItems();
@@ -207,6 +208,7 @@ private:
     void drawNewLevelPopup();
     // Compile > Generate lightmaps: the retail lightmap dialog's terrain options, then EditorLighting.lightmaps.
     void drawLightmapsPopup();
+    void drawLightmapAtlasPopup();
     // The Light menu (the retail host's light presets and the sun from the camera), and its save popup.
     void drawLightMenu();
     void drawLightPresetPopup();
@@ -285,6 +287,10 @@ private:
     bool m_lightmapNearest = false;
     bool m_lightmapResume = false;
     std::string m_lightmapResult;
+    // The Generate Lightmap Atlas window: shut, about to open, its choices, then its question.
+    enum AtlasStep { AtlasShut, AtlasOpening, AtlasChoices, AtlasQuestion } m_lightmapAtlas = AtlasShut;
+    int  m_atlasSize = 3;              // index into 256, 512, 1024, 2048
+    int  m_atlasFormat = 0;            // DXT1, DXT5
     std::string m_capturing;        // the action whose new key the Keyboard shortcuts window waits for
     int  m_captureCooldown;         // frames left in which shortcuts stay off after a capture
     bool m_quit;

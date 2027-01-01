@@ -370,37 +370,8 @@ bool EditSession::applyObjectsScale(const std::string& scale, std::string& resul
 
 // L2: clean the lightmap folder
 
-bool EditSession::cleanLightmapFolder(bool move, std::string& result)
+std::vector<std::string> EditSession::unusedLightmaps(const std::vector<std::string>& files) const
 {
-    std::string levelDir, levelPath, error;
-    if (!lightingLevel(levelDir, levelPath, error) || !dice::hfe::world::objectManager)
-    {
-        result = error.empty() ? "no level is open" : error;
-        return false;
-    }
-    const std::string folder = levelDir + "Lightmaps/Objects";
-    std::vector<std::string> files, atlasPages;
-    WIN32_FIND_DATAA found;
-    HANDLE h = FindFirstFileA((folder + "/*.dds").c_str(), &found);
-    if (h != INVALID_HANDLE_VALUE)
-    {
-        do
-        {
-            const std::string name = found.cFileName;
-            std::string lowered = name;
-            for (size_t i = 0; i < lowered.size(); ++i)
-                lowered[i] = static_cast<char>(lowered[i] >= 'A' && lowered[i] <= 'Z' ? lowered[i] - 'A' + 'a' : lowered[i]);
-            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-                (lowered.find("lightmapatlas") == std::string::npos ? files : atlasPages).push_back(name);
-        } while (FindNextFileA(h, &found));
-        FindClose(h);
-    }
-    // The pages an older, larger atlas left: the folder's index names every page the game reads.
-    std::vector<AtlasEntry> entries;
-    std::string index, why;
-    const bool indexRead = ObjectLibrary::readTextFile(folder + "/LightmapAtlas.tai", index, why)
-                           && parseAtlasIndex(index, entries, why);
-    const std::vector<std::string> stalePages = indexRead ? unnamedAtlasPages(entries, atlasPages) : std::vector<std::string>();
     // The objects by template (lower case) and truncated position.
     std::set<std::string> used;
     const std::map<unsigned int, IObject*>& roots = dice::hfe::world::objectManager->getAllObjectsFromGrid();
@@ -445,6 +416,41 @@ bool EditSession::cleanLightmapFolder(bool move, std::string& result)
         if (!used.count(key))
             unused.push_back(name);
     }
+    return unused;
+}
+
+bool EditSession::cleanLightmapFolder(bool move, std::string& result)
+{
+    std::string levelDir, levelPath, error;
+    if (!lightingLevel(levelDir, levelPath, error) || !dice::hfe::world::objectManager)
+    {
+        result = error.empty() ? "no level is open" : error;
+        return false;
+    }
+    const std::string folder = levelDir + "Lightmaps/Objects";
+    std::vector<std::string> files, atlasPages;
+    WIN32_FIND_DATAA found;
+    HANDLE h = FindFirstFileA((folder + "/*.dds").c_str(), &found);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            const std::string name = found.cFileName;
+            std::string lowered = name;
+            for (size_t i = 0; i < lowered.size(); ++i)
+                lowered[i] = static_cast<char>(lowered[i] >= 'A' && lowered[i] <= 'Z' ? lowered[i] - 'A' + 'a' : lowered[i]);
+            if (!(found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                (lowered.find("lightmapatlas") == std::string::npos ? files : atlasPages).push_back(name);
+        } while (FindNextFileA(h, &found));
+        FindClose(h);
+    }
+    // The pages an older, larger atlas left: the folder's index names every page the game reads.
+    std::vector<AtlasEntry> entries;
+    std::string index, why;
+    const bool indexRead = ObjectLibrary::readTextFile(folder + "/LightmapAtlas.tai", index, why)
+                           && parseAtlasIndex(index, entries, why);
+    const std::vector<std::string> stalePages = indexRead ? unnamedAtlasPages(entries, atlasPages) : std::vector<std::string>();
+    std::vector<std::string> unused = unusedLightmaps(files);
     char text[200];
     std::snprintf(text, sizeof(text), "%u object lightmap%s in ", static_cast<unsigned>(files.size()), files.size() == 1 ? "" : "s");
     result = text + folder;

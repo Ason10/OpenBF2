@@ -110,6 +110,12 @@ bool staticMeshRendererTryLoadLightmapTexture(StaticMeshRenderer* self,
 bool staticMeshRendererLoadAllLightMapFilesDll(StaticMeshRenderer* self,
                                                const vc71::string& directory,
                                                const vc71::string& extension);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] staticMeshRendererLoadAllLightMapFilesDll with the largest page side and the compression the
+// editor's atlas window offers.
+bool staticMeshRendererPackLightMapFiles(StaticMeshRenderer* self, const vc71::string& directory,
+                                         const vc71::string& extension, int pageSize, bool dxt5);
+#endif
 // The batched form packs the files in batches, each sized so that a dice_TextureAtlasTool command
 // line naming them would stay under 32300 characters (the line is built, never run), into
 // "LightmapAtlas<N>" atlases numbered from 0. False when a batch fails, which includes an empty file

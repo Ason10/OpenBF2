@@ -1682,6 +1682,10 @@ std::string levelReloadObjects() { return hostToolAction("reloadAll", ""); }
 std::string levelRepositionObjects() { return hostToolAction("reposition", ""); }
 std::string levelObjectsScale(const std::string& scale) { return hostToolAction("objectsScale", scale); }   // the history's replay
 std::string lightingCleanLightmaps(int move) { return hostToolAction("cleanLightmaps", move ? "1" : "0"); }
+std::string lightingAtlas(int size, int dxt5, int clean)
+{
+    return hostToolAction("atlas", std::to_string(size) + " " + std::to_string(dxt5) + " " + std::to_string(clean));
+}
 std::string templateOp(const std::string& op, const std::string& a, const std::string& b, const std::string& c)
 {
     return hostToolAction("template", op + "\n" + a + "\n" + b + "\n" + c);
@@ -2572,6 +2576,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(lightSetupMode, lightingLightSetupMode, std::str
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(lightSetupSet, lightingLightSetupSet, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(lightSetupSave, lightingLightSetupSave, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(cleanLightmaps, lightingCleanLightmaps, std::string, g_commands != 0, int, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_3_RET_ACTIVE(atlas, lightingAtlas, std::string, g_commands != 0, int, int, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(groundHemi, lightingGroundHemi, std::string, g_commands != 0, int, Vec3, float, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(minimap, lightingMinimap, std::string, g_commands != 0, int, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(envMaps, lightingEnvMaps, std::string, g_commands != 0, kEditorConsoleTag)

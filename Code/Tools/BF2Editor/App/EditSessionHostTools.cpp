@@ -541,6 +541,12 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return applyObjectsScale(argument, result);
     if (action == "cleanLightmaps")
         return cleanLightmapFolder(argument == "1", result);
+    if (action == "atlas")
+    {
+        int size = 0, dxt5 = 0, clean = 0;
+        std::sscanf(argument.c_str(), "%d %d %d", &size, &dxt5, &clean);
+        return packLightmapAtlas(size, dxt5 != 0, clean != 0, result);
+    }
     if (action == "template")
     {
         // "<op>\n<a>\n<b>\n<c>" (the EditorObjectTemplate rows pack their arguments so).

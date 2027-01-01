@@ -545,7 +545,8 @@ void ClassicLayout::compileMenu()
     {
         if (item("Generate Lightmaps...", "", false, levelOpen()))
             m_shell.openLightmaps();
-        unavailable("Generate Atlas Lightmaps...");
+        if (item("Generate Atlas Lightmaps...", "", false, levelOpen()))
+            m_shell.openLightmapAtlas();
         if (item("Clean Lightmap Folder", "", false, levelOpen()))
             run("EditorLighting.cleanLightmaps 1", "lighting");
         ImGui::SetItemTooltip("Moves unused object lightmaps into Lightmaps/Objects/Unused; nothing is deleted.");
@@ -740,7 +741,7 @@ void ClassicLayout::levelEditorMenu()
         { "CreateRoadTemplate", open && s->roads().isOpen(), [&] { askRoad(RoadAsk::NewTemplate); } },
         { "DefineLevelBrush", open, panel("Bundles and brushes") },
         { "DisconnectRoad", !road.empty(), command("EditorRoad.disconnect") },
-        { "GenerateAtlasLightmaps", false, 0 },
+        { "GenerateAtlasLightmaps", open, [this] { m_shell.openLightmapAtlas(); } },
         { "GroupObjects", selected, command("EditorSelection.groupNew") },
         { "LastOffsetCopy", s && s->selection().size() == 2, command("EditorClipboard.lastOffsetCopy") },
         { "PasteInPlace", s && s->clipboardSize() != 0 && !s->lastOffsetArmed(), command("EditorClipboard.pasteInPlace") },

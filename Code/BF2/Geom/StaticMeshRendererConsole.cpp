@@ -53,6 +53,14 @@ bool consoleLoadAllLightMapFilesDll(const std::string& directory, const std::str
                                                      extensionCopy);
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void consolePackLightMapFiles(const std::string& directory, const std::string& extension, int pageSize, bool dxt5)
+{
+    staticMeshRendererPackLightMapFiles(staticMeshRendererSingleton(), vc71::string(directory.c_str()),
+                                        vc71::string(extension.c_str()), pageSize, dxt5);
+}
+#endif
+
 } // anonymous namespace
 
 // `SetConsoleClassDefaults("StaticMeshRenderer", 2, 0)`.
@@ -66,6 +74,14 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(loadAllLightMapFiles, consoleLoadAllLightMapFile
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(loadAllLightMapFilesDLL, consoleLoadAllLightMapFilesDll, bool,
                                 staticMeshRendererSingleton() != 0, std::string, std::string,
                                 kStaticMeshRendererConsoleTag)
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// [CHOSEN, not recovered] StaticMeshRenderer.packLightMapFiles <directory> <extension> <page side> <DXT5> - the
+// single-atlas builder as the editor's atlas window sets it.
+BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(packLightMapFiles, consolePackLightMapFiles,
+                                   staticMeshRendererSingleton() != 0, std::string, std::string, int, bool,
+                                   kStaticMeshRendererConsoleTag)
+#endif
 
 bool registerStaticMeshRendererConsoleObjects()
 {

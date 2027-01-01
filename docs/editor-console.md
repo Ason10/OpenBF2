@@ -657,6 +657,12 @@ EditorLighting.lightmaps <quality 0..3> <parts> <-|nearest|resume|nearest+resume
                 binds the 2006 editor's lightmapGeneration object and terrain.drawPrimaryLightmaps /
                 drawSurroundingLightmaps. Written at once, not undoable)
 
+EditorLighting.atlas <256|512|1024|2048> <0|1> <0|1>
+                (Compile > Generate Atlas Lightmaps: packs the level's object lightmaps - its atlas unpacked, those in
+                Editor/Lightmaps/Objects over them - into pages of at most that size. The second argument stores them in
+                DXT5, else each keeps its own format; the third leaves out those no object uses. Refuses when one is
+                larger than a page; written at once)
+
 EditorLighting.cleanLightmaps <0|1>  (the object lightmaps in Lightmaps/Objects no object uses, matched by
                 template and truncated position, and the atlas pages LightmapAtlas.tai no longer names;
                 reported, or with 1 moved into Lightmaps/Objects/Unused - nothing is deleted)
