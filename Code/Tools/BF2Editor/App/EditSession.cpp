@@ -1245,6 +1245,7 @@ std::string EditSession::unsavedSummary()
         text += " The material files changed.";
     if (m_layerModel.active() && m_layerModel.layersChanged())
         text += " The gameplay layers changed.";
+    text += refusedGameplayEdits();
     const std::vector<size_t> animations = m_animations.modified();
     for (size_t i = 0; i < animations.size(); ++i)
         text += (i ? ", " : " Animation systems changed: ") + m_animations.document(animations[i]).path
@@ -1260,7 +1261,7 @@ bool EditSession::hasUnsavedChanges()
         || m_materials.modified() || m_descriptions.modified() || animationsModified()
         || (m_layerModel.active() && m_layerModel.layersChanged()) || m_editableTerrain.groundChanged()
         || m_editableTerrain.painted() || overgrowthChanged() || m_roads.changed()
-        || m_editableTerrain.lowDetailTextureChanged())
+        || m_editableTerrain.lowDetailTextureChanged() || (m_hudDocument && !m_hudDocument->unsavedText().empty()))
         return true;
     if (!m_document || !m_document->isOpen())
         return m_history.isDirty();
@@ -1268,7 +1269,21 @@ bool EditSession::hasUnsavedChanges()
     for (size_t f = 0; f < report.files.size(); ++f)
         if (report.files[f].changed)
             return true;
-    return !report.settings.empty() || !report.unsaved.empty();
+    return !report.settings.empty() || !report.unsaved.empty() || !refusedGameplayEdits().empty();
+}
+
+std::string EditSession::refusedGameplayEdits()
+{
+    size_t gameplay = 0;
+    if (!m_layerModel.active() || !m_document || !m_document->gameplayFile(gameplay))
+        return std::string();
+    SavePlan plan;      // what a save would do now, never written
+    m_layerModel.planGenerated(m_document->objects(gameplay).render(), plan, false);
+    std::string text;
+    for (const SavePart& part : plan.parts())
+        if (part.refused())
+            text += " " + part.answer() + ".";
+    return text;
 }
 
 // IEditorCommands

@@ -241,6 +241,8 @@ public:
     // Whether a save would write anything (or something changed that cannot be saved): edits that were
     // undone, or that cancel out, leave nothing to ask about.
     bool hasUnsavedChanges();
+    // Why the edits are missing in a game mode's file that the last save could not write; "" without one.
+    std::string refusedGameplayEdits();
 
     // Layers and filters (WP5 part 2)
     // A layer is the number every placed object carries (IObject::getLayer, the .con's
