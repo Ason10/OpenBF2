@@ -4712,6 +4712,14 @@ bool EditSession::cutSelection(std::string& result)
     return true;
 }
 
+void EditSession::runPasteAt(float x, float y)
+{
+    std::string where;
+    m_pasteAtPointer = surfaceAt(x, y, m_pastePoint, where);
+    runCommand("EditorClipboard.paste", "paste");
+    m_pasteAtPointer = false;
+}
+
 bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& result)
 {
     if (m_lastOffsetArmed && !atGiven)
@@ -4722,7 +4730,9 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
         return false;
     }
     float point[3] = { at.x, at.y, at.z };
-    if (!atGiven)
+    if (!atGiven && m_pasteAtPointer)
+        std::copy(m_pastePoint, m_pastePoint + 3, point);
+    else if (!atGiven)
         pointAtViewCentre(point);
     std::vector<NewObject> objects = m_clipboard;
     for (size_t i = 0; i < objects.size(); ++i)

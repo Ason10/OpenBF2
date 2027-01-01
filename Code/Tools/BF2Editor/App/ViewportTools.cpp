@@ -2310,7 +2310,12 @@ void ViewportTools::handleShortcuts(EditSession& session, const FreeCamera& came
     if (pressed("edit.cut") && selected && !roadTool)
         session.runCommand("EditorClipboard.cut", "cut");
     if (pressed("edit.paste") && (roadTool ? session.copiedSpline() >= 0 : session.clipboardSize() != 0))
-        session.runCommand(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");
+    {
+        if (roadTool || pointerOverUi())
+            session.runCommand(roadTool ? "EditorRoad.splinePaste" : "EditorClipboard.paste", "paste");
+        else
+            session.runPasteAt(ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y);
+    }
     const char* const modes[] = { "gizmo.select", "gizmo.move", "gizmo.rotate" };
     for (int i = 0; i < 3; ++i)
     {

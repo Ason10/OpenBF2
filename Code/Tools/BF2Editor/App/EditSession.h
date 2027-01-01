@@ -378,6 +378,8 @@ public:
     bool copySelection(std::string& result);
     bool cutSelection(std::string& result);
     bool pasteClipboard(const dice::hfe::Vec3& at, bool atGiven, std::string& result);
+    // Pastes under the pixel, or at the view's centre when nothing is there.
+    void runPasteAt(float x, float y);
     // The grid the Edit menu's snap uses (the gizmo's move snap, set by ViewportTools each frame).
     float gridStep() const { return m_gridStep; }
     // The camera the session edits through (its mode and position for the menus).
@@ -1651,6 +1653,8 @@ private:
     MaterialDocuments             m_materials;
     DescriptionDocuments          m_descriptions;
     bool                          m_lastOffsetArmed = false;
+    bool                          m_pasteAtPointer = false;     // runPasteAt is pasting, at m_pastePoint
+    float                         m_pastePoint[3] = { 0.0f, 0.0f, 0.0f };
     NewObject                     m_lastOffset;
     float                         m_lastOffsetStep[2] = { 0.0f, 0.0f };   // X and Z from one object to the next
     bool                          m_measureTool = false;
