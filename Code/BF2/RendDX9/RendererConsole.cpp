@@ -26,6 +26,14 @@ namespace dx9rend {
 extern IBase* g_PostProductionFrameWorkOwner;     // BF2Render.cpp - ds:0x1023F7C0
 extern void*  g_rendererBase;                     // RendDX9Init.cpp - dword_1023B970
 extern IBase* g_Renderer;                         // BF2Render.cpp - dword_1023D098
+extern void*  g_textureManager;                   // TextureManager.cpp
+
+// TextureManager.cpp - the texture set of a level: "<base>_<set>.dds" is used where it exists.
+const char* textureManagerGetFileSuffix();
+void textureManagerSetFileSuffix(const char* suffix);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+void textureManagerRefreshFileSuffix();
+#endif
 
 // BF2Render.cpp - Renderer::makeTopWorldScreen (0x1002C5F0) and the two forced-lod
 // setters (0x1002D480 / 0x1002D4A0) with the renderer dwords their GET arms read (+0x7DC / +0x7E0).
@@ -298,6 +306,17 @@ BF2_CONSOLE_PROPERTY_FN(waterNormalMap, std::string, g_Renderer != 0,
 BF2_CONSOLE_OBJECT("renderer", 1, 0)
 BF2_CONSOLE_PROPERTY_FN(drawFps, int, g_Renderer != 0,
                         rendererGetDrawFps(), rendererSetDrawFps, kRendererConsoleTag)
+
+void setCustomTextureSuffix(const std::string& suffix) { textureManagerSetFileSuffix(suffix.c_str()); }
+
+BF2_CONSOLE_OBJECT("texturemanager", 2, 0)
+BF2_CONSOLE_PROPERTY_FN(customTextureSuffix, std::string, g_textureManager != 0,
+                        std::string(textureManagerGetFileSuffix()), setCustomTextureSuffix, kRendererConsoleTag)
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+// The original editor's line that shows a set chosen after the level was loaded.
+BF2_CONSOLE_METHOD_0_ACTIVE(updateCustomTextures, textureManagerRefreshFileSuffix, g_textureManager != 0,
+                            kRendererConsoleTag)
+#endif
 
 } // anonymous namespace
 

@@ -222,6 +222,9 @@ public:
     // sub_10018C50 - re-upload one texture (or, with tex null, look it up by name first).
     bool reupload(const vc71::string& name, EngineTexture* tex);
     void refreshFileSuffix();
+    const vc71::string& fileSuffix() const { return m_fileSuffix; }
+    // Cached textures follow at the next refreshFileSuffix.
+    void setFileSuffix(const char* suffix) { m_byteD8 = 1; m_fileSuffix = suffix; }
 
     // sub_10018550 - the code-created-texture entry (a thunk onto the 2D create with depth 1).
     // Meme::Texture's blank render targets and its onDeviceReset re-creation both come through it.
@@ -1195,6 +1198,16 @@ void TextureManager::refreshFileSuffix()
 void textureManagerRefreshFileSuffix()
 {
     static_cast<TextureManager*>(g_textureManager)->refreshFileSuffix();
+}
+
+const char* textureManagerGetFileSuffix()
+{
+    return static_cast<TextureManager*>(g_textureManager)->fileSuffix().c_str();
+}
+
+void textureManagerSetFileSuffix(const char* suffix)
+{
+    static_cast<TextureManager*>(g_textureManager)->setFileSuffix(suffix);
 }
 
 
