@@ -150,6 +150,10 @@ BF2_CONSOLE_PROPERTY(name, std::string, objectManager->getActiveObject(), setNam
 // member (+0xA4). isObjectActive 0x87E7380: getActiveObject() != 0.
 BF2_CONSOLE_PROPERTY(absolutePosition, Vec3, objectManager->getActiveObject(), setAbsolutePosition, getAbsolutePosition, kObjectManagerConsoleTag)
 
+// Reads or writes where the movement of a triggerable target ends. The rotation is kept as given, unlike Object.rotation.
+BF2_CONSOLE_PROPERTY(absolutePositionSecondary, Vec3, objectManager->getActiveObject(), setAbsolutePositionSecondary, getAbsolutePositionSecondary, kObjectManagerConsoleTag)
+BF2_CONSOLE_PROPERTY(rotationSecondary, Vec3, objectManager->getActiveObject(), setRotationSecondary, getRotationSecondary, kObjectManagerConsoleTag)
+
 // Reads or writes the active object's absolute transform using the Mat4 text format.
 BF2_CONSOLE_PROPERTY(absoluteTransformation, Mat4, objectManager->getActiveObject(), setAbsoluteTransformation, getAbsoluteTransformation, kObjectManagerConsoleTag)
 
