@@ -42,8 +42,9 @@ void loadModObject(const std::string& name);
 // The objects of every game mode of the level: the gameplay layers show them all. To be called before the sounds, collision
 // meshes and animations of a level are read, which happens once.
 void loadGameplayObjects(const std::string& levelPath);
-// Logs the meshes of the mod that were looked for and are not loaded.
-void reportMissedMeshes();
+// Once the level is open: loads the mod's objects and meshes that the engine looked for before anything named them, and logs
+// those that cannot be loaded. One looked for later is logged at once.
+void loadMissedObjects();
 // Gives the mod's objects back what the open level's scripts changed.
 void undoLevelChanges();
 // The first change of a level's scripts to the mod's objects that cannot be undone, "<template>.<method> in <script>"; "" for

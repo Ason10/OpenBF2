@@ -573,7 +573,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
             name.c_str(), static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart,
             io::editorFileCounts.unpacked, io::editorFileCounts.archived, gameMode.c_str(), m_layerSize, memoryLeft());
     reportUnknownCommands(name);
-    reportMissedMeshes();
+    loadMissedObjects();
     return true;
 }
 

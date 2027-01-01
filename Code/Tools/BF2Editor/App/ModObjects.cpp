@@ -542,7 +542,24 @@ std::unordered_set<std::string> g_asked;    // the names looked for so far, foun
 std::set<std::string> g_ran;                // the scripts of the mod that are loaded
 int g_access = 0;                           // the console's when no script runs, which a full load has
 std::set<std::string, NoCaseStringCompare> g_missed;
+std::vector<std::string> g_waiting;         // looked for while a level opens, known, and not loaded: loadMissedObjects() takes them
+bool g_levelOpen = false;
 std::vector<std::string> g_early;           // looked for while scripts of the mod load, maybe before the one that makes it
+
+std::string missedMeshes()
+{
+    ConsoleObject* const method = mainConsoleObjects->getConsoleObject("GeometryTemplate", "missed");
+    if (method)
+        return method->execute(0, 0);
+    logLine(LogLevel::Error, "mod: the renderer does not tell the meshes it misses");
+    return std::string();
+}
+
+void reportNotLoaded(const std::string& name)
+{
+    logLine(LogLevel::Error, "mod: %s was looked for and is not loaded, but %s makes it", name.c_str(),
+            g_index->scriptsOf(name)[0].c_str());
+}
 
 void templateMissing(const std::string& name)
 {
@@ -551,13 +568,16 @@ void templateMissing(const std::string& name)
         g_early.push_back(name);
         return;
     }
-    if (!g_missed.insert(name).second)
-        return;
-    if (g_index->makesObject(name))
-        logLine(LogLevel::Error, "mod: %s was looked for and is not loaded, but %s makes it", name.c_str(),
-                g_index->scriptsOf(name)[0].c_str());
-    else
-        logLine(LogLevel::Info, "mod: nothing makes %s", name.c_str());
+    const bool known = g_index->makesObject(name);
+    if (known && !g_levelOpen)
+        g_waiting.push_back(name);
+    else if (g_missed.insert(name).second)
+    {
+        if (known)
+            reportNotLoaded(name);
+        else
+            logLine(LogLevel::Info, "mod: nothing makes %s", name.c_str());
+    }
 }
 
 void loadNamed(const std::string* names, int count)
@@ -631,6 +651,7 @@ void findModObjects()
     keepModScripts();
     io::editorBeforeExecute = &beforeExecute;
     world::editorTemplateMissing = &templateMissing;
+    missedMeshes();                             // from now on
     logLine(LogLevel::Info, "mod: its objects are loaded when something names them");
 }
 
@@ -665,21 +686,30 @@ void loadGameplayObjects(const std::string& levelPath)
     g_late = true;
 }
 
-void reportMissedMeshes()
+void loadMissedObjects()
 {
     if (!g_index)
         return;
-    ConsoleObject* const method = mainConsoleObjects->getConsoleObject("GeometryTemplate", "missed");
-    if (!method)
-    {
-        logLine(LogLevel::Error, "mod: the renderer does not tell the meshes it misses");
-        return;
-    }
-    std::istringstream names(method->execute(0, 0));
-    for (std::string name; std::getline(names, name); )
+    g_levelOpen = true;
+    std::vector<std::string> objects;
+    objects.swap(g_waiting);
+    std::vector<std::string> meshes;
+    std::istringstream missed(missedMeshes());
+    for (std::string name; std::getline(missed, name); )
         if (g_index->makes(name))
-            logLine(LogLevel::Error, "mod: the mesh %s was looked for and is not loaded, but %s makes it", name.c_str(),
-                    g_index->scriptsOf(name)[0].c_str());
+            meshes.push_back(name);
+    std::vector<std::string> names(objects);
+    names.insert(names.end(), meshes.begin(), meshes.end());
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        loadModObject(names[i]);
+        logLine(LogLevel::Info, "mod: %s was looked for before anything named it, and is loaded now", names[i].c_str());
+    }
+    for (size_t i = 0; i < objects.size(); ++i)
+        world::objectTemplateManager->getTemplate(objects[i]);      // templateMissing() reports what still fails
+    for (size_t i = 0; i < meshes.size(); ++i)
+        if (!geometries().getTemplate(meshes[i]))
+            reportNotLoaded(meshes[i]);
 }
 
 bool updateObjectList()
@@ -734,6 +764,7 @@ bool loadEachObjectAlone(const std::string& results)
 
 void undoLevelChanges()
 {
+    g_levelOpen = false;
     for (size_t i = g_changes.size(); i-- > 0; )
     {
         const world::IObjectTemplate* const changed = world::objectTemplateManager->getTemplate(g_changes[i].objectTemplate);

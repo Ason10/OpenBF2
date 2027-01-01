@@ -272,7 +272,7 @@ void* GeometryTemplateManager::queryInterface(unsigned int iid) const
 // The mod's templates, which stay registered when a level is unloaded: those made while g_keepsNew is set.
 static std::set<const void*> g_keptTemplates;
 static bool g_keepsNew = false;
-// The names getTemplate found nothing for, once the mod's templates are loaded in parts.
+// The names getTemplate found nothing for, from the first question for them on.
 static std::set<std::string> g_missed;
 static bool g_recordsMissed = false;
 #endif
@@ -895,15 +895,16 @@ BF2_CONSOLE_PROPERTY_FN(maxTextureRepeat, int, activeGeometryTemplate() != 0,
 void keepNewTemplates(bool keep)
 {
     g_keepsNew = keep;
-    g_recordsMissed = true;
     particleSystemManagerKeepNew(keep);
 }
 
 BF2_CONSOLE_METHOD_1(keepNew, keepNewTemplates, bool, kGeometryTemplateConsoleTag)
 
 // [CHOSEN, not recovered] The names looked for and not found since the last call, without those made since; one a line.
+// The first call starts it: a run that never asks keeps no names.
 std::string takeMissedTemplates()
 {
+    g_recordsMissed = true;
     std::set<std::string> missed;
     missed.swap(g_missed);
     std::string names;
