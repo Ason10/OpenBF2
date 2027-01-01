@@ -511,6 +511,7 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     LARGE_INTEGER frequency, start, end;
     QueryPerformanceFrequency(&frequency);
     QueryPerformanceCounter(&start);
+    io::editorFileCounts = io::EditorFileCounts();
 
     searchLevelFolder(path);
     io::editorUnknownCommand = &noteUnknownCommand;
@@ -553,9 +554,9 @@ bool EditorLevel::open(const std::string& name, const std::string& askedGameMode
     m_gameMode = gameMode;
     m_maxPlayers = maxPlayers;
     m_layerSize = m_game->getCurrentMapSize();
-    logLine(LogLevel::Info, "level: %s open (%.1f s), %s layer %d, %u MB of memory left", name.c_str(),
-            static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart, gameMode.c_str(), m_layerSize,
-            memoryLeft());
+    logLine(LogLevel::Info, "level: %s open (%.1f s; files: %u unpacked, %u from archives), %s layer %d, %u MB of memory left",
+            name.c_str(), static_cast<double>(end.QuadPart - start.QuadPart) / frequency.QuadPart,
+            io::editorFileCounts.unpacked, io::editorFileCounts.archived, gameMode.c_str(), m_layerSize, memoryLeft());
     reportUnknownCommands(name);
     return true;
 }

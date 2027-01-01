@@ -35,6 +35,7 @@ typedef std::vector<IArchive*>::const_iterator ArcIter;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 std::string editorLooseRoot;
 std::string editorStagingRoot;
+EditorFileCounts editorFileCounts;
 
 static bool readBeforeArchives(const std::string& searchPath)
 {
@@ -461,6 +462,7 @@ IStream* FileManager::open(const std::string& name, IFileSystem::FileMode mode,
         expandPath(p, *it, &full, m_fileSystem);
         if (IStream* const loose = m_fileSystem->open(full, IFileSystem::FILEMODE_READ, access, a6))
         {
+            ++editorFileCounts.unpacked;
             loadStat->setCurrentFile(name);
             loadStat->incLoadCounter(1);
             return loose;
@@ -492,6 +494,9 @@ IStream* FileManager::open(const std::string& name, IFileSystem::FileMode mode,
             {
                 loadStat->setCurrentFile(path);
                 loadStat->incLoadCounter(1);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                ++editorFileCounts.archived;
+#endif
                 m_isLastFileOpenedFromArchive = true;      // set only on this branch
                 return f;
             }

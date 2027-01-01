@@ -181,6 +181,7 @@ void loadModObjects()
 
     const std::string folder = "Objects/";
     const ULONGLONG start = GetTickCount64();
+    io::editorFileCounts = io::EditorFileCounts();
     static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
 
     std::list<io::FileInfo> files;
@@ -193,9 +194,9 @@ void loadModObjects()
     if (kept.failed || !kept.output.empty())
         logLine(LogLevel::Error, "mod: the renderer does not keep the mod's meshes: %s", kept.output.c_str());
 
-    logLine(LogLevel::Info, "mod: its objects are loaded, %u templates (%.1f s)",
+    logLine(LogLevel::Info, "mod: its objects are loaded, %u templates (%.1f s; files: %u unpacked, %u from archives)",
             static_cast<unsigned>(world::objectTemplateManager->getGlobalTemplateList()->size()),
-            static_cast<double>(GetTickCount64() - start) / 1000.0);
+            static_cast<double>(GetTickCount64() - start) / 1000.0, io::editorFileCounts.unpacked, io::editorFileCounts.archived);
 }
 
 } // namespace bf2editor

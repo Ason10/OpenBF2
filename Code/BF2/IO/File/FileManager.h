@@ -236,6 +236,12 @@ extern std::string editorLooseRoot;
 // The folder of the staging folders, with a slash at the end: they hold unsaved edits, so they are read before
 // everything else.
 extern std::string editorStagingRoot;
+// The files opened for reading since the counts were last set to 0.
+struct EditorFileCounts
+{
+    unsigned int unpacked, archived;
+};
+extern EditorFileCounts editorFileCounts;
 #endif
 
 } // namespace io

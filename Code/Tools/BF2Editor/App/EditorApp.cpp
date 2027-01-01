@@ -744,7 +744,12 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
     std::string unsavedText;
     bool relaunchAsked = false;         // a layer switch is waiting on the close prompt
 
-    logLine(LogLevel::Info, "interactive: frame loop%s", m_options.maxFrames ? " (bounded by +frames)" : "");
+    FILETIME started, ended, kernel, user, loopStart;
+    GetProcessTimes(GetCurrentProcess(), &started, &ended, &kernel, &user);
+    GetSystemTimeAsFileTime(&loopStart);
+    const auto ticks = [](const FILETIME& t) { return static_cast<long long>(t.dwHighDateTime) << 32 | t.dwLowDateTime; };
+    logLine(LogLevel::Info, "interactive: frame loop%s, %.1f s after the start", m_options.maxFrames ? " (bounded by +frames)" : "",
+            static_cast<double>(ticks(loopStart) - ticks(started)) / 1e7);
     if (settings.getBool("window.maximized", false) && m_options.windowWidth <= 0 && m_options.windowHeight <= 0)
         m_window.maximize();
     bool wasPlaying = false;            // soldier mode was on last frame (the mouse is taken when it starts)
