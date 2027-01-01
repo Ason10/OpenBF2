@@ -65,7 +65,7 @@ const struct { const char* parent; const char* label; const char* className; } k
     { "Gameplay", "ControlPoints", "ControlPoint" }, { "Gameplay", "SpawnPoints", "SpawnPoint" },
     { "Gameplay", "ObjectSpawners", "ObjectSpawner" }, { "Ambient", "AmbientTriggers", "Trigger" },
     { "Ambient", "AmbientEffects", "AmbientEffectArea" }, { "Ambient", "AmbientSounds", 0 },
-    { "Triggerables", "Triggerables", 0 }, { "Triggerables", "Triggerable Targets", 0 },
+    { "Triggerables", "Triggerables", "Triggerable" }, { "Triggerables", "Triggerable Targets", "TriggerableTarget" },
 };
 const size_t kGameplayFolderCount = sizeof(kGameplayFolders) / sizeof(kGameplayFolders[0]);
 

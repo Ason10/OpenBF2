@@ -12,6 +12,8 @@
 #include "Framework/ObjectLibrary.h"
 
 #include "Core/ClassManager.h"
+#include "Core/ConsoleObject.h"
+#include "Core/ConsoleObjects.h"
 #include "Core/EventManager.h"
 #include "Core/Ids.h"
 #include "Core/LoadStat.h"
@@ -32,6 +34,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <sstream>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -683,6 +686,27 @@ bool EditorLevel::loadEditorContent(int& made)
         if (run.complaints)
             logLine(LogLevel::Warning, "level: %d other lines answered, the first: %s", run.complaints,
                     run.firstComplaint.c_str());
+    }
+    // The triggerable objects: a file without blocks, which the engine loads on a server only. A line
+    // whose command the engine does not have is left out.
+    std::string text, line;
+    readEngineText(levelPath + "Triggerables.con", text);
+    std::istringstream file(text);
+    std::vector<std::string> lines;
+    std::set<std::string> known;
+    for (ConsoleObject* const row : mainConsoleObjects->getConsoleObjects())
+        known.insert(trimmedLower(std::string(row->getObjectName()) + "." + row->getFunctionName()));
+    while (std::getline(file, line))
+    {
+        line = trimmedLower(line);
+        if (known.count(line.substr(0, line.find(' '))))
+            lines.push_back(line);
+    }
+    if (!lines.empty())
+    {
+        const BlockRun run = runEngineLines(lines);
+        logLine(run.complaints ? LogLevel::Warning : LogLevel::Info, "level: Triggerables.con: %d triggerable objects%s%s", run.asked,
+                run.complaints ? "; the first line that answered: " : "", run.firstComplaint.c_str());
     }
     made = static_cast<int>(world::objectManager->getAllObjectsFromGrid().size()) - static_cast<int>(before);
     return true;

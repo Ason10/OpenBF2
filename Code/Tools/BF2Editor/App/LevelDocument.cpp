@@ -666,19 +666,28 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             logLine(LogLevel::Info, "document: %s: records with no loaded object: %s%s", file.name.c_str(),
                     names.c_str(), ranked.size() > 8 ? ", ..." : "");
     }
-    // What is left in the scene is in no file the editor writes: the other files Init.con runs, in their order.
+    // What is left in the scene is in no file the editor writes: the other files Init.con runs, in their order, and the
+    // triggerable objects the engine loads by itself.
     std::string initFile, initText, line;
     if (onDisk(m_levelDirectory + "Init.con", initFile))
         readWhole(initFile, initText);
+    std::vector<std::string> others;
     std::istringstream init(initText);
-    while (std::getline(init, line) && !scene.empty())
+    while (std::getline(init, line))
     {
         std::istringstream words(line);
-        std::string command, name, path, text;
+        std::string command, name;
         words >> command >> name;
         command = lowered(command);
+        if (command == "run" || command == "include")
+            others.push_back(name);
+    }
+    others.push_back("Triggerables.con");
+    for (std::string& name : others)
+    {
+        std::string path, text;
         std::replace(name.begin(), name.end(), '\\', '/');
-        if ((command != "run" && command != "include") || name.find("..") != std::string::npos
+        if (scene.empty() || name.find("..") != std::string::npos
             || !onDisk(m_levelDirectory + name, path) || !isFile(path) || !readWhole(path, text))
             continue;
         LevelObjectFile other;
