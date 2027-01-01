@@ -12,6 +12,7 @@
 #include "Game/Main/BF2Log.h"
 #include "Game/Main/BF2Window.h"
 #include "Game/Main/BF2ClientSeams.h"
+#include "Game/Main/IVideoOptions.h"
 #include "RendMisc/IRenderer.h"
 #include "Game/IModInfo.h"
 #include "Game/SingletonServer.h"
@@ -86,8 +87,8 @@ namespace
 const std::string kNoArg;
 
 // The retail editor's renderer switches, mapped onto the settings the 1.50 RendDX9 reads
-// (RendDX9Init.cpp, BF2Render.cpp, VideoOptions.cpp, TextureManager.cpp). 1.50 has no reader for two
-// of them; those are reported, not silently dropped.
+// (RendDX9Init.cpp, BF2Render.cpp, VideoOptions.cpp, TextureManager.cpp). 1.50 has no reader for one
+// of them; it is reported, not silently dropped. +videoOptions is applyVideoOptions'.
 struct RendererSetting
 {
     const char* option;
@@ -101,7 +102,6 @@ const RendererSetting kRendererSettings[] = {
     { "skipMips",        "GSSkipMipLevels",   'i' },
     { "managedTextures", "GSManagedTextures", 'b' },
     { "mergeMaterials",  0,                   0   },
-    { "videoOptions",    0,                   0   },
 };
 
 // The device RendDX9 created. There is no typed getter on IRenderer: the rebuilt Renderer
@@ -112,6 +112,37 @@ const RendererSetting kRendererSettings[] = {
 IDirect3DDevice9* rendererDevice(dice::hfe::dx9rend::IRenderer* renderer)
 {
     return *reinterpret_cast<IDirect3DDevice9* const*>(reinterpret_cast<const char*>(renderer) + 0x0C);
+}
+
+// The renderer's quality settings for a +videoOptions scheme, high unless one is given, as in the original editor.
+// The values are VideoOptions::applyQualityPreset's, without the screen size and antialiasing that sets as well.
+void applyVideoOptions(dice::hfe::IVideoOptions& options, const EngineConfig& config)
+{
+    struct Scheme
+    {
+        const char* name;
+        int   quality[8];    // terrain, geometry, lighting, dynamic light, dynamic shadows, effects, texture, filtering
+        float viewDistanceScale;
+    };
+    static const Scheme kSchemes[] = {
+        { "high",   { 3, 3, 3, 3, 3, 3, 3, 3 }, 1.0f },
+        { "medium", { 2, 2, 2, 2, 2, 2, 3, 2 }, 0.9f },
+        { "low",    { 1, 1, 1, 0, 0, 1, 2, 1 }, 0.75f },
+    };
+    const Scheme* scheme = &kSchemes[0];
+    for (const std::pair<std::string, std::string>& option : config.rendererOptions)
+    {
+        for (const Scheme& named : kSchemes)
+        {
+            if (option.first == "videoOptions" && _stricmp(option.second.c_str(), named.name) == 0)
+                scheme = &named;
+        }
+    }
+    for (int i = 0; i < 8; ++i)
+        options.setQuality(i, scheme->quality[i]);
+    options.setViewDistanceScale(scheme->viewDistanceScale);
+    options.apply();
+    logLine(LogLevel::Info, "engine: video options %s", scheme->name);
 }
 
 // io::OldConsole::runFullAccess with no script arguments, as every BF2Engine call site passes them.
@@ -242,6 +273,8 @@ bool EngineHost::boot(const EngineConfig& config)
         const std::string& name = config.rendererOptions[i].first;
         const std::string& value = config.rendererOptions[i].second;
         skipMipsGiven = skipMipsGiven || name == "skipMips";
+        if (name == "videoOptions")
+            continue;
         const RendererSetting* entry = 0;
         for (size_t j = 0; j < sizeof(kRendererSettings) / sizeof(kRendererSettings[0]); ++j)
         {
@@ -475,6 +508,7 @@ bool EngineHost::startRenderer(const EngineConfig& config)
                   config.width, config.height, static_cast<unsigned long>(created.BehaviorFlags));
     m_rendererSummary = summary;
     logLine(LogLevel::Info, "engine: renderer up - %s", summary);
+    applyVideoOptions(*m_renderer->getVideoOptions(), config);
     return true;
 }
 
