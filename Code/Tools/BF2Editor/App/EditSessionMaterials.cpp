@@ -179,6 +179,12 @@ bool EditSession::recordMaterialEdit(const MaterialEdit& edit, const std::string
     }
     logLine(LogLevel::Info, "edit: %s", label.c_str());
     result = label;
+    const std::string refused = m_materials.refusal();
+    if (!refused.empty() && m_unsavableTold.insert(refused).second)
+    {
+        logLine(LogLevel::Warning, "materials: %s.", refused.c_str());
+        m_unsavableNotice += (m_unsavableNotice.empty() ? "" : "\n\n") + refused + ". Undo the edit to take it back.";
+    }
     return true;
 }
 

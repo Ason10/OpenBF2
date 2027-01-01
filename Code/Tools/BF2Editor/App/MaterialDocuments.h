@@ -41,6 +41,8 @@ public:
     const std::string& defineWritePath() const { return m_define.writePath; }
     const std::string& cellWritePath() const { return m_cells.writePath; }
     bool modified() const;
+    // Why the changed files cannot be saved: one of them is made by another program. Empty when they can.
+    std::string refusal() const;
     // The modified files into `part`, taken as saved once written; nothing when none is.
     void planSave(SavePart& part);
 

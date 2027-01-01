@@ -95,22 +95,29 @@ bool MaterialDocuments::modified() const
     return m_loaded && (m_defineFile.render() != m_define.savedText || m_cellFile.render() != m_cells.savedText);
 }
 
+std::string MaterialDocuments::refusal() const
+{
+    const File* const files[2] = { m_loaded && m_defineFile.render() != m_define.savedText ? &m_define : 0,
+                                   m_loaded && m_cellFile.render() != m_cells.savedText ? &m_cells : 0 };
+    for (int i = 0; i < 2; ++i)
+        if (files[i] && saysDoNotEdit(files[i]->savedText))
+            return files[i]->writePath + " says DO NOT EDIT: another program makes it, and would take the change away again";
+    return std::string();
+}
+
 void MaterialDocuments::planSave(SavePart& part)
 {
     if (!modified())
         return;
+    const std::string refused = refusal();
+    if (!refused.empty())
+    {
+        part.refuse("material files NOT saved: " + refused);
+        return;
+    }
     std::string written;
     const std::string defineText = m_defineFile.render();
     const std::string cellText = m_cellFile.render();
-    const File* const files[2] = { defineText != m_define.savedText ? &m_define : 0,
-                                           cellText != m_cells.savedText ? &m_cells : 0 };
-    for (int i = 0; i < 2; ++i)
-        if (files[i] && saysDoNotEdit(files[i]->savedText))
-        {
-            part.refuse("material files NOT saved: " + files[i]->writePath + " says DO NOT EDIT: another program makes it, "
-                        "and would take the change away again");
-            return;
-        }
     if (defineText != m_define.savedText)
     {
         part.add(m_define.writePath, defineText);
