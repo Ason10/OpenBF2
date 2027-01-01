@@ -280,13 +280,14 @@ void SavePreviewPanel::drawBackups(EditSession& session)
             }
     }
     ImGui::EndChild();
-    const bool unsaved = session.hasUnsavedChanges();
-    ImGui::BeginDisabled(!chosen || unsaved);
+    ImGui::BeginDisabled(!chosen);
     if (ImGui::Button("Put the level back to before this save..."))
-        m_confirmRestore = true;
+    {
+        // Asked on the click only: the answer renders every game mode's objects.
+        m_confirmRestore = !session.hasUnsavedChanges();
+        m_backupResult = m_confirmRestore ? "" : "Save or undo the level's changes first: a restore opens the level again.";
+    }
     ImGui::EndDisabled();
-    if (unsaved)
-        ImGui::SetItemTooltip("Save or undo the level's changes first: a restore opens the level again.");
     if (!m_backupResult.empty())
         ImGui::TextWrapped("%s", m_backupResult.c_str());
     if (m_confirmRestore)
