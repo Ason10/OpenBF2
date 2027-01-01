@@ -577,7 +577,7 @@ public:
     bool groundRemoveLayer(int layer, std::string& result);
     std::string groundListing() const;
     // Editor/GroundProperties.con, planned when the ground properties changed.
-    void planGroundProperties(SavePlan& plan);
+    SavePart* planGroundProperties(SavePlan& plan);
     // The painted terrain maps, planned into the level's Editor folder (EditableTerrain::saveMaps stages them).
     // Answers the painted maps' part, or none when nothing was painted.
     SavePart* planTerrainMaps(SavePlan& plan);
@@ -586,7 +586,7 @@ public:
     // planned into the level, with the heightmaps when `heights` changed; nothing when neither the heights nor the
     // surface (`surface`: paint, ground properties) changed. Without the editable terrain changed heights are refused.
     // `painted` (planTerrainMaps) is saved with it or not at all. Answers its part, or none when it plans nothing.
-    SavePart* planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted);
+    SavePart* planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted, SavePart* properties);
     // The game's colormaps under the changed roads (EditableTerrain::compileColormaps), when the terrain is not compiled.
     // Answers their part, or none when it plans nothing.
     SavePart* planRoadColormaps(SavePlan& plan);

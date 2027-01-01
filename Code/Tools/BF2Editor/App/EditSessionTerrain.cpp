@@ -747,19 +747,20 @@ std::string EditSession::groundListing() const
     return text;
 }
 
-void EditSession::planGroundProperties(SavePlan& plan)
+SavePart* EditSession::planGroundProperties(SavePlan& plan)
 {
     if (!m_editableTerrain.active() || !m_editableTerrain.groundChanged())
-        return;
+        return 0;
     SavePart& part = plan.part("ground properties");
     if (!m_document || !m_document->isOpen())
     {
         part.refuse("no level document: the ground properties live in the level's Editor folder");
-        return;
+        return &part;
     }
     part.add(m_document->levelDirectory() + "Editor/GroundProperties.con", m_editableTerrain.ground().render());
     part.onWritten([this]() { m_editableTerrain.markGroundSaved(); });
     part.onReport([](const SavePart&) { return std::string("ground properties saved (Editor/GroundProperties.con)"); });
+    return &part;
 }
 
 SavePart* EditSession::planTerrainMaps(SavePlan& plan)
@@ -809,14 +810,17 @@ void EditSession::planLowDetailTexture(SavePlan& plan)
     part.onReport([](const SavePart&) { return std::string("low detail texture saved (lowdetailtexture.dds)"); });
 }
 
-SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted)
+SavePart* EditSession::planCompiledTerrain(SavePlan& plan, bool heights, bool surface, SavePart* painted, SavePart* properties)
 {
     if (!heights && !surface)
         return 0;
     SavePart& part = plan.part("terrain");
-    // The next save finds the paint by comparing with the level's painted maps: they must not get ahead of the game's files.
+    // The next save finds the paint by comparing with the level's painted maps, and a changed tiling by the saved ground
+    // properties: neither must get ahead of the game's files.
     if (painted)
         part.together(*painted);
+    if (properties)
+        part.together(*properties);
     if (!m_editableTerrain.active())
     {
         part.refuse("terrain NOT saved: saving it compiles the terrain the game draws, which needs the editable terrain "
@@ -895,12 +899,13 @@ SavePart* EditSession::planGround(SavePlan& plan)
     const bool surface = m_editableTerrain.active() && (m_editableTerrain.painted() || m_editableTerrain.groundChanged());
     // The terrain's ground properties (Editor/GroundProperties.con), the painted terrain maps (its detail maps and
     // colormaps) and the low detail texture.
-    planGroundProperties(plan);
+    SavePart* const properties = planGroundProperties(plan);
     SavePart* const painted = planTerrainMaps(plan);
     planLowDetailTexture(plan);
     // The terrain the game draws, compiled when its heights, paint or ground properties changed; the heights are saved
     // with it or not at all - heights alone would leave the game walking on one ground and drawing another.
-    return heights || surface ? planCompiledTerrain(plan, heights, surface, painted) : planRoadColormaps(plan);
+    return heights || surface ? planCompiledTerrain(plan, heights, surface, painted, properties)
+                              : planRoadColormaps(plan);
 }
 
 SavePart* EditSession::planRoadColormaps(SavePlan& plan)
@@ -1015,9 +1020,9 @@ bool EditSession::saveTerrainPart(std::string& result)
     if (!partSavable(result))
         return false;
     SavePlan plan;
-    planGroundProperties(plan);
+    SavePart* const properties = planGroundProperties(plan);
     SavePart* const painted = planTerrainMaps(plan);
-    planCompiledTerrain(plan, m_terrain.changedSinceSave(), true, painted);
+    planCompiledTerrain(plan, m_terrain.changedSinceSave(), true, painted, properties);
     plan.dropUnchanged();
     return writeSave(plan, "terrain", result) && !plan.anyRefused();
 }
