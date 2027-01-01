@@ -71,6 +71,8 @@ set(bf2_editor_framework_sources
     "${BF2_EDITOR_ROOT}/Framework/ModScaffold.h"
     "${BF2_EDITOR_ROOT}/Framework/ObjectArchives.cpp"
     "${BF2_EDITOR_ROOT}/Framework/ObjectArchives.h"
+    "${BF2_EDITOR_ROOT}/Framework/ObjectIndex.cpp"
+    "${BF2_EDITOR_ROOT}/Framework/ObjectIndex.h"
     "${BF2_EDITOR_ROOT}/Framework/ObjectLibrary.cpp"
     "${BF2_EDITOR_ROOT}/Framework/ObjectLibrary.h"
     "${BF2_EDITOR_ROOT}/Framework/TemplateFile.cpp"

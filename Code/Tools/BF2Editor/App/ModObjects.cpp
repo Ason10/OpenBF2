@@ -4,6 +4,8 @@
 
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
+#include "Framework/ObjectIndex.h"
+#include "Framework/ObjectLibrary.h"
 
 #include "Core/ConsoleObject.h"
 #include "Game/GameLogic/GameLogic.h"
@@ -21,6 +23,7 @@
 #include <list>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -103,7 +106,7 @@ std::string valueOf(ConsoleObject& property)
     return property.execute(&none, 0);
 }
 
-void beforeExecute(ConsoleObject& method, int arguments)
+void beforeExecute(ConsoleObject& method, const std::string*, int arguments)
 {
     judgeCall();
     if (_stricmp(method.getObjectName(), "ObjectTemplate") != 0 || io::mainConsole->getWorkingFile().empty())
@@ -141,7 +144,97 @@ void beforeExecute(ConsoleObject& method, int arguments)
     g_call.file = io::mainConsole->getWorkingFile();
 }
 
+std::string g_listFile;
+ObjectIndex g_index;
+
+// Fills the list while the mod's scripts run.
+class IndexRecorder
+{
+public:
+    IndexRecorder()
+    {
+        s_this = this;
+        io::editorBeforeExecute = &command;
+        io::editorScriptFile = &scriptFile;
+        m_known = templates().size();
+    }
+    ~IndexRecorder()
+    {
+        io::editorBeforeExecute = 0;
+        io::editorScriptFile = 0;
+        endScript();
+    }
+
+private:
+    static std::list<world::IObjectTemplate*>& templates() { return *world::objectTemplateManager->getGlobalTemplateList(); }
+
+    // The engine puts each new object first. Some are made without a script line, like the sound of a turning part.
+    void endScript()
+    {
+        const size_t count = templates().size();
+        auto made = templates().begin();
+        for (size_t left = count - m_known; left > 0; --left, ++made)
+        {
+            const std::string name = (*made)->getName();
+            g_index.addMade(ObjectIndex::ObjectTemplate,
+                            world::objectTemplateManager->getClassNameFromTemplateClassID((*made)->getClassID()), name);
+            m_objects.insert(name);
+        }
+        m_known = count;
+        m_geometries.insert(m_newGeometries.begin(), m_newGeometries.end());
+        m_newGeometries.clear();
+    }
+
+    static void scriptFile(const std::string& file, bool, bool first)
+    {
+        if (first)
+        {
+            s_this->endScript();
+            g_index.beginScript(file);
+        }
+        g_index.addFile(file);
+    }
+
+    static void command(ConsoleObject& method, const std::string* args, int arguments)
+    {
+        for (int a = 0; a < arguments; ++a)
+            g_index.addWord(args[a]);
+        if (arguments == 0)
+            return;
+        const std::string name = method.getFunctionName(), object = method.getObjectName(), &last = args[arguments - 1];
+        const bool selects = name == "create" || name == "active" || name == "activeSafe";
+        if (_stricmp(object.c_str(), "ObjectTemplate") == 0)
+        {
+            if (selects && s_this->m_objects.count(last) != 0)
+                g_index.addMade(ObjectIndex::Changed, "", last);
+        }
+        else if (_stricmp(object.c_str(), "GeometryTemplate") == 0)
+        {
+            if (selects && s_this->m_geometries.count(last) != 0)
+                g_index.addMade(ObjectIndex::Changed, "", last);
+            else if (name == "create" && arguments == 2 && s_this->m_newGeometries.insert(last).second)
+                g_index.addMade(ObjectIndex::Geometry, args[0], last);
+        }
+        else if (_stricmp(object.c_str(), "CollisionManager") == 0 && name == "createTemplate")
+            g_index.addMade(ObjectIndex::Collision, "", last);
+        else if (_stricmp(object.c_str(), "NetworkableInfo") == 0 && name == "createNewInfo")
+            g_index.addMade(ObjectIndex::NetworkInfo, "", last);
+    }
+
+    typedef std::set<std::string, NoCaseStringCompare> Names;
+
+    static IndexRecorder* s_this;
+    size_t m_known;
+    Names  m_objects, m_geometries, m_newGeometries;
+};
+IndexRecorder* IndexRecorder::s_this = 0;
+
 } // namespace
+
+void keepObjectList(const std::string& file)
+{
+    g_listFile = file;
+}
 
 void undoLevelChanges()
 {
@@ -182,7 +275,21 @@ void loadModObjects()
     const std::string folder = "Objects/";
     const ULONGLONG start = GetTickCount64();
     io::editorFileCounts = io::EditorFileCounts();
-    static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
+    if (g_listFile.empty())
+        static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
+    else
+    {
+        {
+            const IndexRecorder recorder;
+            static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
+        }
+        std::string error;
+        if (ObjectLibrary::writeTextFile(g_listFile, g_index.serialize(), error))
+            logLine(LogLevel::Info, "mod: the list of its objects, %u scripts, is in %s",
+                    static_cast<unsigned>(g_index.scripts().size()), g_listFile.c_str());
+        else
+            logLine(LogLevel::Error, "mod: the list of its objects is not saved: %s", error.c_str());
+    }
 
     std::list<io::FileInfo> files;
     io::fileManager->findFiles(folder, true, files);

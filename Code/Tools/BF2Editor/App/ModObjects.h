@@ -21,6 +21,9 @@
 namespace bf2editor
 {
 
+// Where the next loadModObjects() writes which script makes, changes and names which object (Framework/ObjectIndex); "" for
+// no list.
+void keepObjectList(const std::string& file);
 // Runs the mod's object scripts, the first time it is called. Needs the game logic, before its init() (a template made
 // after it is removed with the level), and no level's folder or archives mounted.
 void loadModObjects();

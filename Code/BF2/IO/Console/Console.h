@@ -358,8 +358,11 @@ extern OldConsole* mainConsole;
 extern OldConsole* g_executingConsole;
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-// Told of a method just before it runs with that many arguments; 0 for nobody. The editor's: App/ModObjects.
-extern void (*editorBeforeExecute)(ConsoleObject& method, int arguments);
+// Told of a method just before it runs with these arguments; 0 for nobody. The editor's: App/ModObjects.
+extern void (*editorBeforeExecute)(ConsoleObject& method, const std::string* args, int arguments);
+// Told of a script file about to run or be included, and whether it was found; `first` for one no other script runs. 0 for
+// nobody. The editor's: App/ModObjects.
+extern void (*editorScriptFile)(const std::string& file, bool found, bool first);
 // Told of a command no object answers to, as the line spells it; 0 for nobody. The editor's: App/EditorLevel.
 extern void (*editorUnknownCommand)(const std::string& command);
 #endif

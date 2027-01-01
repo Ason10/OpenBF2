@@ -898,7 +898,7 @@ int OldConsole::handleCommand(const std::string& cmd, std::string& result, Acces
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
                 if (editorBeforeExecute)
-                    editorBeforeExecute(*binding, argc);
+                    editorBeforeExecute(*binding, args, argc);
 #endif
                 result = binding->execute(args, argc);             // vtbl +0x58, returns by value
                 if (!captureVariable.empty() && !setVariable(captureVariable, result))
@@ -1816,8 +1816,13 @@ bool OldConsole::run(const std::string& filePath,
 
     // FILEMODE_READ = 2. The third and fourth arguments are literal 0 and 2 in the binary;
     // [UNRESOLVED] what FileAccess 0 and flags 2 mean.
-    if (!file.open(fileName, static_cast<IFileSystem::FileMode>(2),
-                   static_cast<IFileSystem::FileAccess>(0), 2))
+    const bool found = file.open(fileName, static_cast<IFileSystem::FileMode>(2),
+                                 static_cast<IFileSystem::FileAccess>(0), 2);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (editorScriptFile)
+        editorScriptFile(fileName, found, m_depth == 0);
+#endif
+    if (!found)
     {
         result = "Could not open file: " + fileName + "!";
         return false;
@@ -1971,8 +1976,13 @@ bool OldConsole::include(const std::string& file,
 
     // FILEMODE_READ = 2; the 0 and 2 are literal in both ports. [UNRESOLVED] what FileAccess 0 and
     // flags 2 mean - carried over from run(), same call.
-    if (!f.open(fileName, static_cast<IFileSystem::FileMode>(2),
-                static_cast<IFileSystem::FileAccess>(0), 2))
+    const bool found = f.open(fileName, static_cast<IFileSystem::FileMode>(2),
+                              static_cast<IFileSystem::FileAccess>(0), 2);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (editorScriptFile)
+        editorScriptFile(fileName, found, false);
+#endif
+    if (!found)
     {
         // `file`, not `fileName` - see point 2 in the block above. compareIgnoreCase answers 0
         // on a match, so this is "the caller asked for a .tweak": succeed silently.
@@ -2095,7 +2105,8 @@ static std::list<std::string> s_batchLines;
 // before invoking a binding (0x8443256), so the binding can reach back. [INFERRED] name.
 OldConsole* g_executingConsole = 0;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
-void (*editorBeforeExecute)(ConsoleObject& method, int arguments) = 0;
+void (*editorBeforeExecute)(ConsoleObject& method, const std::string* args, int arguments) = 0;
+void (*editorScriptFile)(const std::string& file, bool found, bool first) = 0;
 void (*editorUnknownCommand)(const std::string& command) = 0;
 #endif
 

@@ -43,6 +43,7 @@
 #include "Framework/LightmapAtlas.h"
 #include "Framework/ModScaffold.h"
 #include "Framework/ObjectArchives.h"
+#include "Framework/ObjectIndex.h"
 #include "Framework/ObjectLibrary.h"
 #include "Framework/TemplateClone.h"
 #include "Framework/WizardRules.h"
@@ -283,6 +284,8 @@ void checkSwitchRules()
     CHECK(o.errors.empty() && o.settingsFile == "C:\\t\\s.ini" && o.windowHidden);
     o = parseCommandLine("+settingsFile \"\"");
     CHECK(hasText(o.errors, "+settingsFile needs a file name"));
+    o = parseCommandLine("+objectList C:\\t\\list.txt");
+    CHECK(o.errors.empty() && o.objectList == "C:\\t\\list.txt");
 }
 
 class TestProvider : public ISourceControl
@@ -2470,6 +2473,58 @@ void checkTemplateFile()
     }
     std::printf("[bf2_editor_checks] %d stock template files, %d written back byte for byte\n", files, same);
     CHECK(files > 0 && same == files);
+}
+
+// The list of the mod's objects (Framework/ObjectIndex): what one object needs, and its text form.
+void checkObjectIndex()
+{
+    ObjectIndex index;
+    index.beginScript("Objects/Weapons/shell.con");
+    index.addFile("Objects/Weapons/shell.con");
+    index.addMade(ObjectIndex::ObjectTemplate, "GenericProjectile", "Shell");
+    index.addWord("smoke");
+    index.beginScript("Objects/Effects/smoke.con");
+    index.addMade(ObjectIndex::ObjectTemplate, "EffectBundle", "smoke");
+    index.addWord("0/0.5/1");
+    index.beginScript("Objects/Vehicles/tank.con");
+    index.addFile("Objects/Vehicles/tank.con");
+    index.addFile("Objects/Vehicles/missing.tweak");
+    index.addMade(ObjectIndex::ObjectTemplate, "PlayerControlObject", "Tank");
+    index.addMade(ObjectIndex::Geometry, "BundledMesh", "tank");
+    index.addWord("SHELL");
+    index.addWord("7.5");
+    index.beginScript("Objects/Common/locks.con");
+    index.addMade(ObjectIndex::Changed, "", "shell");
+    index.beginScript("Objects/Vehicles/car.con");
+    index.addMade(ObjectIndex::ObjectTemplate, "PlayerControlObject", "car");
+
+    // The maker, what it names, and who changes that; in the order of the full load.
+    std::vector<std::string> names(1, "TANK"), unknown;
+    names.push_back("plane");
+    const std::vector<std::string> scripts = index.needed(names, &unknown);
+    CHECK(scripts.size() == 4 && scripts[0] == "Objects/Common/locks.con" && scripts[1] == "Objects/Effects/smoke.con"
+          && scripts[2] == "Objects/Vehicles/tank.con" && scripts[3] == "Objects/Weapons/shell.con");
+    CHECK(unknown.size() == 1 && unknown[0] == "plane");
+    CHECK(index.scriptsOf("shell").size() == 2 && index.scriptsOf("plane").empty());
+    CHECK(index.neededByScript("objects/vehicles/CAR.con").size() == 1);
+    CHECK(index.scripts().find("objects/vehicles/tank.con")->second.words.size() == 1);
+
+    // Read back whole, or not at all.
+    const std::string text = index.serialize();
+    ObjectIndex read;
+    std::string error;
+    CHECK(read.parse(text, error) && read.serialize() == text && read.needed(names, 0) == scripts);
+    std::string damaged = text;
+    damaged[damaged.find("tank.con")] = 'b';
+    CHECK(!read.parse(damaged, error) && read.scripts().empty() && error == "the list is damaged");
+    CHECK(!read.parse(text.substr(0, text.size() / 2), error) && read.scripts().empty());
+    CHECK(!read.parse("object list 0" + text.substr(text.find('\n')), error) && !read.parse("", error));
+
+    // A script told again starts anew.
+    index.beginScript("objects/common/locks.con");
+    CHECK(index.scriptsOf("shell").size() == 1 && index.needed(names, 0).size() == 3);
+    index.removeScript("Objects/Weapons/Shell.con");
+    CHECK(index.scriptsOf("shell").empty() && index.needed(names, 0).size() == 1);
 }
 
 // The object archives (Framework/ObjectArchives, WP7 step 4): the retail packager's filters, the zips an
@@ -5676,6 +5731,7 @@ int main()
     checkTemplateFile();
     checkTemplateAddProperty();
     checkObjectArchives();
+    checkObjectIndex();
     checkModScaffold();
     checkOvergrowthScript();
     checkUndergrowthMap();
