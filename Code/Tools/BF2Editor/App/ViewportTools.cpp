@@ -2533,6 +2533,8 @@ void ViewportTools::handleTerrain(EditSession& session)
         session.endTerrainStroke();
         return;
     }
+    if (session.camera().isLooking())
+        return;     // looking around pauses the brush, as in the retail editor
     float at[3];
     if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
         return;
@@ -2804,6 +2806,8 @@ void ViewportTools::handleUndergrowth(EditSession& session)
         session.endUndergrowthStroke();
         return;
     }
+    if (session.camera().isLooking())
+        return;     // looking around pauses the brush, as in the retail editor
     float at[3];
     if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
         return;
