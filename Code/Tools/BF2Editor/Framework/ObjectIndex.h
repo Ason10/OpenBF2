@@ -12,6 +12,7 @@
 #define BF2EDITOR_FRAMEWORK_OBJECTINDEX_H
 
 #include "Framework/EditorConfig.h"
+#include "Framework/FileStates.h"
 
 #include <map>
 #include <set>
@@ -53,6 +54,17 @@ public:
     void addMade(Kind kind, const std::string& type, const std::string& name);
     void addWord(const std::string& word);
     void removeScript(const std::string& path);
+    // Takes over what another list knows of a script.
+    void putScript(const Script& script);
+
+    // The state of every file the list was made from: the loose scripts and the mod's archives.
+    const FileStates& files() const { return m_files; }
+    void setFiles(const FileStates& files) { m_files = files; }
+    // The scripts to run again because a file they read is changed, new or gone, and the new ones. `everything` when an archive
+    // is another: it may hold any script.
+    std::vector<std::string> outdated(const FileStates& now, bool& everything) const;
+    // The scripts whose run may depend on whether these names are made, or where.
+    std::set<std::string> scriptsNaming(const std::set<std::string>& names) const;
 
     // In the order of the full load, by path without regard to case.
     typedef std::map<std::string, Script> Scripts;      // by lower-case path
@@ -61,8 +73,8 @@ public:
     std::vector<std::string> scriptsOf(const std::string& name) const;
     // All scripts needed for these names, in the order of the full load. Names nothing makes go to `unknown`.
     std::vector<std::string> needed(const std::vector<std::string>& names, std::vector<std::string>* unknown) const;
-    // The same for one script and everything it names.
-    std::vector<std::string> neededByScript(const std::string& path) const;
+    // The same for these scripts and everything they name.
+    std::vector<std::string> neededByScripts(const std::set<std::string>& paths) const;
 
     std::string serialize() const;
     // False, and nothing kept, for a text that is not complete and unchanged.
@@ -73,6 +85,7 @@ private:
     std::vector<std::string> close(std::set<std::string> scripts) const;
 
     Scripts     m_scripts;
+    FileStates  m_files;
     std::string m_current;
     mutable std::map<std::string, std::vector<std::string>> m_byName;       // lower-case name: lower-case paths
     mutable bool m_named = false;

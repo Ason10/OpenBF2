@@ -10,6 +10,7 @@
 #include "Core/ConsoleObject.h"
 #include "Game/GameLogic/GameLogic.h"
 #include "Game/Objects/IObjectTemplate.h"
+#include "Core/SettingsRepostitory.h"
 #include "Core/Ids.h"
 #include "IO/Console/Console.h"
 #include "IO/Console/IConsoleSaveable.h"
@@ -20,6 +21,9 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <cstring>
+#include <iterator>
 #include <list>
 #include <set>
 #include <string>
@@ -145,13 +149,13 @@ void beforeExecute(ConsoleObject& method, const std::string*, int arguments)
 }
 
 std::string g_listFile;
-ObjectIndex g_index;
 
-// Fills the list while the mod's scripts run.
+// Fills a list while scripts of the mod run.
 class IndexRecorder
 {
 public:
-    IndexRecorder()
+    explicit IndexRecorder(ObjectIndex& index)
+        : m_index(index)
     {
         s_this = this;
         io::editorBeforeExecute = &command;
@@ -176,7 +180,7 @@ private:
         for (size_t left = count - m_known; left > 0; --left, ++made)
         {
             const std::string name = (*made)->getName();
-            g_index.addMade(ObjectIndex::ObjectTemplate,
+            m_index.addMade(ObjectIndex::ObjectTemplate,
                             world::objectTemplateManager->getClassNameFromTemplateClassID((*made)->getClassID()), name);
             m_objects.insert(name);
         }
@@ -190,15 +194,16 @@ private:
         if (first)
         {
             s_this->endScript();
-            g_index.beginScript(file);
+            s_this->m_index.beginScript(file);
         }
-        g_index.addFile(file);
+        s_this->m_index.addFile(file);
     }
 
     static void command(ConsoleObject& method, const std::string* args, int arguments)
     {
+        ObjectIndex& index = s_this->m_index;
         for (int a = 0; a < arguments; ++a)
-            g_index.addWord(args[a]);
+            index.addWord(args[a]);
         if (arguments == 0)
             return;
         const std::string name = method.getFunctionName(), object = method.getObjectName(), &last = args[arguments - 1];
@@ -206,34 +211,182 @@ private:
         if (_stricmp(object.c_str(), "ObjectTemplate") == 0)
         {
             if (selects && s_this->m_objects.count(last) != 0)
-                g_index.addMade(ObjectIndex::Changed, "", last);
+                index.addMade(ObjectIndex::Changed, "", last);
         }
         else if (_stricmp(object.c_str(), "GeometryTemplate") == 0)
         {
             if (selects && s_this->m_geometries.count(last) != 0)
-                g_index.addMade(ObjectIndex::Changed, "", last);
+                index.addMade(ObjectIndex::Changed, "", last);
             else if (name == "create" && arguments == 2 && s_this->m_newGeometries.insert(last).second)
-                g_index.addMade(ObjectIndex::Geometry, args[0], last);
+                index.addMade(ObjectIndex::Geometry, args[0], last);
         }
         else if (_stricmp(object.c_str(), "CollisionManager") == 0 && name == "createTemplate")
-            g_index.addMade(ObjectIndex::Collision, "", last);
+            index.addMade(ObjectIndex::Collision, "", last);
         else if (_stricmp(object.c_str(), "NetworkableInfo") == 0 && name == "createNewInfo")
-            g_index.addMade(ObjectIndex::NetworkInfo, "", last);
+            index.addMade(ObjectIndex::NetworkInfo, "", last);
     }
 
     typedef std::set<std::string, NoCaseStringCompare> Names;
 
     static IndexRecorder* s_this;
-    size_t m_known;
-    Names  m_objects, m_geometries, m_newGeometries;
+    ObjectIndex& m_index;
+    size_t       m_known;
+    Names        m_objects, m_geometries, m_newGeometries;
 };
 IndexRecorder* IndexRecorder::s_this = 0;
+
+const char* const kObjects = "Objects/";
+
+bool runObjectScript(const std::string& file)
+{
+    std::string out;
+    return io::mainConsole->run(file, "", "", "", "", "", "", "", "", out);
+}
+
+void runObjectScripts(const std::vector<std::string>& files)
+{
+    for (size_t i = 0; i < files.size(); ++i)
+        runObjectScript(files[i]);
+}
+
+void recordAll(ObjectIndex& index)
+{
+    index.clear();
+    const IndexRecorder recorder(index);
+    static_cast<GameLogic*>(gameLogic)->loadAllConFiles(kObjects);
+}
+
+// The state of everything the list depends on: the loose scripts, the mod's archives, and the files outside the objects'
+// folder that the listed scripts read.
+FileStates currentFiles(const ObjectIndex& index)
+{
+    const std::string mod = settings->stringGet("GSModDirectory", "");
+    FileStates states;
+    std::vector<std::string> endings(1, ".con");
+    endings.push_back(".tweak");
+    endings.push_back(".inc");
+    listFileStates(mod + "/" + kObjects, kObjects, endings, true, states);
+    if (io::fileManager->hasMountedArchives())
+        listFileStates(mod, "", std::vector<std::string>(1, ".zip"), false, states);
+    std::set<std::string> others;
+    for (ObjectIndex::Scripts::const_iterator s = index.scripts().begin(); s != index.scripts().end(); ++s)
+        for (size_t i = 0; i < s->second.files.size(); ++i)
+            if (_strnicmp(s->second.files[i].c_str(), kObjects, std::strlen(kObjects)) != 0)
+                others.insert(stateKey(s->second.files[i]));
+    for (std::set<std::string>::const_iterator o = others.begin(); o != others.end(); ++o)
+        addFileState(mod + "/" + *o, *o, states);
+    return states;
+}
+
+void saveList(ObjectIndex& index)
+{
+    index.setFiles(currentFiles(index));
+    std::string error;
+    if (ObjectLibrary::writeTextFile(g_listFile, index.serialize(), error))
+        logLine(LogLevel::Info, "mod: the list of its objects, %u scripts, is in %s",
+                static_cast<unsigned>(index.scripts().size()), g_listFile.c_str());
+    else
+        logLine(LogLevel::Error, "mod: the list of its objects is not saved: %s", error.c_str());
+}
+
+// Adds "<script> <name>" for everything the script makes.
+void madeBy(const ObjectIndex& index, const std::string& script, std::set<std::string>& made)
+{
+    const ObjectIndex::Scripts::const_iterator found = index.scripts().find(stateKey(script));
+    if (found != index.scripts().end())
+        for (size_t i = 0; i < found->second.made.size(); ++i)
+            made.insert(stateKey(script) + "\n" + found->second.made[i].name);
+}
+
+// Runs the scripts again among those they need, in the order of the full load. What a script makes can change what others do,
+// so those that name it follow. Nothing stays loaded.
+void recordAgain(ObjectIndex& index, const std::vector<std::string>& outdated)
+{
+    std::set<std::string> done, open(outdated.begin(), outdated.end());
+    while (!open.empty())
+    {
+        std::set<std::string> before, after, moved, touched, gone;
+        for (std::set<std::string>::const_iterator s = open.begin(); s != open.end(); ++s)
+        {
+            done.insert(stateKey(*s));
+            madeBy(index, *s, before);
+        }
+        // First alone for the names they use, then with the scripts that make those.
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            ObjectIndex trial;
+            {
+                const IndexRecorder recorder(trial);
+                if (pass == 0)
+                {
+                    for (std::set<std::string>::const_iterator s = open.begin(); s != open.end(); ++s)
+                        if (!runObjectScript(*s))
+                            gone.insert(*s);
+                }
+                else
+                    runObjectScripts(index.neededByScripts(open));
+            }
+            gameLogic->unload();
+            for (std::set<std::string>::const_iterator g = gone.begin(); g != gone.end(); ++g)
+            {
+                index.removeScript(*g);
+                open.erase(*g);
+            }
+            for (std::set<std::string>::const_iterator s = open.begin(); s != open.end(); ++s)
+                index.putScript(trial.scripts().find(stateKey(*s))->second);
+        }
+        for (std::set<std::string>::const_iterator s = open.begin(); s != open.end(); ++s)
+            madeBy(index, *s, after);
+        std::set_symmetric_difference(before.begin(), before.end(), after.begin(), after.end(),
+                                      std::inserter(moved, moved.end()));
+        for (std::set<std::string>::const_iterator m = moved.begin(); m != moved.end(); ++m)
+            touched.insert(m->substr(m->find('\n') + 1));
+        const std::set<std::string> next = index.scriptsNaming(touched);
+        open.clear();
+        for (std::set<std::string>::const_iterator n = next.begin(); n != next.end(); ++n)
+            if (done.count(stateKey(*n)) == 0)
+                open.insert(*n);
+    }
+    logLine(LogLevel::Info, "mod: %u scripts of its list were read again", static_cast<unsigned>(done.size()));
+}
+
+// The saved list, brought up to date with the mod's files. Nothing stays loaded.
+void openList(ObjectIndex& index)
+{
+    const ULONGLONG start = GetTickCount64();
+    std::string text, error;
+    bool everything = false;
+    if (!ObjectLibrary::readTextFile(g_listFile, text, error) || !index.parse(text, error))
+        everything = true;
+    const ULONGLONG parsed = GetTickCount64();
+    const std::vector<std::string> outdated = everything ? std::vector<std::string>() : index.outdated(currentFiles(index), everything);
+    logLine(LogLevel::Info, "mod: the list of its objects: %s (read in %.1f s, compared in %.1f s)",
+            !error.empty() ? error.c_str() : everything ? "an archive is another" : outdated.empty() ? "up to date"
+            : "some files are others", static_cast<double>(parsed - start) / 1000.0,
+            static_cast<double>(GetTickCount64() - parsed) / 1000.0);
+    if (!everything && outdated.empty())
+        return;
+    if (everything)
+    {
+        recordAll(index);
+        gameLogic->unload();
+    }
+    else
+        recordAgain(index, outdated);
+    saveList(index);
+}
 
 } // namespace
 
 void keepObjectList(const std::string& file)
 {
     g_listFile = file;
+}
+
+void updateObjectList()
+{
+    ObjectIndex index;
+    openList(index);
 }
 
 void undoLevelChanges()
@@ -272,23 +425,16 @@ void loadModObjects()
         return;
     loaded = true;
 
-    const std::string folder = "Objects/";
+    const std::string folder = kObjects;
     const ULONGLONG start = GetTickCount64();
     io::editorFileCounts = io::EditorFileCounts();
     if (g_listFile.empty())
         static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
     else
     {
-        {
-            const IndexRecorder recorder;
-            static_cast<GameLogic*>(gameLogic)->loadAllConFiles(folder);
-        }
-        std::string error;
-        if (ObjectLibrary::writeTextFile(g_listFile, g_index.serialize(), error))
-            logLine(LogLevel::Info, "mod: the list of its objects, %u scripts, is in %s",
-                    static_cast<unsigned>(g_index.scripts().size()), g_listFile.c_str());
-        else
-            logLine(LogLevel::Error, "mod: the list of its objects is not saved: %s", error.c_str());
+        ObjectIndex index;
+        recordAll(index);
+        saveList(index);
     }
 
     std::list<io::FileInfo> files;

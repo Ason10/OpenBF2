@@ -24,6 +24,9 @@ namespace bf2editor
 // Where the next loadModObjects() writes which script makes, changes and names which object (Framework/ObjectIndex); "" for
 // no list.
 void keepObjectList(const std::string& file);
+// Brings that list up to date with the mod's files: the scripts that read a changed file run again, or all of them. For a run
+// that loads no level: nothing stays loaded.
+void updateObjectList();
 // Runs the mod's object scripts, the first time it is called. Needs the game logic, before its init() (a template made
 // after it is removed with the level), and no level's folder or archives mounted.
 void loadModObjects();

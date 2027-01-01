@@ -2506,7 +2506,7 @@ void checkObjectIndex()
           && scripts[2] == "Objects/Vehicles/tank.con" && scripts[3] == "Objects/Weapons/shell.con");
     CHECK(unknown.size() == 1 && unknown[0] == "plane");
     CHECK(index.scriptsOf("shell").size() == 2 && index.scriptsOf("plane").empty());
-    CHECK(index.neededByScript("objects/vehicles/CAR.con").size() == 1);
+    CHECK(index.neededByScripts(std::set<std::string>(&scripts[0], &scripts[0] + 3)) == scripts);
     CHECK(index.scripts().find("objects/vehicles/tank.con")->second.words.size() == 1);
 
     // Read back whole, or not at all.
@@ -2519,6 +2519,32 @@ void checkObjectIndex()
     CHECK(!read.parse(damaged, error) && read.scripts().empty() && error == "the list is damaged");
     CHECK(!read.parse(text.substr(0, text.size() / 2), error) && read.scripts().empty());
     CHECK(!read.parse("object list 0" + text.substr(text.find('\n')), error) && !read.parse("", error));
+
+    // What the disk says now: a changed file, one found at last, a new script, an empty one, one that is gone, an archive.
+    FileStates files;
+    const FileState state = { 10, 100, 1000 }, edited = { 10, 100, 1001 }, empty = { 0, 100, 1000 };
+    files["objects/weapons/shell.con"] = files["objects/vehicles/tank.con"] = files["objects_server.zip"] = state;
+    index.setFiles(files);
+    bool everything = true;
+    CHECK(index.outdated(files, everything).empty() && !everything);
+    CHECK(read.parse(index.serialize(), error) && read.files() == files);
+    FileStates now = files;
+    now["objects/vehicles/tank.con"] = edited;
+    CHECK(index.outdated(now, everything) == std::vector<std::string>(1, "Objects/Vehicles/tank.con") && !everything);
+    now = files;
+    now["objects/vehicles/missing.tweak"] = now["objects/new/plane.con"] = state;
+    now["objects/new/empty.con"] = empty;
+    std::vector<std::string> outdated = index.outdated(now, everything);
+    CHECK(outdated.size() == 2 && outdated[0] == "Objects/Vehicles/tank.con" && outdated[1] == "Objects/new/plane.con");
+    now = files;
+    now.erase("objects/weapons/shell.con");
+    CHECK(index.outdated(now, everything) == std::vector<std::string>(1, "Objects/Weapons/shell.con"));
+    now["objects_server.zip"] = edited;
+    index.outdated(now, everything);
+    CHECK(everything);
+    CHECK(stateKey("Objects\\A\\..\\b/x/../../C.con") == "objects/c.con");
+    CHECK(index.scriptsNaming(std::set<std::string>(&names[0], &names[0] + 1)).size() == 1);
+    CHECK(index.scriptsNaming(std::set<std::string>(&unknown[0], &unknown[0] + 1)).empty());
 
     // A script told again starts anew.
     index.beginScript("objects/common/locks.con");

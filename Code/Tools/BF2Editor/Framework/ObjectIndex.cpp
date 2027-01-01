@@ -13,7 +13,7 @@ namespace bf2editor
 namespace
 {
 
-const char* const kFirstLine = "object list 1";
+const char* const kFirstLine = "object list 2";
 
 std::string lowered(std::string text)
 {
@@ -40,6 +40,7 @@ unsigned int checksum(const std::string& text, size_t length)
 
 void ObjectIndex::clear()
 {
+    m_files.clear();
     m_scripts.clear();
     m_current.clear();
     m_named = false;
@@ -78,6 +79,71 @@ void ObjectIndex::removeScript(const std::string& path)
 {
     m_scripts.erase(lowered(path));
     m_named = false;
+}
+
+void ObjectIndex::putScript(const Script& script)
+{
+    m_scripts[lowered(script.path)] = script;
+    m_named = false;
+}
+
+std::vector<std::string> ObjectIndex::outdated(const FileStates& now, bool& everything) const
+{
+    std::set<std::string> changed;
+    for (FileStates::const_iterator f = m_files.begin(); f != m_files.end(); ++f)
+    {
+        const FileStates::const_iterator current = now.find(f->first);
+        if (current == now.end() || !(current->second == f->second))
+            changed.insert(f->first);
+    }
+    for (FileStates::const_iterator f = now.begin(); f != now.end(); ++f)
+        if (m_files.count(f->first) == 0)
+            changed.insert(f->first);
+
+    everything = false;
+    std::vector<std::string> scripts;
+    if (changed.empty())
+        return scripts;
+    std::set<std::string> known;
+    for (Scripts::const_iterator s = m_scripts.begin(); s != m_scripts.end(); ++s)
+    {
+        known.insert(stateKey(s->first));
+        for (size_t i = 0; i < s->second.files.size(); ++i)
+            if (changed.count(stateKey(s->second.files[i])) != 0)
+            {
+                scripts.push_back(s->second.path);
+                break;
+            }
+    }
+    for (std::set<std::string>::const_iterator c = changed.begin(); c != changed.end(); ++c)
+    {
+        const std::string ending = c->substr(std::min(c->size(), c->rfind('.')));
+        const FileStates::const_iterator current = now.find(*c);
+        if (ending == ".zip")
+            everything = true;
+        else if (ending == ".con" && c->compare(0, 8, "objects/") == 0 && known.count(*c) == 0 && current != now.end()
+                 && current->second.size > 0)
+            scripts.push_back("Objects/" + c->substr(8));       // as the full load names it
+    }
+    return scripts;
+}
+
+std::set<std::string> ObjectIndex::scriptsNaming(const std::set<std::string>& names) const
+{
+    std::set<std::string> lower, scripts;
+    for (std::set<std::string>::const_iterator n = names.begin(); n != names.end(); ++n)
+        lower.insert(lowered(*n));
+    for (Scripts::const_iterator s = m_scripts.begin(); s != m_scripts.end(); ++s)
+    {
+        bool naming = false;
+        for (std::set<std::string>::const_iterator n = lower.begin(); n != lower.end() && !naming; ++n)
+            naming = s->second.words.count(*n) != 0;
+        for (size_t i = 0; i < s->second.made.size() && !naming; ++i)
+            naming = lower.count(lowered(s->second.made[i].name)) != 0;
+        if (naming)
+            scripts.insert(s->second.path);
+    }
+    return scripts;
 }
 
 void ObjectIndex::indexNames() const
@@ -148,11 +214,12 @@ std::vector<std::string> ObjectIndex::needed(const std::vector<std::string>& nam
     return close(scripts);
 }
 
-std::vector<std::string> ObjectIndex::neededByScript(const std::string& path) const
+std::vector<std::string> ObjectIndex::neededByScripts(const std::set<std::string>& paths) const
 {
     std::set<std::string> scripts;
-    if (m_scripts.count(lowered(path)) != 0)
-        scripts.insert(lowered(path));
+    for (std::set<std::string>::const_iterator p = paths.begin(); p != paths.end(); ++p)
+        if (m_scripts.count(lowered(*p)) != 0)
+            scripts.insert(lowered(*p));
     return close(scripts);
 }
 
@@ -160,7 +227,10 @@ std::string ObjectIndex::serialize() const
 {
     // Each word is written once; the scripts give its number.
     std::unordered_map<std::string, size_t> numbers;
-    std::string words, scripts;
+    std::string files, words, scripts;
+    for (FileStates::const_iterator f = m_files.begin(); f != m_files.end(); ++f)
+        files += "D" + std::to_string(f->second.size) + " " + std::to_string(f->second.written) + " "
+                 + std::to_string(f->second.changed) + "\t" + f->first + "\n";
     for (Scripts::const_iterator s = m_scripts.begin(); s != m_scripts.end(); ++s)
     {
         const Script& script = s->second;
@@ -181,7 +251,7 @@ std::string ObjectIndex::serialize() const
         }
         scripts += "\n";
     }
-    std::string text = std::string(kFirstLine) + "\n" + words + scripts;
+    std::string text = std::string(kFirstLine) + "\n" + files + words + scripts;
     text += "E" + std::to_string(checksum(text, text.size())) + "\n";
     return text;
 }
@@ -209,7 +279,16 @@ bool ObjectIndex::parse(const std::string& text, std::string& error)
         const char letter = text[at];
         const std::string value = text.substr(at + 1, end - at - 1);
         at = end + 1;
-        if (letter == 'W')
+        if (letter == 'D')
+        {
+            char* next = 0;
+            FileState state;
+            state.size = std::strtoll(value.c_str(), &next, 10);
+            state.written = std::strtoll(next, &next, 10);
+            state.changed = std::strtoll(next, &next, 10);
+            m_files[next + 1] = state;
+        }
+        else if (letter == 'W')
             words.push_back(value);
         else if (letter == 'S')
         {

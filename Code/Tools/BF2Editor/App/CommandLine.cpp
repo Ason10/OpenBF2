@@ -19,6 +19,7 @@ EditorOptions::EditorOptions()
     , seh(-1)
     , useArchives(-1)
     , looseObjects(-1)
+    , updateObjectList(false)
     , looseCommon(-1)
     , editableTerrain(-1)
     , hud(-1)
@@ -69,6 +70,7 @@ enum SwitchId
     SwLayerSize,
     SwLooseObjects,
     SwObjectList,
+    SwUpdateObjectList,
     SwLooseCommon,
     SwEditableTerrain,
     SwHud
@@ -125,6 +127,7 @@ const SwitchSpec kSwitches[] = {
     { "layerSize",              SwLayerSize,        0,              "16 32 64 128" },
     { "looseObjects",           SwLooseObjects,     0,              0 },
     { "objectList",             SwObjectList,       0,              0 },
+    { "updateObjectList",       SwUpdateObjectList, 0,              0 },
     { "looseCommon",            SwLooseCommon,      0,              0 },
     { "editableTerrain",        SwEditableTerrain,  0,              0 },
     { "hud",                    SwHud,              0,              0 },
@@ -339,6 +342,9 @@ EditorOptions parseCommandLine(const std::string& commandLine)
             else
                 options.objectList = value;
             break;
+        case SwUpdateObjectList:
+            options.updateObjectList = true;
+            break;
         case SwLooseCommon:
             readFlag(sw, value, options.looseCommon, options);
             break;
@@ -487,6 +493,7 @@ std::string usageText()
         "                                      read from (and saved to) the mod's loose Objects folder\n"
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
         "  (editor) +objectList <file>         write there which script makes, changes and names which of the mod's objects\n"
+        "  (editor) +updateObjectList          bring that list up to date with the mod's files, then exit\n"
         "  (editor) +looseCommon 0|1           1: ... nor those at Common, so the material files are read from (and\n"
         "                                      saved to) the mod's loose Common folder (EditorMaterial.extract)\n"
         "  (editor) +editableTerrain 0|1       1 (the default): once the level is open, its terrain becomes the renderer's\n"

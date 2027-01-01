@@ -359,6 +359,8 @@ int EditorApp::runBatch()
     LevelDocument document;
     int result = ExitOk;
 
+    if (m_options.updateObjectList)
+        return level.updateObjects() ? ExitOk : ExitEngineFailed;
     if (!m_options.level.empty())
     {
         if (!level.open(m_options.level, m_options.gameMode, m_options.layerSize))

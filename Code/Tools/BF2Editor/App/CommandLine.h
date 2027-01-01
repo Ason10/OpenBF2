@@ -39,6 +39,7 @@ struct EditorOptions
     int         useArchives;                // +useArchives 0|1, +useZipArchives 0|1; -1 = not given
     int         looseObjects;               // +looseObjects 0|1 (editor): leave the object archives unmounted; -1 = not given
     std::string objectList;                 // +objectList <file> (editor): write the list of the mod's objects there
+    bool        updateObjectList;           // +updateObjectList (editor): bring +objectList up to date and exit
     int         looseCommon;                // +looseCommon 0|1 (editor): leave the Common archives unmounted; -1 = not given
     int         editableTerrain;            // +editableTerrain 0|1 (editor): the renderer's TerrainEditable; -1 = not given
     int         hud;                        // +hud 0|1 (editor): the game's HUD in the view (on unless 0); -1 = not given
@@ -73,7 +74,7 @@ struct EditorOptions
 
     EditorOptions();
 
-    bool isBatch() const { return batchSaveParts != 0 || !runConFileAndClose.empty(); }
+    bool isBatch() const { return batchSaveParts != 0 || !runConFileAndClose.empty() || updateObjectList; }
 };
 
 // Splits a command line into tokens: whitespace separates them, and a token that starts with a

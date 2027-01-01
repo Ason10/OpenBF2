@@ -333,6 +333,7 @@ int removeOvergrowthCollisionObjects(const std::string& levelPath, int& records)
 
 EditorLevel::EditorLevel()
     : m_game(0)
+    , m_loadsObjects(true)
     , m_open(false)
     , m_maxPlayers(0)
     , m_layerSize(0)
@@ -351,6 +352,15 @@ EditorLevel::~EditorLevel()
 // editor's (Core/ClassManager.h). Then the game logic: a ClientGameLogic (shared code casts
 // `gameLogic` to GameLogic, so it must be a real one) and its init(), which marks the template
 // manager initialised so a level's templates are the ones unload() removes.
+bool EditorLevel::updateObjects()
+{
+    m_loadsObjects = false;
+    if (!ensureGameObjects())
+        return false;
+    updateObjectList();
+    return true;
+}
+
 bool EditorLevel::ensureGameObjects()
 {
     if (!m_game)
@@ -379,7 +389,8 @@ bool EditorLevel::replaceGameLogic()
         logLine(LogLevel::Error, "level: no ClientGameLogic could be created");
         return false;
     }
-    loadModObjects();
+    if (m_loadsObjects)
+        loadModObjects();
     gameLogic->init();
     return true;
 }
