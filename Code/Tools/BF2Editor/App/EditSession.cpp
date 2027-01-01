@@ -3758,7 +3758,7 @@ bool EditSession::levelSetting(const std::string& key, std::string& value, std::
     return true;
 }
 
-void EditSession::rememberViewValue(const SettingSpec& spec)
+void EditSession::rememberViewValue(const SettingSpec& spec, bool named)
 {
     for (const char* command : { spec.command, spec.alsoSets })
     {
@@ -3768,8 +3768,9 @@ void EditSession::rememberViewValue(const SettingSpec& spec)
         const ConsoleLineResult now = runConsoleLine(command);
         if (now.failed)
             continue;
-        const bool ownTexture = now.output.empty() && spec.kind == SettingKind::Texture;
-        m_valuesWithoutLine[command] = ownTexture ? skyMeshTexture(std::strcmp(spec.key, "sky.texture") == 0 ? 0 : 1) : now.output;
+        const std::string before = named ? std::string() : now.output;
+        const bool ownTexture = before.empty() && spec.kind == SettingKind::Texture;
+        m_valuesWithoutLine[command] = ownTexture ? skyMeshTexture(std::strcmp(spec.key, "sky.texture") == 0 ? 0 : 1) : before;
     }
 }
 
@@ -3780,8 +3781,9 @@ void EditSession::showValueWithoutLine(const SettingSpec& spec, const LevelSetti
         if (!command)
             continue;
         std::string value;
-        if (command == spec.command || !file.value(command, "", spec.branch, value))
-            value = m_valuesWithoutLine[command];
+        const auto before = m_valuesWithoutLine.find(command);
+        if ((command == spec.command || !file.value(command, "", spec.branch, value)) && before != m_valuesWithoutLine.end())
+            value = before->second;
         if (!value.empty())
             engineLine(std::string(command) + " " + value);
         else if (spec.kind == SettingKind::OptionalTexture)
@@ -3831,9 +3833,10 @@ bool EditSession::applyLevelSetting(const std::string& key, const std::string& v
     const std::string fileValue = settingToFile(*spec, value);
     // The view first, with the engine's own line; the file only once the engine took it.
     const bool texture = spec->kind == SettingKind::Texture || spec->kind == SettingKind::OptionalTexture;
-    std::string ignored;
-    if (spec->live && (!file->value(spec->command, spec->index, spec->branch, ignored) || (texture && ignored.empty())))
-        rememberViewValue(*spec);
+    std::string old;
+    const bool had = file->value(spec->command, spec->index, spec->branch, old);
+    if (spec->live && (!had || (texture && (old.empty() || fileValue.empty()))))
+        rememberViewValue(*spec, !old.empty());
     if (texture && fileValue.empty())
         showValueWithoutLine(*spec, *file);
     else if (spec->live && !shownAfterReopening(*spec))

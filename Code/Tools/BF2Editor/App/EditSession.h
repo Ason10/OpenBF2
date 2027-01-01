@@ -1467,7 +1467,8 @@ private:
     bool                  m_countsStale;
     unsigned              m_seenHistoryRevision;
     std::map<std::string, std::string> m_valuesWithoutLine; // the engine's answer per command before the level had the setting
-    void rememberViewValue(const SettingSpec& spec);
+    // `named`: the engine's answer is the texture the level's own line names, not what the view shows without it.
+    void rememberViewValue(const SettingSpec& spec, bool named);
     void showValueWithoutLine(const SettingSpec& spec, const LevelSettingsFile& file);
     // The `index`th texture of the sky dome's own mesh, which the dome shows until it is given another; "" when the mesh
     // cannot be read.
