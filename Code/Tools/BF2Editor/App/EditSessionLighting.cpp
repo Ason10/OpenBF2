@@ -744,7 +744,11 @@ bool EditSession::generateEnvMaps(std::string& result)
             return false;
         }
     }
+    // The retail editor's pictures have no undergrowth.
+    const std::string undergrowth = engineLine("undergrowth.enabled");
+    engineLine("undergrowth.enabled 0");
     const std::string generated = engineLine("envmapManager.generateEnvMaps");
+    engineLine("undergrowth.enabled " + undergrowth);
     if (!generated.empty())
     {
         result = "envmapManager.generateEnvMaps answered '" + generated + "'";
