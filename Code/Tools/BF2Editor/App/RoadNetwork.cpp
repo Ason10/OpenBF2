@@ -280,6 +280,15 @@ bool RoadNetwork::createRoad(const std::string& name, int splineId, const std::s
         error = "Road: [" + name + "] already exists!";
         return false;
     }
+    for (size_t i = 0; i < m_unmadeRoads.size() && !m_loading; ++i)
+    {
+        if (lowered(m_unmadeRoads[i].method) == "createinstance" && !m_unmadeRoads[i].args.empty()
+            && lowered(m_unmadeRoads[i].args[0]) == lowered(name))
+        {
+            error = "Roads.con has a road " + name + " that could not be made (the log says why): another name";
+            return false;
+        }
+    }
     std::map<int, Spline>::iterator spline = m_splines.find(splineId);
     if (spline == m_splines.end())
     {
@@ -509,11 +518,21 @@ void RoadNetwork::rebuildRoadOn(int splineId)
 
 void RoadNetwork::runRows(const std::vector<ConsoleRow>& rows, const std::string& source, int& refused)
 {
+    bool unmade = false;
     for (size_t i = 0; i < rows.size(); ++i)
     {
         std::string result;
-        if (retailRow(rows[i], result))
+        const bool made = retailRow(rows[i], result);
+        const std::string object = lowered(rows[i].object);
+        const bool road = object == "road";
+        if (road && lowered(rows[i].method) == "createinstance")
+            unmade = !made;
+        if (road && unmade)
+            m_unmadeRoads.push_back(rows[i]);
+        if (made)
             continue;
+        if (((road && !unmade) || object == "splinemanager") && m_unsavable.empty())
+            m_unsavable = source + " has '" + rows[i].text + "' (" + result + ")";
         ++refused;
         ++m_refusedRows;
         if (m_refusals.size() < 8)
@@ -675,6 +694,8 @@ void RoadNetwork::close()
     m_previewedFinal.clear();
     m_refusals.clear();
     m_refusedRows = 0;
+    m_unmadeRoads.clear();
+    m_unsavable.clear();
     m_saved = State();
     m_open = m_touched = m_changed = m_hadFiles = m_loading = false;
 }
@@ -811,6 +832,7 @@ bool RoadNetwork::roadRow(const ConsoleRow& row, std::string& result)
             result = "Road.CreateInstance \"<name>\" <spline id> \"<template>\" [<noise seed>]";
             return false;
         }
+        m_activeRoad.clear();       // the rows that follow are not the road's before it
         if (!createRoad(row.args[0], splineId, row.args[2], seed, result))
             return false;
         m_activeRoad = row.args[0];
@@ -1527,6 +1549,11 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
         result = "the engine is not up";
         return false;
     }
+    if (!m_unsavable.empty())
+    {
+        result = m_unsavable + ", which a save would lose";
+        return false;
+    }
 
     // A staging folder of the editor's own, emptied: <game folder>/bf2editor_temp/roads_<process id>.
     std::string root;
@@ -1586,11 +1613,19 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
         if (!name.empty() && roadRecord(name, record))
             roads.push_back(record);
     }
+    std::string unmade;
+    for (size_t i = 0; i < m_unmadeRoads.size(); ++i)
+    {
+        if (lowered(m_unmadeRoads[i].method) == "createinstance")
+            unmade += (i ? "\n" : "") + std::string("rem ** [Road] - ")
+                    + (m_unmadeRoads[i].args.empty() ? std::string() : m_unmadeRoads[i].args[0]) + "**\n";
+        unmade += m_unmadeRoads[i].text + "\n";
+    }
     // [CHOSEN] a level that never had the files and has no spline left gets none (retail wrote them empty).
     if (m_hadFiles || !splines.empty())
     {
         if (!writeWhole(level + "Editor/Splines.con", withCrLf(splinesConText(splines)))
-            || !writeWhole(level + "Editor/Roads.con", withCrLf(roadsConText(roads))))
+            || !writeWhole(level + "Editor/Roads.con", withCrLf(roadsConText(roads) + unmade)))
         {
             result = "could not write the staged Editor/Splines.con, Editor/Roads.con";
             return false;

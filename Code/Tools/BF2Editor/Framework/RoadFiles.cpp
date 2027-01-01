@@ -245,6 +245,7 @@ bool splitConsoleRow(const std::string& line, ConsoleRow& row)
     row.object = words[0].substr(0, dot);
     row.method = words[0].substr(dot + 1);
     row.args.assign(words.begin() + 1, words.end());
+    row.text = text;
     return true;
 }
 

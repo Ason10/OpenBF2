@@ -92,6 +92,7 @@ struct ConsoleRow
     std::string              object;
     std::string              method;
     std::vector<std::string> args;
+    std::string              text;      // the whole row, as written
 };
 bool splitConsoleRow(const std::string& line, ConsoleRow& row);
 // The rows of a script, or only those inside its `if v_arg1 == <argument>` blocks when `argument` is not empty (the

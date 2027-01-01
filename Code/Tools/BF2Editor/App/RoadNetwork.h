@@ -210,6 +210,8 @@ private:
     std::map<std::string, std::vector<RoadArea>, NoCase> m_changedRoads;   // the changed roads and where they were
     std::vector<std::string>              m_refusals;             // what the open could not make, the first few
     int                                   m_refusedRows = 0;
+    std::vector<ConsoleRow>               m_unmadeRoads;          // Roads.con's roads that could not be made: a save keeps them
+    std::string                           m_unsavable;            // a row of the level's files that a save would lose
 
     // The retail rows' building state.
     dice::hfe::geom::IEditorSpline*       m_buildSpline = 0;
