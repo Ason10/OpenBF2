@@ -95,6 +95,13 @@ bool writeWhole(const std::string& path, const std::string& data)
     return ok && written == data.size();
 }
 
+// Terrain.con's far tiling lines, lowered: EditableTerrain::loadGround applies them.
+bool isFarTilingCommand(const std::string& command)
+{
+    return command == "terrain.farsidetiling" || command == "terrain.fartoptilinghi"
+        || command == "terrain.fartoptilinglow" || command == "terrain.faryoffset";
+}
+
 // The lines of Terrain.con's editor branch: after `if v_arg1 == BF2Editor`, up to its `else` or `endIf`.
 std::vector<std::string> editorBranch(const std::string& text)
 {
@@ -702,7 +709,7 @@ bool EditableTerrain::open(EditorLevel& openLevel, std::string& report)
                 logLine(LogLevel::Warning, "terrain: terrain.init answered '%s'", r.output.c_str());
             initialised = true;
         }
-        else
+        else if (!isFarTilingCommand(command))
             m_notApplied.push_back(line);
     }
     m_editable = editable;
@@ -2379,8 +2386,7 @@ void EditableTerrain::loadGround(const std::string& levelPath, const std::vector
             const std::string command = lowered(lines[i].substr(0, space));
             const std::string value = trimmed(lines[i].substr(space + 1));
             std::string ignored;
-            if (command == "terrain.farsidetiling" || command == "terrain.fartoptilinghi"
-                || command == "terrain.fartoptilinglow" || command == "terrain.faryoffset")
+            if (isFarTilingCommand(command))
                 m_ground.setMisc(command.substr(8), value, ignored);
         }
         m_ground.misc.lodSwitchDistance = m_editable->getLodSwitchDistance();
