@@ -64,17 +64,18 @@ inline bool matrixFollowPivot(const float start[16], const float pivotStart[16],
     return true;
 }
 
-// The matrix turned about its own up axis (row 1), its place kept. Positive degrees raise the yaw. `out` may not
-// alias `m`.
-inline void matrixTurnAboutUp(const float m[16], float degrees, float out[16])
+// The matrix turned about one of its own axes (row 0, 1 or 2), its place kept. Positive degrees about the up axis, row 1,
+// raise the yaw. `out` may not alias `m`.
+inline void matrixTurnAbout(const float m[16], int axis, float degrees, float out[16])
 {
+    const int next = 4 * ((axis + 1) % 3), last = 4 * ((axis + 2) % 3);
     const float angle = degrees * 3.14159265f / 180.0f;
     const float c = std::cos(angle), s = std::sin(angle);
     for (int k = 0; k < 4; ++k)
     {
-        out[k] = m[k] * c - m[8 + k] * s;
-        out[4 + k] = m[4 + k];
-        out[8 + k] = m[k] * s + m[8 + k] * c;
+        out[last + k] = m[last + k] * c - m[next + k] * s;
+        out[4 * axis + k] = m[4 * axis + k];
+        out[next + k] = m[last + k] * s + m[next + k] * c;
         out[12 + k] = m[12 + k];
     }
 }

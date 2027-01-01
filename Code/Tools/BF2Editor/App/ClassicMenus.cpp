@@ -909,8 +909,9 @@ void ClassicLayout::viewportMenu()
     EditSession* const s = session();
     if (!s || playTestActive())
         return;
-    // With the Paint tool the right button erases, also while no brush is chosen.
-    if (s->camera().menuClicked() && m_levelTool != LevelTool::Paint)
+    // With the Paint tool the right button erases, also while no brush is chosen. On a ring of the rotate gizmo it turns.
+    if (s->camera().menuClicked() && m_levelTool != LevelTool::Paint
+        && (!m_shell.m_tools || m_shell.m_tools->ringUnderMouse(*s) < 0))
     {
         const ImVec2 at = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Right];
         std::string detail;

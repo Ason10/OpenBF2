@@ -44,6 +44,8 @@ public:
     static int splineNear(EditSession& session, const float at[3]);
     // Every point of the spline selected, so that they move together; the gizmo stands on `point`.
     static void selectWholeSpline(EditSession& session, int id, int point = 0);
+    // The axis (0..2) of the rotate gizmo's ring under the cursor, -1 for none.
+    int ringUnderMouse(const EditSession& session) const;
 
 private:
     void drawToolbar(EditSession& session, const ImVec2& viewPos);
@@ -78,9 +80,11 @@ private:
     void handleAnchorGizmo(EditSession& session, const float view[16], const float projection[16], unsigned id,
                            const dice::hfe::Mat4& transform);
     void beginDrag(EditSession& session, const dice::hfe::Mat4& pivotStart, bool ground);
-    // Turns the selection by this many degrees about the primary object's own up axis, through its pivot or its
-    // anchor. One undoable edit.
-    void turnSelection(EditSession& session, float degrees, bool aboutAnchor);
+    // Turns the selection by this many degrees about an axis (0..2) of the primary object, or of the world, through its
+    // pivot or its anchor. One undoable edit.
+    void turnSelection(EditSession& session, int axis, bool worldAxes, float degrees, bool aboutAnchor);
+    // A right click on a ring of the rotate gizmo: 90 degrees about that ring's axis, about the anchor with Shift.
+    void handleRingClick(EditSession& session);
     // The rotate mode's Ctrl+wheel: a step each way, about the anchor with Shift.
     void handleTurnWheel(EditSession& session);
     // The angle asked for by a double click on the rotate gizmo with several objects selected.

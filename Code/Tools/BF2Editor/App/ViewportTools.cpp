@@ -349,6 +349,7 @@ void ViewportTools::draw(EditSession& session, const FreeCamera& camera, dice::h
     {
         handleGizmo(session, worldToView, projection->m, viewProjection);
         handleTurnWheel(session);
+        handleRingClick(session);
         drawTurnDialog(session);
         handleClicks(session);
     }
@@ -2005,7 +2006,24 @@ bool ViewportTools::handleStepKeys(EditSession& session)
     return true;
 }
 
-void ViewportTools::turnSelection(EditSession& session, float degrees, bool aboutAnchor)
+int ViewportTools::ringUnderMouse(const EditSession& session) const
+{
+    static const ImGuizmo::OPERATION kRings[] = { ImGuizmo::ROTATE_X, ImGuizmo::ROTATE_Y, ImGuizmo::ROTATE_Z };
+    if (m_gizmoShown && !m_dragging && session.gizmoMode() == GizmoMode::Rotate && !pointerOverUi())
+        for (int axis = 0; axis < 3; ++axis)
+            if (ImGuizmo::IsOver(kRings[axis]))
+                return axis;
+    return -1;
+}
+
+void ViewportTools::handleRingClick(EditSession& session)
+{
+    const int axis = session.camera().menuClicked() ? ringUnderMouse(session) : -1;
+    if (axis >= 0)
+        turnSelection(session, axis, session.gizmoSpace() == GizmoSpace::World, 90.0f, ImGui::GetIO().KeyShift || session.rotateAroundAnchor());
+}
+
+void ViewportTools::turnSelection(EditSession& session, int axis, bool worldAxes, float degrees, bool aboutAnchor)
 {
     Mat4 pivot;
     const unsigned id = session.selection().primary();
@@ -2015,11 +2033,14 @@ void ViewportTools::turnSelection(EditSession& session, float degrees, bool abou
     if (aboutAnchor && EditSession::worldAnchorOf(id, anchor))
         for (int k = 0; k < 3; ++k)
             pivot.m[12 + k] = anchor[k];
+    if (worldAxes)
+        for (int k = 0; k < 11; ++k)
+            pivot.m[k] = k % 5 ? 0.0f : 1.0f;
     takeDragItems(session);
     m_groundDrag = m_dragDouble = false;
     m_dragMode = static_cast<int>(GizmoMode::Rotate);
     m_pivotStart = m_pivot = pivot;
-    matrixTurnAboutUp(m_pivotStart.m, degrees, m_pivot.m);
+    matrixTurnAbout(m_pivotStart.m, axis, degrees, m_pivot.m);
     previewDrag(session);
     finishDrag(session);
 }
@@ -2030,7 +2051,7 @@ void ViewportTools::handleTurnWheel(EditSession& session)
     if (session.gizmoMode() != GizmoMode::Rotate || m_dragging || !io.KeyCtrl || io.MouseWheel == 0.0f || pointerOverUi())
         return;
     // [CHOSEN, not recovered] the step is the toolbar's rotation snap.
-    turnSelection(session, io.MouseWheel > 0.0f ? m_rotateSnap : -m_rotateSnap, io.KeyShift || session.rotateAroundAnchor());
+    turnSelection(session, 1, false, io.MouseWheel > 0.0f ? m_rotateSnap : -m_rotateSnap, io.KeyShift || session.rotateAroundAnchor());
 }
 
 void ViewportTools::drawTurnDialog(EditSession& session)
@@ -2046,7 +2067,7 @@ void ViewportTools::drawTurnDialog(EditSession& session)
     ImGui::SameLine();
     const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     if (turn)
-        turnSelection(session, m_turnDegrees, session.rotateAroundAnchor());
+        turnSelection(session, 1, false, m_turnDegrees, session.rotateAroundAnchor());
     if (turn || cancel)
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
