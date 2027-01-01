@@ -69,6 +69,23 @@ bool endComponent(const std::string& text)
     return words.size() >= 2 && sameText(words[0], "rem") && _strnicmp(words[1].c_str(), "---EndComp", 10) == 0;
 }
 
+// "include <file> ..." or "run <file> ..." gives the file as spelt.
+bool includeLine(const std::string& text, std::string& included)
+{
+    const std::vector<std::string> words = wordsOf(text);
+    if (words.size() < 2 || (!sameText(words[0], "include") && !sameText(words[0], "run")))
+        return false;
+    included = words[1];
+    return true;
+}
+
+// The console knows many settings with and without "set" ahead of the name.
+bool sameSetting(const std::string& a, const std::string& b)
+{
+    const auto bare = [](const std::string& name) { return _strnicmp(name.c_str(), "set", 3) == 0 ? name.substr(3) : name; };
+    return sameText(bare(a), bare(b));
+}
+
 // The component a property belongs to: the part before its first '.', or "".
 std::string componentOf(const std::string& property)
 {
@@ -250,6 +267,95 @@ std::string TemplateFile::newline() const
     return lf > crlf ? "\n" : "\r\n";
 }
 
+std::string TemplateFile::includedPath(const std::string& from, const std::string& included)
+{
+    const auto split = [](const std::string& path) {
+        std::vector<std::string> parts(1);
+        for (size_t i = 0; i < path.size(); ++i)
+            if (path[i] == '/' || path[i] == '\\')
+                parts.push_back(std::string());
+            else if (path[i] != '"')
+                parts.back() += path[i];
+        return parts;
+    };
+    std::vector<std::string> path = split(from);
+    path.pop_back();
+    const std::vector<std::string> steps = split(included);
+    if (steps.size() > 1 && steps[0].empty())
+        path.clear();                                   // from the root
+    for (size_t i = 0; i < steps.size(); ++i)
+    {
+        if (steps[i] == ".." && !path.empty())
+            path.pop_back();
+        else if (!steps[i].empty() && steps[i] != ".")
+            path.push_back(steps[i]);
+    }
+    std::string joined;
+    for (size_t i = 0; i < path.size(); ++i)
+        joined += (i ? "/" : "") + path[i];
+    return joined;
+}
+
+TemplateFile::IncludeEffect TemplateFile::includeEffect(const std::string& path, const std::string& property,
+                                                        const std::function<bool(const std::string&, std::string&)>& read)
+{
+    bool sets = false, switches = false;
+    std::vector<std::string> files(1, path);
+    for (size_t f = 0; f < files.size(); ++f)
+    {
+        std::string text;
+        if (!read(files[f], text))
+            continue;
+        TemplateFile file;
+        file.parse(text);
+        // The lines after an opening belong to the template it names.
+        const size_t end = file.m_blocks.empty() ? file.m_lines.size() : file.m_blocks[0].first;
+        switches = switches || !file.m_blocks.empty();
+        std::string word, value;
+        for (size_t i = 0; i < end; ++i)
+        {
+            if (splitPropertyLine(file.m_lines[i].text, word, value))
+                sets = sets || (!value.empty() && sameSetting(word, property));
+            else if (includeLine(file.m_lines[i].text, word))
+            {
+                const std::string next = includedPath(files[f], word);
+                bool known = false;
+                for (size_t k = 0; k < files.size() && !known; ++k)
+                    known = sameText(files[k], next);
+                if (!known)
+                    files.push_back(next);
+            }
+        }
+    }
+    return !sets ? IncludeEffect::None : switches ? IncludeEffect::SetsAndSwitches : IncludeEffect::Sets;
+}
+
+size_t TemplateFile::outOfNesting(const TemplateBlock& block, const std::string& property, size_t at) const
+{
+    std::string section, name;
+    for (size_t i = block.first + 1; i < at; ++i)
+    {
+        if (beginComponent(m_lines[i].text, name))
+            section = name;
+        else if (endComponent(m_lines[i].text))
+            section.clear();
+    }
+    if (!section.empty() && !sameText(section, componentOf(property)))
+        while (at < block.end && !endComponent(m_lines[at++].text))
+            ;
+    int depth = 0;
+    for (size_t i = block.first + 1; i < block.end && (i < at || depth > 0); ++i)
+    {
+        const std::vector<std::string> words = wordsOf(m_lines[i].text);
+        if (!words.empty() && sameText(words[0], "if"))
+            ++depth;
+        else if (!words.empty() && sameText(words[0], "endIf"))
+            --depth;
+        at = at > i + 1 ? at : i + 1;
+    }
+    return at;
+}
+
 size_t TemplateFile::insertionPoint(const TemplateBlock& block, const std::string& property) const
 {
     const std::string component = componentOf(property);
@@ -299,7 +405,7 @@ size_t TemplateFile::insertionPoint(const TemplateBlock& block, const std::strin
 }
 
 bool TemplateFile::setProperty(const std::string& name, const std::string& property, const std::string& value, int which,
-                               std::string& error)
+                               std::string& error, const std::function<IncludeEffect(const std::string&)>& included)
 {
     const int b = lastBlockOf(name);
     if (b < 0)
@@ -334,10 +440,24 @@ bool TemplateFile::setProperty(const std::string& name, const std::string& prope
         error = "the block of " + name + text;
         return false;
     }
+    size_t at = matches.empty() ? insertionPoint(block, property) : matches[which < 0 ? 0 : static_cast<size_t>(which)];
+    for (size_t i = at; included && i < block.end; ++i)
+    {
+        const IncludeEffect effect = includeLine(m_lines[i].text, p) ? included(p) : IncludeEffect::None;
+        if (effect == IncludeEffect::None)
+            continue;
+        if (!matches.empty() || effect == IncludeEffect::SetsAndSwitches)
+        {
+            error = p + ", included on line " + std::to_string(i + 1) + ", sets " + property + " too and runs after the lines of "
+                  + name + ": the change would have no effect in the game";
+            return false;
+        }
+        at = i + 1;
+    }
     if (!matches.empty())
     {
         // In place: the indentation, the command as spelt and the blanks before the value kept.
-        Line& line = m_lines[matches[which < 0 ? 0 : static_cast<size_t>(which)]];
+        Line& line = m_lines[at];
         line.text = withValue(line.text, value);
         m_changed = true;
         return true;
@@ -345,7 +465,7 @@ bool TemplateFile::setProperty(const std::string& name, const std::string& prope
     Line line;
     line.text = indentationOf(m_lines[block.first].text) + kPrefix + property + (value.empty() ? "" : " " + value);
     line.end = newline();
-    const size_t at = insertionPoint(block, property);
+    at = outOfNesting(block, property, at);
     if (at == m_lines.size() && !m_lines.empty() && m_lines.back().end.empty())
     {
         m_lines.back().end = line.end;      // the old last line needs one now

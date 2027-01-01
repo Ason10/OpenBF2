@@ -529,7 +529,11 @@ bool EditSession::setObjectTemplateProperty(const std::string& name, const std::
     edit.engine = binding->isSetGet() && which < 0;
     if (document.file.blocksOf(realName).empty())
         document.file.appendBlock(className, realName);
-    if (!document.file.setProperty(realName, property, value, which, error))
+    // A line that adds to a list is not undone by an include that adds to it too.
+    std::function<TemplateFile::IncludeEffect(const std::string&)> included;
+    if (edit.engine)
+        included = [&](const std::string& path) { return m_templateDocuments.includeEffect(edit.file, path, property); };
+    if (!document.file.setProperty(realName, property, value, which, error, included))
     {
         document.file.parse(edit.before);
         result = error;

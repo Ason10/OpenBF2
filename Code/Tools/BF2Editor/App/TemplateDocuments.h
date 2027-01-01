@@ -40,6 +40,9 @@ public:
     // that file is missing.
     int editTarget(const std::string& templateName, const std::string& property, std::string& error);
 
+    // What a file that this one includes does with a setting.
+    TemplateFile::IncludeEffect includeEffect(size_t index, const std::string& included, const std::string& property) const;
+
     size_t count() const { return m_documents.size(); }
     TemplateDocument& document(size_t index) { return m_documents[index]; }
     const TemplateDocument& document(size_t index) const { return m_documents[index]; }

@@ -2428,6 +2428,59 @@ void checkTemplateFile()
     CHECK(file.setProperty("tank_a_engine", "geometryPart", "3", -1, error) && file.blocks().size() == 3);
     const std::string tail = file.render().substr(file.render().size() - 90);
     CHECK(tail.find("\r\nObjectTemplate.activeSafe SimpleObject tank_a_engine\r\nObjectTemplate.geometryPart 3\r\n") != std::string::npos);
+    // An include that sets the property too: a new line goes after it, out of its section and its `if`; a line before it
+    // is refused. The shared file is read through its own includes.
+    {
+        const auto read = [](const std::string& path, std::string& text) {
+            if (path == "objects/weapons/common/deviation.con")
+                text = "if v_arg1 == \"rifle\"\r\n  include deviation/rifle.tweak v_arg2\r\nendIf\r\n";
+            else if (path == "objects/weapons/common/deviation/rifle.tweak")
+                text = "ObjectTemplate.createComponent SoldierDeviationComp\r\n\tObjectTemplate.weaponHud.deviationFactor 3\r\n";
+            else if (path == "objects/weapons/common/overheat.con")
+                text = "ObjectTemplate.setHeatAddWhenFire 0.1\r\nObjectTemplate.active other\r\nObjectTemplate.velocity 5\r\n";
+            return !text.empty();
+        };
+        const auto effect = [&](const std::string& property) {
+            return [&read, property](const std::string& included) {
+                return TemplateFile::includeEffect(TemplateFile::includedPath("objects/weapons/handheld/a/a.tweak", included),
+                                                   property, read);
+            };
+        };
+        CHECK(effect("weaponHud.deviationFactor")("../../common/deviation.con") == TemplateFile::IncludeEffect::Sets);
+        CHECK(effect("weaponHud.guiIndex")("../../common/deviation.con") == TemplateFile::IncludeEffect::None);
+        CHECK(effect("heatAddWhenFire")("../../common/overheat.con") == TemplateFile::IncludeEffect::SetsAndSwitches
+              && effect("velocity")("../../common/overheat.con") == TemplateFile::IncludeEffect::None);
+        const std::string weapon =
+            "ObjectTemplate.activeSafe GenericFireArm a\r\n"
+            "rem ---BeginComp:WeaponHud ---\r\n"
+            "ObjectTemplate.weaponHud.guiIndex 210\r\n"
+            "rem ---EndComp ---\r\n"
+            "rem ---BeginComp:SoldierDeviationComp ---\r\n"
+            "include ../../common/deviation.con \"rifle\"\r\n"
+            "rem ---EndComp ---\r\n"
+            "ObjectTemplate.geometry a\r\n"
+            "if v_arg1 == 1\r\n"
+            "ObjectTemplate.velocity 900\r\n"
+            "include ../../common/overheat.con\r\n"
+            "endIf\r\n";
+        TemplateFile shared;
+        shared.parse(weapon);
+        CHECK(shared.setProperty("a", "weaponHud.deviationFactor", "2", -1, error, effect("weaponHud.deviationFactor"))
+              && shared.line(7) == "ObjectTemplate.weaponHud.deviationFactor 2");
+        CHECK(shared.setProperty("a", "weaponHud.deviationFactor", "4", -1, error, effect("weaponHud.deviationFactor"))
+              && shared.line(7) == "ObjectTemplate.weaponHud.deviationFactor 4" && shared.lineCount() == 13);
+        CHECK(shared.setProperty("a", "weaponHud.altGuiIndex", "5", -1, error, effect("weaponHud.altGuiIndex"))
+              && shared.line(8) == "ObjectTemplate.weaponHud.altGuiIndex 5");
+        const std::string before = shared.render();
+        CHECK(!shared.setProperty("a", "heatAddWhenFire", "1", -1, error, effect("heatAddWhenFire")) && shared.render() == before);
+        CHECK(shared.setProperty("a", "hasMobilePhysics", "1", -1, error, effect("hasMobilePhysics"))
+              && shared.line(shared.lineCount() - 1) == "ObjectTemplate.hasMobilePhysics 1");
+        // The same value in the template's own line, ahead of the include.
+        shared.parse("ObjectTemplate.activeSafe GenericFireArm a\r\nObjectTemplate.weaponHud.deviationFactor 1\r\n"
+                     "include ../../common/deviation.con \"rifle\"\r\n");
+        CHECK(!shared.setProperty("a", "weaponHud.deviationFactor", "2", -1, error, effect("weaponHud.deviationFactor"))
+              && error.find("deviation.con") != std::string::npos && !shared.hasChanges());
+    }
     // Line ends kept as they are: LF, mixed, and no final line end.
     TemplateFile lf;
     lf.parse("ObjectTemplate.create SimpleObject a\nObjectTemplate.geometry a\nrem x\r\nObjectTemplate.geometryPart 2");

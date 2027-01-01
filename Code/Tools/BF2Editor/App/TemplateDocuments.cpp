@@ -144,6 +144,21 @@ int TemplateDocuments::editTarget(const std::string& templateName, const std::st
     return static_cast<int>(target);
 }
 
+TemplateFile::IncludeEffect TemplateDocuments::includeEffect(size_t index, const std::string& included,
+                                                             const std::string& property) const
+{
+    // A file with edits not saved yet answers with them.
+    return TemplateFile::includeEffect(TemplateFile::includedPath(m_documents[index].path, included), property,
+                                       [this](const std::string& path, std::string& text) {
+                                           const int known = find(path);
+                                           if (known < 0)
+                                               return !dice::hfe::io::fileManager->fileExistsEx(path, false).empty()
+                                                   && readThroughEngine(path, text);
+                                           text = m_documents[known].file.render();
+                                           return true;
+                                       });
+}
+
 bool TemplateDocuments::changedSinceLoad() const
 {
     for (size_t i = 0; i < m_documents.size(); ++i)

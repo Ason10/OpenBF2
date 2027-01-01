@@ -8,6 +8,7 @@
 #include "Framework/EditorConfig.h"
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -71,11 +72,22 @@ public:
     // The property lines of a template's last block in this file (the block an edit goes to).
     std::vector<TemplatePropertyLine> properties(const std::string& name) const;
 
+    // What a file this one includes does with a property: nothing, sets it, or sets it and leaves another template active.
+    enum class IncludeEffect { None, Sets, SetsAndSwitches };
+    // The same for the file `path` and the files it includes, whatever their conditions: `read` answers a file's text.
+    static IncludeEffect includeEffect(const std::string& path, const std::string& property,
+                                       const std::function<bool(const std::string& path, std::string& text)>& read);
+    // The path an include line of the file `from` names.
+    static std::string includedPath(const std::string& from, const std::string& included);
+
     // A property of the template's last block set to `value`: `index` picks among lines of the same
     // property (-1: the property must appear at most once). False with `error` when the file has no block
     // of the template, or the property appears more than once and no index names one.
+    // `included` answers for the file an include line names. An include that sets the property too runs after the lines
+    // before it: a new line goes after the last such include, and a line before one is refused, as it has no effect.
     bool setProperty(const std::string& name, const std::string& property, const std::string& value, int which,
-                     std::string& error);
+                     std::string& error,
+                     const std::function<IncludeEffect(const std::string& included)>& included = nullptr);
     // The property line taken out (index as for setProperty).
     bool removeProperty(const std::string& name, const std::string& property, int which, std::string& error);
     // One more line of a property that adds rather than sets (armor.addArmorEffect, fire.addBarrelName,
@@ -152,6 +164,8 @@ private:
     std::string newline() const;
     // Where a new property line of the block goes (the line it is inserted before).
     size_t insertionPoint(const TemplateBlock& block, const std::string& property) const;
+    // `at` moved out of a section of another component than the property's, and out of any `if`.
+    size_t outOfNesting(const TemplateBlock& block, const std::string& property, size_t at) const;
     // A line inserted before `at` with the file's line end (a file without a final line end keeps its lack
     // of one).
     void insertLine(size_t at, const std::string& text);
