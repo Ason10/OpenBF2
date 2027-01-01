@@ -211,6 +211,24 @@ bool LevelSettingsFile::value(const std::string& command, const std::string& ind
     return false;
 }
 
+void LevelSettingsFile::parseKeepingEdits(const std::string& text)
+{
+    LevelSettingsFile file;
+    file.parse(text);
+    size_t at = 0;
+    for (size_t i = 0; i < m_lines.size(); ++i, ++at)
+    {
+        while (at < file.m_lines.size() && file.m_lines[at].text != m_lines[i].text)
+            ++at;
+        const std::map<size_t, Edit>::const_iterator edit = m_edits.find(i);
+        if (edit != m_edits.end() && at < file.m_lines.size())
+            file.m_edits[at] = edit->second;
+    }
+    for (size_t i = 0; i < m_addedKeys.size(); ++i)
+        file.setValue(m_addedKeys[i].command, m_addedKeys[i].index, m_addedKeys[i].branch, m_addedKeys[i].value);
+    *this = file;
+}
+
 void LevelSettingsFile::setValue(const std::string& command, const std::string& index, Branch branch,
                                  const std::string& value)
 {

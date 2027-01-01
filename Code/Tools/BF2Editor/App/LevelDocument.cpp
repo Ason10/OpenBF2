@@ -1105,11 +1105,10 @@ void LevelDocument::planLoadLines(SavePlan& plan, bool settings)
                 noPlace += (noPlace.empty() ? "" : ", ") + load.lines.back();
         return noPlace;
     };
-    LevelSettingsFile edited = m_settings[index].file;
-    const bool unsaved = !settings && edited.hasChanges();
-    LevelSettingsFile init = edited;
+    LevelSettingsFile init = m_settings[index].file;
+    const bool unsaved = !settings && init.hasChanges();
     if (unsaved)
-        init.parse(edited.text());      // the changed settings wait for the level's save
+        init.parse(m_settings[index].file.text());      // the changed settings wait for the level's save
     const std::string before = init.render();
     const std::string noPlace = add(init);
     if (!noPlace.empty())
@@ -1118,13 +1117,12 @@ void LevelDocument::planLoadLines(SavePlan& plan, bool settings)
     const std::string text = init.render();
     if (text == before)
         return;
-    add(edited);
     // A change of its settings is planned already: the later text has both, and a target planned twice is written once.
     SavePart& part = plan.part("Init.con's load lines");
     part.add(m_settings[index].path, text);
-    part.onWritten([this, index, text, unsaved, edited]() {
+    part.onWritten([this, index, text, unsaved]() {
         if (unsaved)
-            m_settings[index].file = edited;
+            m_settings[index].file.parseKeepingEdits(text);
         else
             m_settings[index].file.parse(text);
     });

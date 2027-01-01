@@ -1423,6 +1423,19 @@ void checkLevelSettingsFile()
           && loads.insertBefore({ "Water.con" }, LevelSettingsFile::GameBranch, { "run A.con" }));
     CHECK(loads.render() == replacedOnce(replacedOnce(init, "LevelSettings.InitWorld", "run A.con\r\nrun B.con\r\nLevelSettings.InitWorld"),
                                          "Heightdata.con\r\n\r\nendIf", "Heightdata.con\r\nrun A.con\r\n\r\nendIf"));
+    // Saved with the load lines only: they are the file's own now, and a setting changed before stays changed.
+    const std::string loaded = loads.render();
+    LevelSettingsFile kept;
+    kept.parse(init);
+    kept.setValue("gameLogic.setTeamName", "2", LevelSettingsFile::Always, "\"GB\"");
+    kept.setValue("gameLogic.setTeamName", "3", LevelSettingsFile::Always, "\"IDF\"");
+    kept.parseKeepingEdits(loaded);
+    CHECK(kept.mentions("A.con", LevelSettingsFile::EditorBranch) && kept.mentions("A.con", LevelSettingsFile::GameBranch)
+          && kept.text() == loaded && kept.hasChanges()
+          && kept.render().find("gameLogic.setTeamName 2 \"GB\"\r\n") != std::string::npos
+          && kept.render().find("gameLogic.setTeamName 3 \"IDF\"") != std::string::npos);
+    kept.setValue("gameLogic.setTeamName", "2", LevelSettingsFile::Always, "\"US\"");
+    CHECK(kept.removeAdded("gameLogic.setTeamName", "3", LevelSettingsFile::Always) && !kept.hasChanges());
     LevelSettingsFile plain;
     plain.parse("run A.con\r\n");
     CHECK(!plain.insertBefore({ "B" }, LevelSettingsFile::GameBranch, { "run B.con" }) && !plain.hasChanges());

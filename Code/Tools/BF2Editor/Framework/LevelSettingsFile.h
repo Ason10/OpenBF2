@@ -26,6 +26,8 @@ public:
 
     LevelSettingsFile();
     void parse(const std::string& text);
+    // The same for a text that has lines this one lacks: the settings changed since the last parse stay changed.
+    void parseKeepingEdits(const std::string& text);
     std::string render() const;
     bool hasChanges() const { return render() != m_text; }
     const std::string& text() const { return m_text; }      // as parsed
