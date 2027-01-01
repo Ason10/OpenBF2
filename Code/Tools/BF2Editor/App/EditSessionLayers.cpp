@@ -305,7 +305,7 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
                 result = "EditorLayer." + action + " <id> <name>" + (action == "rename" ? "" : " <modes> <players>");
                 return false;
             }
-            for (size_t i = 0; i < layers.size(); ++i)
+            for (size_t i = 0; i < layers.size() && target->name != a1; ++i)
                 if (layers[i].id != id && _stricmp(layers[i].name.c_str(), a1.c_str()) == 0)
                 {
                     result = "the level has a layer named " + a1 + " already";
@@ -322,26 +322,29 @@ bool EditSession::layersCommand(const std::string& action, const std::vector<std
         const std::vector<std::string> modes = wordsOf(action == "filters" ? a1 : a2);
         const std::vector<std::string> players = wordsOf(action == "filters" ? a2 : args.size() > 3 ? args[3] : std::string());
         const GameplayFilters& known = m_layerModel.filters();
+        // One the layer has already may stay, also when the mod does not list it.
+        const auto among = [](const std::vector<std::string>& values, const std::string& wanted) {
+            return std::any_of(values.begin(), values.end(),
+                               [&](const std::string& value) { return _stricmp(value.c_str(), wanted.c_str()) == 0; });
+        };
         for (size_t i = 0; i < modes.size(); ++i)
         {
-            bool found = false;
-            for (size_t k = 0; k < known.modes.size() && !found; ++k)
-                found = _stricmp(known.modes[k].c_str(), modes[i].c_str()) == 0;
-            if (!found)
+            if (!among(known.modes, modes[i]) && !among(target->modes, modes[i]))
             {
                 result = "'" + modes[i] + "' is not one of the mod's game modes (" + joined(known.modes) + ")";
                 return false;
             }
         }
         for (size_t i = 0; i < players.size(); ++i)
-            if (std::find(known.players.begin(), known.players.end(), players[i]) == known.players.end())
+            if (!among(known.players, players[i]) && !among(target->players, players[i]))
             {
                 result = "'" + players[i] + "' is not one of the mod's player counts (" + joined(known.players) + ")";
                 return false;
             }
         target->modes = modes;
         target->players = players;
-        label = (action == "filters" ? "Filter the layer " + a0 : "Set the layer " + a0 + " to " + a1 + ":") + " to " + (modes.empty() ? std::string("no game mode") : joined(modes)) + "; "
+        label = (action == "filters" ? "Filter the layer " + a0 + " to " : "Set the layer " + a0 + " to " + a1 + ": ")
+              + (modes.empty() ? std::string("no game mode") : joined(modes)) + "; "
               + (players.empty() ? std::string("no size") : joined(players));
     }
     else if (action == "disable")

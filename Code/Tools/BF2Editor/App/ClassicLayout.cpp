@@ -1392,6 +1392,18 @@ void ClassicLayout::layerSection(EditSession& session)
     ImGui::EndDisabled();
 }
 
+namespace
+{
+
+// A level's own list may spell a game mode in another case than the mod's.
+std::vector<std::string>::iterator findWord(std::vector<std::string>& words, const std::string& wanted)
+{
+    return std::find_if(words.begin(), words.end(),
+                        [&](const std::string& word) { return _stricmp(word.c_str(), wanted.c_str()) == 0; });
+}
+
+} // namespace
+
 void ClassicLayout::askLayer(LayerAsk ask, int layer)
 {
     m_layerAsk = ask;
@@ -1444,7 +1456,7 @@ void ClassicLayout::layerDialog(EditSession& session)
                 ImGui::SeparatorText(heading);
                 for (size_t i = 0; i < values.size(); ++i)
                 {
-                    const std::vector<std::string>::iterator found = std::find(ticked.begin(), ticked.end(), values[i]);
+                    const std::vector<std::string>::iterator found = findWord(ticked, values[i]);
                     bool on = isDefault || found != ticked.end();
                     if (!ImGui::Checkbox((labels[i] + after).c_str(), &on))
                         continue;
@@ -1465,19 +1477,17 @@ void ClassicLayout::layerDialog(EditSession& session)
         done = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || (ok && isDefault);
         if (ok && !done && m_layerInput[0])
         {
-            const auto inOrder = [](const std::vector<std::string>& values, const std::vector<std::string>& ticked) {
+            // Those without a box stay too.
+            const auto listed = [](const std::vector<std::string>& ticked) {
                 std::string text;
-                for (size_t i = 0; i < values.size(); ++i)
-                    if (std::find(ticked.begin(), ticked.end(), values[i]) != ticked.end())
-                        text += (text.empty() ? "" : " ") + values[i];
+                for (size_t i = 0; i < ticked.size(); ++i)
+                    text += (i ? " " : "") + ticked[i];
                 return " \"" + text + "\"";
             };
-            const GameplayFilters& known = session.layerModel().filters();
             const std::string name = std::string(" \"") + m_layerInput + "\"";
             const ConsoleLineResult result = runConsoleLine(
                 m_layerAsk == LayerAsk::Name ? "EditorLayer.add" + name
-                                             : "EditorLayer.properties " + id + name + inOrder(known.modes, m_layerModes)
-                                                   + inOrder(known.players, m_layerPlayers));
+                                             : "EditorLayer.properties " + id + name + listed(m_layerModes) + listed(m_layerPlayers));
             done = !result.failed;
             m_layerWhy = done ? std::string() : plainReason(result.output);
         }
@@ -1493,8 +1503,8 @@ void ClassicLayout::layerDialog(EditSession& session)
 // The Default layer is in every game mode.
 bool ClassicLayout::fitsFilters(const GameplayLayer& layer) const
 {
-    const auto has = [](const std::vector<std::string>& values, const std::string& wanted) {
-        return wanted.empty() || std::find(values.begin(), values.end(), wanted) != values.end();
+    const auto has = [](std::vector<std::string> values, const std::string& wanted) {
+        return wanted.empty() || findWord(values, wanted) != values.end();
     };
     return layer.id == 1 || (has(layer.modes, m_modeFilter) && has(layer.players, m_playersFilter));
 }
