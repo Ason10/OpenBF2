@@ -482,6 +482,7 @@ public:
     // The view with another texture set, "default" for none. The level keeps its own.
     bool showTextureSet(const std::string& name, std::string& result);
     static std::string shownTextureSet();
+    static void drawTextureSet(const std::string& name);    // "" for none
     std::string overlayList() const;
     // Each spawn point's and spawner's line to its control point (its template's setControlPointId, or
     // the spawner object's), and each control point's radius (its template's); read from the level files

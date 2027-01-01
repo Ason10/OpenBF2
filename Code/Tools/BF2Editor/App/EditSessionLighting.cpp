@@ -63,6 +63,27 @@ private:
     const std::vector<unsigned>& m_made;
 };
 
+// The pictures of a level show its own texture set; the view gets back the one it had.
+struct LevelTextureSet
+{
+    explicit LevelTextureSet(const std::string& own)
+        : m_shown(EditSession::shownTextureSet())
+        , m_changed(_stricmp(own.c_str(), m_shown.c_str()) != 0)
+    {
+        if (m_changed)
+            EditSession::drawTextureSet(own);
+    }
+    ~LevelTextureSet()
+    {
+        if (m_changed)
+            EditSession::drawTextureSet(m_shown);
+    }
+
+private:
+    const std::string m_shown;
+    const bool m_changed;
+};
+
 bool fileThere(const std::string& path)
 {
     return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -180,6 +201,9 @@ bool EditSession::captureMinimap(int resolution, std::string& result)
     // that pass does not run and the whole square is drawn; they are put back after.
     dice::hfe::geom::LightManager* const lights =
         dice::hfe::classManager ? dice::hfe::geom::asLightManager(dice::hfe::classManager->getSingleton(std::string("LightManager"))) : 0;
+    std::string textures, unset;
+    levelSetting("textureSuffix", textures, unset);
+    const LevelTextureSet own(textures);
     const bool shadows = lights && lights->getShadowUpdatesEnabled();
     if (shadows)
         lights->setShadowUpdatesEnabled(false);
@@ -788,6 +812,9 @@ bool EditSession::generateEnvMaps(std::string& result)
             return false;
         }
     }
+    std::string textures, unset;
+    levelSetting("textureSuffix", textures, unset);
+    const LevelTextureSet own(textures);
     // The retail editor's pictures have no undergrowth.
     const std::string undergrowth = engineLine("undergrowth.enabled");
     engineLine("undergrowth.enabled 0");

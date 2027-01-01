@@ -996,6 +996,12 @@ std::string EditSession::shownTextureSet()
     return lowerText(runConsoleLine("texturemanager.customTextureSuffix").output);
 }
 
+void EditSession::drawTextureSet(const std::string& name)
+{
+    runConsoleLine("texturemanager.customTextureSuffix \"" + name + "\"");
+    runConsoleLine("texturemanager.updateCustomTextures");
+}
+
 bool EditSession::showTextureSet(const std::string& name, std::string& result)
 {
     const std::string wanted = lowerText(name);
@@ -1006,8 +1012,7 @@ bool EditSession::showTextureSet(const std::string& name, std::string& result)
         result = "no texture set '" + name + "' (EditorView.textureSets lists them)";
         return false;
     }
-    runConsoleLine("texturemanager.customTextureSuffix \"" + (none ? std::string() : wanted) + "\"");
-    runConsoleLine("texturemanager.updateCustomTextures");
+    drawTextureSet(none ? std::string() : wanted);
     result = "the view shows the texture set " + wanted + "; the level keeps its own";
     return true;
 }
