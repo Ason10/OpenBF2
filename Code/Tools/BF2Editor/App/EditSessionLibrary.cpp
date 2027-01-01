@@ -1013,7 +1013,7 @@ bool EditSession::stampBrush(const float at[3], std::vector<unsigned>& made, std
             position[k] = at[k] + item.position[k] + randomPosition[k];
             rotation[k] = item.rotation[k] + randomRotation[k];
         }
-        if (brush->snapToGround && !m_level.groundHeight(position[0], position[2], position[1]))
+        if (brush->snapToGround && !snapSurface(position[0], position[2], position[1]))
         {
             ++m_strokeSkipped;          // off the heightmap: nothing to stand on
             continue;
@@ -1043,7 +1043,7 @@ bool EditSession::stampBrush(const float at[3], std::vector<unsigned>& made, std
     {
         IObject* o = object(newly[i]);
         float anchor[3], ground = 0.0f;
-        if (!o || !worldAnchorOf(newly[i], anchor) || !m_level.groundHeight(anchor[0], anchor[2], ground))
+        if (!o || !worldAnchorOf(newly[i], anchor) || !snapSurface(anchor[0], anchor[2], ground, newly[i]))
             continue;
         Mat4 m = o->getAbsoluteTransformation();
         const float y = snapPivotHeight(o, ground);
