@@ -705,13 +705,8 @@ bool EditSession::templateEdit(size_t file, const std::string& className, const 
 
 bool EditSession::snapSurface(float x, float z, float& height, unsigned object, bool* onObject) const
 {
-    float terrain = 0.0f, water = 0.0f;
-    const bool onTerrain = m_level.groundHeight(x, z, terrain);
-    if (!onTerrain)
+    if (!m_level.groundHeight(x, z, height))
         return false;
-    height = terrain;
-    if (m_terrain.seaLevel(water) && water > height)
-        height = water;
     if (m_snapModes.objects && dice::hfe::world::objectManager)
     {
         // A ray straight down onto the other objects' collision meshes, from high above, the selection left
@@ -730,24 +725,30 @@ bool EditSession::snapSurface(float x, float z, float& height, unsigned object, 
             height = point.y;
             if (onObject)
                 *onObject = true;
+            return true;
         }
     }
+    // No object there: the water where it is higher than the terrain, as the retail snap takes it.
+    float water = 0.0f;
+    if (m_terrain.seaLevel(water) && water > height)
+        height = water;
     return true;
 }
 
-bool EditSession::snapPlacement(unsigned id, Mat4& placement) const
+bool EditSession::snapPlacement(unsigned id, Mat4& placement, bool always) const
 {
     float anchor[3] = { placement.m[12], placement.m[13], placement.m[14] };
     worldAnchorOf(id, anchor);
     const float from[2] = { placement.m[12], placement.m[14] };
     snapGrid(placement.m[12], placement.m[14]);
-    if (!m_snapModes.ground && !m_snapModes.objects)
+    const bool ground = m_snapModes.ground || always;
+    if (!ground && !m_snapModes.objects)
         return true;
     float height = 0.0f;
     bool onObject = false;
     if (!snapSurface(anchor[0] + placement.m[12] - from[0], anchor[2] + placement.m[14] - from[1], height, id, &onObject))
         return false;
-    if (m_snapModes.ground || onObject)
+    if (ground || onObject)
         placement.m[13] = snapPivotHeight(object(id), height);
     return true;
 }
@@ -4762,13 +4763,14 @@ bool EditSession::pasteClipboard(const Vec3& at, bool atGiven, std::string& resu
     }
     if (!atGiven)
     {
-        // The primary is snapped as snapSelectionToGround does it; the others keep their places around it.
+        // The primary is snapped as snapSelectionToGround does it, and to the ground also with every snap option off, as
+        // retail's paste does (EditorEngine 0x10035070); the others keep their places around it.
         float by[3] = { 0.0f, 0.0f, 0.0f };
         Mat4 primary, snapped;
         if (transformOf(made[0], primary))
         {
             snapped = primary;
-            if (snapPlacement(made[0], snapped))
+            if (snapPlacement(made[0], snapped, true))
                 for (int k = 0; k < 3; ++k)
                     by[k] = snapped.m[12 + k] - primary.m[12 + k];
         }

@@ -432,8 +432,8 @@ public:
     // top when snapping onto objects is on (the selection itself left out). False off the terrain.
     bool snapSurface(float x, float z, float& height, unsigned object = 0, bool* onObject = 0) const;
     // The object's placement moved as the snap options say: onto the grid, and on the object below or the ground. False
-    // where there is no terrain.
-    bool snapPlacement(unsigned id, dice::hfe::Mat4& placement) const;
+    // where there is no terrain. `always`: on the ground also with every snap option off.
+    bool snapPlacement(unsigned id, dice::hfe::Mat4& placement, bool always = false) const;
     bool hasLightmaps() const { return hasLevelFile("Lightmaps/*.dds") || hasLevelFile("Lightmaps/Objects/*.dds"); }
     bool snapsNothing() const { return !m_snapModes.ground && !m_snapModes.objects && !m_snapModes.grid; }
     static const char* const kSnapsOff;
