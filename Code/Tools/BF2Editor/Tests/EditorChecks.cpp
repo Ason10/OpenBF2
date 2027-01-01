@@ -74,6 +74,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1496,10 +1497,10 @@ void checkLevelSettingsFile()
 
     // A missing statement: after its command's last one; one with no such command, at the end.
     file.setValue("gameLogic.setDefaultNumberOfTicketsEx", "32 1", LevelSettingsFile::Always, "200");
-    file.setValue("gameLogic.setTicketLossPerMin", "1", LevelSettingsFile::Always, "12");
+    file.setValue("gameLogic.setTicketLossPerMin", "1", LevelSettingsFile::Always, "12.5");
     expected = replacedOnce(expected, "gameLogic.setDefaultNumberOfTicketsEx 64 2 330\r\n",
                             "gameLogic.setDefaultNumberOfTicketsEx 64 2 330\r\ngameLogic.setDefaultNumberOfTicketsEx 32 1 200\r\n"
-                            "gameLogic.setTicketLossPerMin 1 12\r\n");
+                            "gameLogic.setTicketLossPerMin 1 12.5\r\n");
     CHECK(file.render() == expected);
     CHECK(file.value("gameLogic.setDefaultNumberOfTicketsEx", "32 1", LevelSettingsFile::Always, value) && value == "200");
     // Setting the added one again changes it; setting values back to the file's: no edit is left.
@@ -6096,8 +6097,65 @@ void checkVisibleMesh()
     CHECK(!mesh.read("", false, error));
 }
 
+// With BF2EDITOR_TRIGGERABLES_DATA set to a Levels folder: each level's Triggerables.con, which the server reads too, is
+// kept byte for byte, a moved object changes one line only, and moved back it is the same file again.
+void checkTriggerableFiles()
+{
+    char folder[MAX_PATH];
+    const DWORD n = GetEnvironmentVariableA("BF2EDITOR_TRIGGERABLES_DATA", folder, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH)
+        return;
+    const auto linesOf = [](const std::string& text) {
+        std::vector<std::string> lines;
+        std::istringstream in(text);
+        for (std::string line; std::getline(in, line);)
+            lines.push_back(line);
+        return lines;
+    };
+    int files = 0, objects = 0, wrong = 0;
+    WIN32_FIND_DATAA found;
+    const HANDLE levels = FindFirstFileA((std::string(folder) + "\\*").c_str(), &found);
+    if (levels != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            std::string bytes, why;
+            if (!ObjectLibrary::readTextFile(std::string(folder) + "\\" + found.cFileName + "\\Triggerables.con", bytes, why))
+                continue;
+            ++files;
+            LevelObjectFile file;
+            file.parse(bytes);
+            bool kept = file.render() == bytes;
+            const std::vector<std::string> before = linesOf(bytes);
+            for (size_t r = 0; r < file.recordCount(); ++r)
+            {
+                ++objects;
+                const ObjectPlacement old = file.placement(r);
+                ObjectPlacement moved = old;
+                moved.position[0] += 1.0f;
+                file.setPlacement(r, moved);
+                const std::vector<std::string> after = linesOf(file.render());
+                size_t changed = 0;
+                for (size_t i = 0; i < before.size() && i < after.size(); ++i)
+                    changed += before[i] != after[i];
+                kept = kept && after.size() == before.size() && changed == 1;
+                file.setPlacement(r, old);
+                kept = kept && file.render() == bytes;
+            }
+            if (kept)
+                continue;
+            ++wrong;
+            std::printf("Triggerables.con not kept: %s\n", found.cFileName);
+        } while (FindNextFileA(levels, &found));
+        FindClose(levels);
+    }
+    std::printf("[bf2_editor_checks] %d Triggerables.con files with %d objects, %d not kept\n", files, objects, wrong);
+    CHECK(files > 0 && wrong == 0);
+}
+
 int main()
 {
+    checkTriggerableFiles();
     checkTokenizer();
     checkGoldenLines();
     checkSwitchRules();
