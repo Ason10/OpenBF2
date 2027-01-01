@@ -302,7 +302,7 @@ bool EditSession::applyRoadChange(const RoadChange& change, bool after, std::str
         return m_roads.applyTemplate(change.name,
                                      exists ? (after ? &change.templateAfter : &change.templateBefore) : 0, error);
     case 3:
-        return m_roads.placeSpline(after ? change.splineAfter : change.splineBefore, m_terrain.changedScale(true) != 0.0f, error);
+        return m_roads.placeSpline(after ? change.splineAfter : change.splineBefore, error);
     default:
         return m_roads.applyRoad(change.name, exists ? (after ? &change.roadAfter : &change.roadBefore) : 0, error);
     }

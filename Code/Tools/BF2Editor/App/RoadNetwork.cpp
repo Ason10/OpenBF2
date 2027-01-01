@@ -378,11 +378,69 @@ void RoadNetwork::noteRoadChange(const std::string& name)
         m_changedRoads[name] = roadAreas(name);
 }
 
+RoadNetwork::State RoadNetwork::state() const
+{
+    State state;
+    for (std::map<int, Spline>::const_iterator it = m_splines.begin(); it != m_splines.end(); ++it)
+    {
+        SplineRecord record;
+        if (splineRecord(it->first, record))
+            state.splines[it->first] = splinesConText(std::vector<SplineRecord>(1, record));
+    }
+    for (size_t r = 0; r < m_roads.size(); ++r)
+    {
+        RoadRecord record;
+        if (roadRecord(m_roads[r].name, record))
+            state.roads[m_roads[r].name] = roadsConText(std::vector<RoadRecord>(1, record));
+    }
+    for (size_t t = 0; t < m_templates.size(); ++t)
+    {
+        RoadTemplateRecord record;
+        if (templateRecord(m_templates[t].name, record))    // the script has the width without its decimals
+            state.templates[m_templates[t].name] = formatConsoleFloat(record.width) + roadTemplateConText(record);
+    }
+    return state;
+}
+
+bool RoadNetwork::changed() const
+{
+    if (m_touched)
+    {
+        const State now = state();
+        m_changed = now.splines != m_saved.splines || now.roads != m_saved.roads || now.templates != m_saved.templates;
+        m_touched = false;
+    }
+    return m_changed;
+}
+
+bool RoadNetwork::templateChanged(const std::string& name) const
+{
+    RoadTemplateRecord record;
+    const auto saved = m_saved.templates.find(name);
+    return !templateRecord(name, record) || saved == m_saved.templates.end()
+           || saved->second != formatConsoleFloat(record.width) + roadTemplateConText(record);
+}
+
+bool RoadNetwork::roadChanged(const std::string& name) const
+{
+    RoadRecord road;
+    SplineRecord spline;
+    const auto savedRoad = m_saved.roads.find(name);
+    if (savedRoad == m_saved.roads.end() || !roadRecord(name, road) || !splineRecord(road.splineId, spline))
+        return true;
+    const auto savedSpline = m_saved.splines.find(road.splineId);
+    return savedRoad->second != roadsConText(std::vector<RoadRecord>(1, road)) || savedSpline == m_saved.splines.end()
+           || savedSpline->second != splinesConText(std::vector<SplineRecord>(1, spline))
+           || templateChanged(road.templateName);
+}
+
 std::vector<RoadArea> RoadNetwork::changedRoadAreas() const
 {
     std::vector<RoadArea> areas;
     for (const auto& changed : m_changedRoads)
     {
+        if (!roadChanged(changed.first))
+            continue;
         areas.insert(areas.end(), changed.second.begin(), changed.second.end());
         const std::vector<RoadArea> now = roadAreas(changed.first);
         areas.insert(areas.end(), now.begin(), now.end());
@@ -573,7 +631,8 @@ bool RoadNetwork::open(const std::string& levelName, const std::string& levelPat
     m_pendingRebuild.clear();
     for (size_t i = 0; i < m_roads.size(); ++i)
         m_loadedRoads.insert(m_roads[i].name);
-    m_changed = m_movedWithGround = false;
+    m_saved = state();
+    m_touched = m_changed = false;
     m_changedRoads.clear();
 
     char text[256];
@@ -616,7 +675,8 @@ void RoadNetwork::close()
     m_previewedFinal.clear();
     m_refusals.clear();
     m_refusedRows = 0;
-    m_open = m_changed = m_movedWithGround = m_hadFiles = m_loading = false;
+    m_saved = State();
+    m_open = m_touched = m_changed = m_hadFiles = m_loading = false;
 }
 
 // ---- the retail rows -------------------------------------------------------------------------------------------------
@@ -676,7 +736,7 @@ bool RoadNetwork::splineRow(const ConsoleRow& row, std::string& result)
         m_buildSpline = 0;
         m_buildSplineId = -1;
         if (!m_loading)
-            m_changed = true;
+            m_touched = true;
         return true;
     }
     if (!m_buildSpline)
@@ -755,7 +815,7 @@ bool RoadNetwork::roadRow(const ConsoleRow& row, std::string& result)
             return false;
         m_activeRoad = row.args[0];
         if (!m_loading)
-            m_changed = true;
+            m_touched = true;
         return true;
     }
     Road* const road = findRoad(m_activeRoad);
@@ -821,7 +881,7 @@ bool RoadNetwork::roadRow(const ConsoleRow& row, std::string& result)
     if (!m_loading)
     {
         noteRoadChange(road->name);
-        m_changed = true;
+        m_touched = true;
     }
     return true;
 }
@@ -869,11 +929,10 @@ bool RoadNetwork::templateRow(const ConsoleRow& row, std::string& result)
         entry.name = arg;
         entry.object = object;
         entry.file = m_currentSource;
-        entry.changed = !m_loading;
         m_templates.push_back(entry);
         m_buildTemplateName = arg;
         if (!m_loading)
-            m_changed = true;
+            m_touched = true;
         return true;
     }
     if (key == "width" && parseFloat(arg, f))
@@ -910,7 +969,7 @@ bool RoadNetwork::templateRow(const ConsoleRow& row, std::string& result)
     if (!m_loading && !m_buildTemplateName.empty())
         if (Template* entry = findTemplate(m_buildTemplateName))
         {
-            entry->changed = m_changed = true;
+            m_touched = true;
             const std::vector<std::string> users = roadsWithTemplate(entry->name);
             for (size_t r = 0; r < users.size(); ++r)
                 if (Road* road = findRoad(users[r]))
@@ -953,7 +1012,7 @@ bool RoadNetwork::textureRow(const ConsoleRow& row, std::string& result)
     if (!m_loading && !m_buildTemplateName.empty())
         if (Template* entry = findTemplate(m_buildTemplateName))
         {
-            entry->changed = m_changed = true;
+            m_touched = true;
             const std::vector<std::string> users = roadsWithTemplate(entry->name);
             for (size_t r = 0; r < users.size(); ++r)
                 if (Road* road = findRoad(users[r]))
@@ -1208,7 +1267,7 @@ bool RoadNetwork::applySpline(int id, const SplineRecord* record, std::string& e
         }
         it->second.object->release();
         m_splines.erase(it);
-        m_changed = true;
+        m_touched = true;
         return true;
     }
     if (it == m_splines.end())
@@ -1222,11 +1281,11 @@ bool RoadNetwork::applySpline(int id, const SplineRecord* record, std::string& e
     noteRoadChange(roadOnSpline(id));
     writeSplineState(it->second.object, *record);
     rebuildRoadOn(id);
-    m_changed = true;
+    m_touched = true;
     return true;
 }
 
-bool RoadNetwork::placeSpline(const SplineRecord& record, bool moved, std::string& error)
+bool RoadNetwork::placeSpline(const SplineRecord& record, std::string& error)
 {
     const std::map<int, Spline>::iterator it = m_splines.find(record.id);
     if (it == m_splines.end())
@@ -1236,7 +1295,7 @@ bool RoadNetwork::placeSpline(const SplineRecord& record, bool moved, std::strin
     }
     writeSplineState(it->second.object, record);
     rebuildRoadOn(record.id);
-    m_movedWithGround = moved;
+    m_touched = true;
     return true;
 }
 
@@ -1246,6 +1305,7 @@ void RoadNetwork::previewSpline(const SplineRecord& record)
     if (it == m_splines.end())
         return;
     writeSplineState(it->second.object, record);
+    m_touched = true;
     const std::string name = roadOnSpline(record.id);
     if (!name.empty() && !ghost(name))
     {
@@ -1285,7 +1345,7 @@ bool RoadNetwork::applyTemplate(const std::string& name, const RoadTemplateRecor
         }
         entry->object->release();
         m_templates.erase(m_templates.begin() + (entry - &m_templates[0]));
-        m_changed = true;
+        m_touched = true;
         return true;
     }
     if (!entry)
@@ -1304,8 +1364,7 @@ bool RoadNetwork::applyTemplate(const std::string& name, const RoadTemplateRecor
     for (size_t r = 0; r < users.size(); ++r)
         noteRoadChange(users[r]);
     writeTemplateState(entry->object, *record);
-    entry->changed = true;
-    m_changed = true;
+    m_touched = true;
     for (size_t r = 0; r < users.size(); ++r)
         if (Road* road = findRoad(users[r]))
             road->object->setTemplate(entry->object);
@@ -1329,7 +1388,7 @@ bool RoadNetwork::applyRoad(const std::string& name, const RoadRecord* record, s
             return true;
         releaseRoad(*road);
         m_roads.erase(m_roads.begin() + (road - &m_roads[0]));
-        m_changed = true;
+        m_touched = true;
         return true;
     }
     // A road on another spline or template, or renamed, is made again.
@@ -1347,7 +1406,7 @@ bool RoadNetwork::applyRoad(const std::string& name, const RoadRecord* record, s
         road = findRoad(record->name);
     }
     writeRoadState(*road, *record);
-    m_changed = true;
+    m_touched = true;
     return true;
 }
 
@@ -1483,7 +1542,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
     int templatesWritten = 0;
     for (size_t t = 0; t < m_templates.size(); ++t)
     {
-        if (!m_templates[t].changed)
+        if (!templateChanged(m_templates[t].name))
             continue;
         RoadTemplateRecord record;
         templateRecord(m_templates[t].name, record);
@@ -1548,7 +1607,7 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
     if (existing.empty())
         merged.newline = "\n";
     const auto needsCompile = [&](const std::string& name) {
-        return force || m_changedRoads.count(name) || groundMoved.count(name) || compiledRoadBlock(merged, name) < 0
+        return force || (m_changedRoads.count(name) && roadChanged(name)) || groundMoved.count(name) || compiledRoadBlock(merged, name) < 0
                || !io::fileManager->fileExists(m_levelPath + "Roads/" + name + "_compiled.mesh");
     };
 
@@ -1630,10 +1689,9 @@ bool RoadNetwork::stageSave(const std::string& levelDirectory, bool force, const
 
 void RoadNetwork::markSaved()
 {
-    m_changed = m_movedWithGround = false;
+    m_saved = state();
+    m_touched = m_changed = false;
     m_changedRoads.clear();
-    for (size_t t = 0; t < m_templates.size(); ++t)
-        m_templates[t].changed = false;
     m_loadedRoads.clear();
     for (size_t r = 0; r < m_roads.size(); ++r)
         m_loadedRoads.insert(m_roads[r].name);

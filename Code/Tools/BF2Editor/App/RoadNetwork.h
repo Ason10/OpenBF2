@@ -82,9 +82,9 @@ public:
     // a road is built on is not removed, nor a road given a spline or template that does not exist. The edit commands
     // and the undo history's replays go through these.
     bool applySpline(int id, const SplineRecord* record, std::string& error);
-    // A spline moved with the ground under it, not by an edit of its own: `moved` says whether the ground is now another
-    // than the saved one. The road on it is compiled because its ground moved (stageSave).
-    bool placeSpline(const SplineRecord& record, bool moved, std::string& error);
+    // A spline moved with the ground under it, not by an edit of its own. The road on it is compiled because its ground
+    // moved (stageSave).
+    bool placeSpline(const SplineRecord& record, std::string& error);
     // A spline and its road drawn as `record` has it, with no change noted: a drag shows itself this way, and gives the
     // spline its first state back before the edit is made. A final road is drawn as its ghost until endSplinePreview,
     // as a long one takes seconds to build.
@@ -113,8 +113,8 @@ public:
     // is rebuilt. False when the road cannot be built (a spline of fewer than four points).
     bool projectToTerrain(const std::string& name, std::string& error);
 
-    // Changed since the open or the last save.
-    bool changed() const { return m_changed || m_movedWithGround; }
+    // Other than at the open or the last save: an undone edit is no change.
+    bool changed() const;
     // A one-line summary: counts, and what the open refused.
     std::string describe() const;
     // Everything a save writes, staged under a folder of the editor's own: Editor/Splines.con, Editor/Roads.con,
@@ -143,7 +143,6 @@ private:
         std::string                     name;
         dice::hfe::geom::IRoadTemplate* object = 0;
         std::string                     file;       // the engine path it was read from; empty for a new template
-        bool                            changed = false;
     };
     struct Road
     {
@@ -156,6 +155,13 @@ private:
     struct NoCase
     {
         bool operator()(const std::string& a, const std::string& b) const;
+    };
+    // The splines, roads and templates as their files record them.
+    struct State
+    {
+        std::map<int, std::string>                 splines;
+        std::map<std::string, std::string, NoCase> roads;
+        std::map<std::string, std::string, NoCase> templates;
     };
 
     bool splineRow(const ConsoleRow& row, std::string& result);
@@ -174,6 +180,10 @@ private:
     std::vector<RoadArea> roadAreas(const std::string& name) const;
     // Keeps where a road was when it is changed for the first time.
     void noteRoadChange(const std::string& name);
+    State state() const;
+    bool templateChanged(const std::string& name) const;
+    // The road, its spline or its template is other than at the open or the last save.
+    bool roadChanged(const std::string& name) const;
     void writeSplineState(dice::hfe::geom::IEditorSpline* spline, const SplineRecord& record);
     // A spline object's state as its file records it.
     static void readSplineRecord(dice::hfe::geom::IEditorSpline* spline, int id, SplineRecord& record);
@@ -187,8 +197,9 @@ private:
     void rebuildRoadOn(int splineId);
 
     bool                                  m_open = false;
-    bool                                  m_changed = false;
-    bool                                  m_movedWithGround = false;
+    mutable bool                          m_touched = false;      // written to since changed() last compared
+    mutable bool                          m_changed = false;
+    State                                 m_saved;                // at the open or the last save
     bool                                  m_hadFiles = false;     // the level had Editor/Splines.con or Roads.con
     std::string                           m_levelName;
     std::string                           m_levelPath;
