@@ -1228,7 +1228,7 @@ int ViewportTools::splineNear(EditSession& session, const float at[3])
 void ViewportTools::drawSounds(EditSession& session, const float viewProjection[16])
 {
     const EditSession::OverlayOptions& overlays = session.overlays();
-    if (!session.markersShown() || (overlays.soundMarkers == 0 && overlays.soundReach != 2))
+    if (!session.markersShown() || (overlays.soundMarkers == 0 && overlays.soundReach < 2))
         return;
     const float scale = overlays.soundMarkers == 3 ? 2.0f : overlays.soundMarkers == 2 ? 1.5f : 1.0f;
     const ImGuiIO& io = ImGui::GetIO();
@@ -1268,7 +1268,7 @@ void ViewportTools::drawSounds(EditSession& session, const float viewProjection[
                 list->AddCircle(at, 11.0f * s, IM_COL32(255, 170, 40, 255), 20, 2.0f);
         }
         // Its reach (minDistance): the selected sound's, or every sound's, as the overlay says.
-        const bool reach = overlays.soundReach == 2 || (overlays.soundReach == 1 && active);
+        const bool reach = overlays.soundReach == 2 || (active && overlays.soundReach != 0) || (overlays.soundReach == 3 && session.activeSound().empty());
         if (!reach)
             continue;
         if (overlays.soundReachOnGround && row.radius > 0.0f && row.radius < 5000.0f)

@@ -353,8 +353,8 @@ void ClassicLayout::renderMenu()
     overlay("Toggle Draw Light Sources", "lightSources", o.lightSources);
     static const char* const kSizes[] = { "Off", "Small", "Medium", "Large" };
     choice("Toggle Draw Sound", "soundMarkers", kSizes, 4, o.soundMarkers);
-    static const char* const kReaches[] = { "Off", "Selected", "All" };
-    choice("Toggle Draw Min Distance", "soundReach", kReaches, 3, o.soundReach, "soundReachOnGround", o.soundReachOnGround);
+    static const char* const kReaches[] = { "Off", "Selected", "All", "Ambient" };
+    choice("Toggle Draw Min Distance", "soundReach", kReaches, 4, o.soundReach, "soundReachOnGround", o.soundReachOnGround);
     part("Toggle Draw Water", "terrain.drawWater");
     ImGui::Separator();
     if (submenu("Toggle Draw Stats/Debug Text"))

@@ -55,7 +55,7 @@ const std::vector<OverlayChoice>& choices()
         { "supplyLines", &EditSession::OverlayOptions::supplyLines, { "off", "both teams'", "team 1's", "team 2's" } },
         { "captureRoutes", &EditSession::OverlayOptions::captureRoutes, { "off", "one route", "every route" } },
         { "soundMarkers", &EditSession::OverlayOptions::soundMarkers, { "off", "small", "medium", "large" } },
-        { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's" } },
+        { "soundReach", &EditSession::OverlayOptions::soundReach, { "none", "the selected sound's", "every sound's", "the selected sound's, or else every one's" } },
         { "collisionMeshes", &EditSession::OverlayOptions::collisionMeshes, { "off", "decal", "physic", "soldier", "AI" } },
         { "collisionDistance", &EditSession::OverlayOptions::collisionDistance, { "200 m", "500 m", "1000 m", "all" } },
     };

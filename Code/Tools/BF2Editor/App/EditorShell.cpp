@@ -924,8 +924,8 @@ void EditorShell::drawMenu()
                     m_session->runCommand(line, "overlay");
                 }
             static const char* const reach[] = { "Sound reach: none", "Sound reach: the selected sound's",
-                                                 "Sound reach: every sound's" };
-            for (int i = 0; i < 3; ++i)
+                                                 "Sound reach: every sound's", "Sound reach: the selected sound's, or else every one's" };
+            for (int i = 0; i < 4; ++i)
                 if (ImGui::MenuItem(reach[i], 0, o.soundReach == i))
                 {
                     char line[64];
