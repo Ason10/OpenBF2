@@ -32,6 +32,8 @@ public:
     void saveSettings(EditorSettings& settings) const;
     // A template file was placed from the panel: it goes to the top of the recent list.
     void noteUsed(const std::string& path);
+    // Chooses a bookmarked file (0 is the first), and the tree opens at it; false when there are not that many.
+    bool goToBookmark(size_t index);
 
     // Draws the "Resources" window (between ImGuiHost::beginFrame and endFrame).
     void draw(bool* open);
@@ -39,6 +41,10 @@ public:
     // hold templates as rows of its list, and the search, preview, bookmarks and recent files for a popup.
     void listMod(ClassicList& list);
     void listEditorFolder(ClassicList& list);
+    // The tree is to open at a file below these rows, until opened(): a file that is not there keeps no folder open.
+    bool opensMod() const { return !m_reveal.empty() && !opensEditorFolder(); }
+    bool opensEditorFolder() const { return revealsBelow(m_editorFolder); }
+    void opened() { m_reveal.clear(); }
     void drawTools();
 
     // Adds a root folder (e.g. the open level's directory) below the archive roots.
@@ -84,6 +90,7 @@ private:
     void drawFound();       // what the search finds
     void drawMarked();      // bookmarks and recently placed
     void listNode(ClassicList& list, Node& node);
+    bool revealsBelow(const Node& folder) const;
     void folderMenu(Node& node);         // on a right click: every template below the folder, to go to
     void templatesOf(Node& node, std::vector<const Node*>& found);
     std::string m_reveal;                // the file the tree opens at next

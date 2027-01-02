@@ -68,6 +68,9 @@ const ShortcutAction kActions[] = {
     { "camera.down", "Sink", "Camera", "Q", true },
     { "view.nextCaptureRoute", "Next capture route", "View", "N", false },
     { "view.fullView", "Full view (hide the panels)", "View", "F11", false },
+    { "resources.bookmark1", "Go to the first bookmark", "Resources", "Alt+1", false },
+    { "resources.bookmark2", "Go to the second bookmark", "Resources", "Alt+2", false },
+    { "resources.bookmark3", "Go to the third bookmark", "Resources", "Alt+3", false },
 };
 
 Shortcuts::KeyValidator g_keyValidator = 0;

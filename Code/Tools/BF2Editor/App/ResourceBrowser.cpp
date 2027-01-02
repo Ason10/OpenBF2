@@ -105,6 +105,19 @@ void ResourceBrowser::saveSettings(EditorSettings& settings) const
     settings.set("resources.recent", joinPaths(m_recent));
 }
 
+bool ResourceBrowser::revealsBelow(const Node& folder) const
+{
+    return _strnicmp(m_reveal.c_str(), (folder.path + "/").c_str(), folder.path.size() + 1) == 0;
+}
+
+bool ResourceBrowser::goToBookmark(size_t index)
+{
+    if (index >= m_bookmarks.size())
+        return false;
+    m_reveal = m_selected = m_bookmarks[index];
+    return true;
+}
+
 void ResourceBrowser::noteUsed(const std::string& path)
 {
     for (size_t i = 0; i < m_recent.size(); ++i)
@@ -220,7 +233,7 @@ void ResourceBrowser::listNode(ClassicList& list, Node& node)
 {
     if (node.isDirectory)
     {
-        if (m_reveal.compare(0, node.path.size() + 1, node.path + "/") == 0)
+        if (revealsBelow(node))
             list.openNext();
         const bool open = list.branch(node.name.c_str(), node.name, RetailIcons::Small::Folder);
         if (list.visible())
@@ -238,9 +251,10 @@ void ResourceBrowser::listNode(ClassicList& list, Node& node)
     const std::string name = node.name.substr(0, node.name.size() - 4);     // without ".con"
     if (list.leaf(node.name.c_str(), name, RetailIcons::Small::Documents, m_selected == node.path))
         m_selected = node.path;
-    if (m_reveal == node.path)
+    if (_stricmp(m_reveal.c_str(), node.path.c_str()) == 0)
     {
         list.scrollHere();
+        m_selected = node.path;
         m_reveal.clear();
     }
     if (list.visible())
