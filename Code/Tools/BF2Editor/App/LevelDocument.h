@@ -61,9 +61,9 @@ public:
         std::vector<PlacedObject> objects;
     };
     const std::vector<ModeFileLeft>& modeFilesLeft() const { return m_modeFilesLeft; }
-    // The templates the files' records name and the engine has not got, with how many records name each; not those of records
-    // only an editor makes, whose scripts may be the original editor's own. Nothing of them shows, and a save keeps their lines
-    // as they are.
+    // The templates of the files' records that the level has no object for, with how many records name each; not those of
+    // records only an editor makes, whose scripts may be the original editor's own. Nothing of them shows, and a save keeps
+    // their lines as they are.
     const std::map<std::string, int>& missingTemplates() const { return m_missingTemplates; }
     // Objects of the shared templates are made in StaticObjects.con only (see above).
     bool takesNewObjects(size_t file) const { return file == 0; }

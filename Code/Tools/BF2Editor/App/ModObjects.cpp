@@ -544,7 +544,6 @@ int g_access = 0;                           // the console's when no script runs
 std::set<std::string, NoCaseStringCompare> g_missed;
 std::vector<std::string> g_waiting;         // looked for while a level opens, known, and not loaded: loadMissedObjects() takes them
 bool g_levelOpen = false;
-std::set<std::string, NoCaseStringCompare> g_loadedLate;    // those of them that are loaded now: the level went without them
 std::vector<std::string> g_early;           // looked for while scripts of the mod load, maybe before the one that makes it
 
 std::string missedMeshes()
@@ -702,7 +701,6 @@ void loadMissedObjects()
     if (!g_index)
         return;
     g_levelOpen = true;
-    g_loadedLate.clear();
     std::vector<std::string> objects;
     objects.swap(g_waiting);
     std::vector<std::string> meshes;
@@ -716,20 +714,12 @@ void loadMissedObjects()
         loadModObject(names[i]);
     for (size_t i = 0; i < objects.size(); ++i)
         if (world::objectTemplateManager->getTemplate(objects[i]))      // templateMissing() reports what still fails
-        {
-            g_loadedLate.insert(objects[i]);
             reportLoadedLate(objects[i]);
-        }
     for (size_t i = 0; i < meshes.size(); ++i)
         if (geometries().getTemplate(meshes[i]))
             reportLoadedLate(meshes[i]);
         else
             reportNotLoaded(meshes[i]);
-}
-
-bool loadedTooLate(const std::string& name)
-{
-    return g_loadedLate.count(name) != 0;
 }
 
 bool updateObjectList()
