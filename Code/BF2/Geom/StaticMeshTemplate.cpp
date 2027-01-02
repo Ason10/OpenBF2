@@ -1137,6 +1137,12 @@ void StaticMeshTemplate::unloadKeepingSettings()
     const unsigned char       doNotLightmap        = m_doNotGenerateLightmaps;
     const unsigned char       compressVertexData   = m_compressVertexData;
     const unsigned char       vegetationNormals    = m_keepVegetationNormals;
+    const unsigned char       glowing              = m_byte2A5;
+    const unsigned char       noLighting           = m_byte2B0;
+    const float               glowFadeOutStart     = m_float2A8;
+    const float               glowFadeOutEnd       = m_float2AC;
+    const int                 shadowDetailLevel    = m_dword2B4;
+    const int                 meshDetailLevel      = m_dword2B8;
     int lightmapSizes[sizeof(m_lightmapSizes) / sizeof(int)];
     std::memcpy(lightmapSizes, m_lightmapSizes, sizeof(m_lightmapSizes));
 
@@ -1156,6 +1162,12 @@ void StaticMeshTemplate::unloadKeepingSettings()
     m_doNotGenerateLightmaps = doNotLightmap;
     m_compressVertexData     = compressVertexData;
     m_keepVegetationNormals  = vegetationNormals;
+    m_byte2A5                = glowing;
+    m_byte2B0                = noLighting;
+    m_float2A8               = glowFadeOutStart;
+    m_float2AC               = glowFadeOutEnd;
+    m_dword2B4               = shadowDetailLevel;
+    m_dword2B8               = meshDetailLevel;
     std::memcpy(m_lightmapSizes, lightmapSizes, sizeof(m_lightmapSizes));
     m_keepData               = 0;
 }

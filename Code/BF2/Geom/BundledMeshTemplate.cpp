@@ -170,6 +170,7 @@ void BundledMeshTemplate::unloadKeepingSettings()
     const int maxSkip3pLods=m_maxSkip3pLods,maxSkipWreckLods=m_maxSkipWreckLods,maxTextureRepeat=m_maxTextureRepeat;
     const unsigned char byte125=m_byte125,compressVertexData=m_compressVertexData;
     const unsigned char byte192=m_byte192,byte198=m_byte198,byte199=m_byte199;
+    const unsigned int dword10C=m_dword10C;
 
     detachSettings();
     bundledMeshMapConstruct(m_materialValues0E8);
@@ -190,6 +191,7 @@ void BundledMeshTemplate::unloadKeepingSettings()
     m_maxSkip3pLods=maxSkip3pLods; m_maxSkipWreckLods=maxSkipWreckLods; m_maxTextureRepeat=maxTextureRepeat;
     m_byte125=byte125; m_compressVertexData=compressVertexData;
     m_byte192=byte192; m_byte198=byte198; m_byte199=byte199;
+    m_dword10C=dword10C;
 }
 #endif
 void* BundledMeshTemplate::destroy(unsigned char flags)
