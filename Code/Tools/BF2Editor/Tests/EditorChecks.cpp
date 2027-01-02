@@ -1448,6 +1448,12 @@ void checkLevelObjectFileRenames()
     CHECK(named.renameTemplate("roof", "top") && named.render() == parts && !named.hasChanges());
     CHECK(named.renameTemplate("S_left_Startup", "S_door_Startup"));
     CHECK(named.templateLines("left")[0].value == "S_door_Startup" && named.templateLines("top")[0].value == "S_door_Startup");
+    CHECK(named.renameTemplate("S_door_Startup", "S_left_Startup") && named.render() == parts);
+    // The engine finds a template by its name in any case.
+    LevelObjectFile otherCase;
+    otherCase.parse("ObjectTemplate.create Triggerable gate\r\nObjectTemplate.addTriggerableTarget LEFT\r\n\r\n"
+                    "ObjectTemplate.create TriggerableTarget left\r\n");
+    CHECK(otherCase.renameTemplate("left", "door") && otherCase.templateLines("gate")[0].value == "door");
     LevelObjectFile placed;
     placed.parse("\tObject.create left\r\n\tObject.name left\r\n\tObject.absolutePosition 1/2/3\r\n");
     CHECK(placed.renameObjectRecords("left", "door") == 1);

@@ -947,7 +947,7 @@ bool LevelObjectFile::renameTemplate(const std::string& from, const std::string&
     // The unsaved lines that name it: a switch's moving part, a part's sound.
     for (TemplateBlock& other : m_templates)
         for (std::pair<std::string, std::string>& line : other.newLines)
-            if (namesTemplate(line.first) && line.second == oldName)
+            if (namesTemplate(line.first) && lowered(line.second) == lowered(oldName))
                 line.second = to;
     for (std::pair<const std::string, std::map<std::string, std::pair<std::string, std::string> > >& other : m_templateEdits)
     {
@@ -955,7 +955,7 @@ bool LevelObjectFile::renameTemplate(const std::string& from, const std::string&
         for (const std::pair<const std::string, std::pair<std::string, std::string> >& edit : other.second)
         {
             std::pair<std::string, std::string> line = edit.second;
-            if (namesTemplate(line.first) && line.second == oldName)
+            if (namesTemplate(line.first) && lowered(line.second) == lowered(oldName))
                 line.second = to;
             const std::string target = templateKey("addTriggerableTarget", oldName);
             renamed[edit.first == target ? templateKey("addTriggerableTarget", to) : edit.first] = line;
@@ -1009,7 +1009,7 @@ void LevelObjectFile::updateRenamedLines()
             {
                 std::string property, value;
                 splitTemplateLine(m_lines[line].text, property, value);
-                if (namesTemplate(property) && value == block.fileName)
+                if (namesTemplate(property) && lowered(value) == lowered(block.fileName))
                     lines.push_back(line);
             }
         for (size_t k = 0; k < lines.size(); ++k)
@@ -1030,7 +1030,8 @@ void LevelObjectFile::updateRenamedLines()
         for (size_t j = record.createLine + 1; j < record.endLine; ++j)
         {
             std::string name;
-            if (startsWithCommand(m_lines[j].text, "Object.name", name) && name == record.loaded.templateName)
+            if (startsWithCommand(m_lines[j].text, "Object.name", name)
+                && lowered(name) == lowered(record.loaded.templateName))
                 lines.push_back(j);
         }
         for (size_t line : lines)
