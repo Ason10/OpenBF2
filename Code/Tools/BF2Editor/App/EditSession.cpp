@@ -2655,7 +2655,8 @@ const EditSession::LevelObjectRow* EditSession::nearestOwner(const std::vector<L
     for (size_t i = 0; i < owners.size(); ++i)
     {
         const float dx = owners[i].position[0] - position[0], dz = owners[i].position[2] - position[2];
-        if (owners[i].id >= 0 && dx * dx + dz * dz < best && layersMeet(layer, owners[i].layer))
+        if (owners[i].id >= 0 && dx * dx + dz * dz < best && layersMeet(layer, owners[i].layer)
+            && !isLayerHidden(owners[i].layer))
         {
             best = dx * dx + dz * dz;
             nearest = &owners[i];

@@ -581,7 +581,8 @@ public:
     };
     std::vector<LevelObjectRow> levelObjectsOf(const char* className, const char* idKey) const;
     std::vector<LevelObjectRow> controlPoints() const;
-    // The nearest of `owners` to a place that has an id and whose layer meets `layer` (layersMeet); 0 when none does.
+    // The nearest of `owners` to a place that has an id and whose layer is shown and meets `layer` (layersMeet);
+    // 0 when none does.
     const LevelObjectRow* nearestOwner(const std::vector<LevelObjectRow>& owners, const float position[3], int layer) const;
     // The loaded templates an object spawner can make a vehicle of: every PlayerControlObject that is no part of another
     // template, by name.
