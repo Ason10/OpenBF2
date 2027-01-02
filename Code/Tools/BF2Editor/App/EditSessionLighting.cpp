@@ -735,9 +735,10 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
         inWork = object;
         const std::string name = file.substr(file.find_last_of('/') + 1) + ".dds";
         std::string old, why;
-        if (fileThere(staged + name) && !ObjectLibrary::readTextFile(staged + name, old, why))
-            logLine(LogLevel::Warning, "lighting: %s: %s", name.c_str(), why.c_str());
-        replaced.insert(std::make_pair(name, old));
+        if (!fileThere(staged + name) || ObjectLibrary::readTextFile(staged + name, old, why))
+            replaced.insert(std::make_pair(name, old));
+        else
+            logLine(LogLevel::Warning, "lighting: %s: %s, so a stopped trace keeps the new one", name.c_str(), why.c_str());
     };
     if (progress)
         progress->begin("Rendering Object Lightmaps", "objects", false, keepLightmap);
