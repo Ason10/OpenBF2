@@ -144,7 +144,7 @@ private:
     void toolsMenu();
     void modMenu();
     void levelEditorMenu();
-    // A command of the LevelEditor menu, by its name in the original. Without an action: not available yet.
+    // A command of the LevelEditor or TerrainEditor menu, by its name in the original. Without an action: not available yet.
     struct LevelCommand
     {
         const char*           label;
@@ -153,6 +153,8 @@ private:
         std::string           keys;     // "" for the one of the shortcut table
     };
     std::vector<LevelCommand> levelCommands();
+    std::vector<LevelCommand> terrainCommands();
+    void commandEntry(const LevelCommand& command, const std::string& keys);
     void levelEditorKeys();     // the commands that were given a key
     void terrainEditorMenu();
     void roadMenu(EditSession& session);

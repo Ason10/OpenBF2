@@ -9,6 +9,7 @@
 #include "App/HudEditor.h"
 #include "App/LevelDocument.h"
 #include "App/ShortcutKeys.h"
+#include "App/TerrainPanel.h"   // pickFile
 #include "App/ViewportTools.h"
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
@@ -820,18 +821,20 @@ void ClassicLayout::levelEditorKeys()
     }
 }
 
+void ClassicLayout::commandEntry(const LevelCommand& command, const std::string& keys)
+{
+    if (!command.action)
+        unavailable(command.label);
+    else if (item(command.label, keys, false, command.enabled))
+        command.action();
+}
+
 void ClassicLayout::levelEditorMenu()
 {
     if (!ImGui::BeginMenu("LevelEditor"))
         return;
     for (const LevelCommand& command : levelCommands())
-    {
-        if (!command.action)
-            unavailable(command.label);
-        else if (item(command.label, command.keys.empty() ? keys((kLevelCommand + std::string(command.label)).c_str()) : command.keys,
-                      false, command.enabled))
-            command.action();
-    }
+        commandEntry(command, command.keys.empty() ? keys((kLevelCommand + std::string(command.label)).c_str()) : command.keys);
     if (session() && more())
     {
         m_shell.panels().newGameplayMenu(ResourceBrowser::templateOf(m_shell.resources().selected()));
@@ -1114,14 +1117,61 @@ void ClassicLayout::viewportMenu()
     ImGui::EndPopup();
 }
 
+std::vector<ClassicLayout::LevelCommand> ClassicLayout::terrainCommands()
+{
+    EditSession* const s = session();
+    const bool open = s != 0;
+    const bool paint = s && s->editableTerrain().active();
+    const std::string mode = s ? terrainPaintModeName(s->terrainBrush().paintMode) : "";
+    const HistoryEntry* const last = s ? s->history().nextUndo() : 0;
+    const bool heights = last && last->undoScript.compare(0, 25, "EditorTerrain.applyChange") == 0;
+    const auto tool = [&](TerrainTool wanted) { return [this, wanted] { chooseTerrainTool(wanted); }; };
+    const auto command = [&](const std::string& line) { return [this, line] { run(line, "terrain"); }; };
+    const auto picked = [&](const char* filter, const char* line) { return [=] { runOnPicked(filter, line); }; };
+    const auto paintMode = [&](TerrainPaintMode wanted) { return [=] { s->terrainBrush().paintMode = wanted; }; };
+    return {
+        { "AddColorMap", paint, picked(kTargaFilter, "EditorTerrain.importColorMap ") },
+        { "ClearEditable", paint, command("EditorTerrain.clearEdits " + mode) },
+        { "GenerateLowDetailmaps", paint, command("terrain.generateLowDetailmaps") },
+        { "ImportColorMap", paint, command("EditorTerrain.importColorMap -") },
+        { "ImportSurroundingTerrain", open, picked("Raw heightmaps (*.raw)\0*.raw\0", "EditorTerrain.importSurrounding ") },
+        { "MergeEditableAndStatic", paint, command("EditorTerrain.merge " + mode) },
+        { "ResetMarker", false, 0 },
+        { "SetColorMode", open, [this] { m_showColorTextures = true; } },
+        { "SetDetailMode", open, [this] { m_showColorTextures = false; } },
+        { "SetLevel", open, tool(TerrainTool::Level) },
+        { "SetLowDetailTexture", paint, picked(kDdsFilter, "EditorTerrain.lowDetailTexture ") },
+        { "SetModify", open, tool(TerrainTool::Modify) },
+        { "SetOvergrowth", open, tool(TerrainTool::Overgrowth) },
+        { "SetPaintModeBoth", open, paintMode(TerrainPaintMode::Both) },
+        { "SetPaintModeColor", open, paintMode(TerrainPaintMode::Color) },
+        { "SetPaintModeDetail", open, paintMode(TerrainPaintMode::Detail) },
+        { "SetPlatform", open, tool(TerrainTool::Platform) },
+        { "SetRandom", open, tool(TerrainTool::Random) },
+        { "SetSmooth", open, tool(TerrainTool::Smooth) },
+        { "SetTexture", open, tool(TerrainTool::Texture) },
+        { "SetUndergrowth", open, tool(TerrainTool::Undergrowth) },
+        { "SetWater", false, 0 },
+        { "SmoothEdges", open, command("EditorTerrain.smoothEdges 32 0.5 2") },     // the original's values
+        { "ToggleMinimapNavigator", false, 0 },
+        { "UndoModifyTerrain", heights, command("EditorHistory.undo") },
+    };
+}
+
 void ClassicLayout::terrainEditorMenu()
 {
     if (!ImGui::BeginMenu("TerrainEditor"))
         return;
-    if (item("Generate Overgrowth", "", false, levelOpen()))
-        run("EditorTerrain.generateOvergrowth", "terrain");
-    if (item("All terrain settings...", "", false, levelOpen()))
-        m_shell.setPanelVisible("Terrain", true);
+    for (const LevelCommand& command : terrainCommands())
+        commandEntry(command, command.keys);
+    if (levelOpen() && more())
+    {
+        if (item("Generate Overgrowth"))
+            run("EditorTerrain.generateOvergrowth", "terrain");
+        if (item("All terrain settings..."))
+            m_shell.setPanelVisible("Terrain", true);
+        ImGui::EndMenu();
+    }
     ImGui::EndMenu();
 }
 
