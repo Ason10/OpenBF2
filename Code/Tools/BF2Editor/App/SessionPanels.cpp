@@ -303,7 +303,7 @@ std::string SessionPanels::suggestedFor(const EditSession& session) const
 {
     const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
     if (static_cast<size_t>(m_newGameplayKind) < kFirstAmbientKind)
-        return session.suggestedGameplayName(kind.kind, m_newGameplayPoint, m_vehicle.vehicle());
+        return session.suggestedGameplayName(kind.kind, m_newGameplayPoint, m_vehicle.name());
     return suggestedName(kind.stem);
 }
 
@@ -355,13 +355,13 @@ void SessionPanels::drawNewGameplay(EditSession& session)
         ImGui::SeparatorText("Vehicle (it can be chosen later)");
         create = m_vehicle.draw() || create;
         // The name follows the vehicle until another one is typed.
-        if (m_vehicle.vehicle() != m_newGameplayVehicle)
+        if (m_vehicle.name() != m_newGameplayVehicle)
         {
             const std::string suggested = suggestedFor(session);
             if (m_newGameplaySuggested == m_newGameplayName)
                 std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s", suggested.c_str());
             m_newGameplaySuggested = suggested;
-            m_newGameplayVehicle = m_vehicle.vehicle();
+            m_newGameplayVehicle = m_vehicle.name();
         }
     }
     if (!m_newGameplayError.empty())

@@ -23,14 +23,15 @@ public:
     bool draw();
     // Whether a vehicle and at least one team are chosen.
     bool chosen() const { return m_chosen >= 0 && (m_team[0] || m_team[1]); }
-    // The chosen vehicle of the first ticked team; empty without one.
-    std::string vehicle() const { return chosen() ? m_entries[static_cast<size_t>(m_chosen)].vehicle[m_team[0] ? 0 : 1] : std::string(); }
+    // The chosen entry's name, a pair's own or the vehicle's; empty without one.
+    std::string name() const { return chosen() ? m_entries[static_cast<size_t>(m_chosen)].name : std::string(); }
     // The two arguments EditorGameplay.spawnerVehicles takes: "<team 1> <team 2>", "-" for a team that is not chosen.
     std::string arguments() const;
 
 private:
     struct Entry
     {
+        std::string name;
         std::string label;
         std::string vehicle[2];     // for team 1 and team 2
     };

@@ -25,7 +25,8 @@ void VehicleChoice::open(EditSession& session, bool team1, bool team2)
             || !dice::hfe::world::objectTemplateManager->getTemplate(pairs[i].team2))
             continue;
         Entry entry;
-        entry.label = pairs[i].name + "  (" + pairs[i].team1 + " / " + pairs[i].team2 + ")";
+        entry.name = pairs[i].name;
+        entry.label = entry.name + "  (" + pairs[i].team1 + " / " + pairs[i].team2 + ")";
         entry.vehicle[0] = pairs[i].team1;
         entry.vehicle[1] = pairs[i].team2;
         m_entries.push_back(entry);
@@ -34,7 +35,7 @@ void VehicleChoice::open(EditSession& session, bool team1, bool team2)
     for (size_t i = 0; i < vehicles.size(); ++i)
     {
         Entry entry;
-        entry.label = entry.vehicle[0] = entry.vehicle[1] = vehicles[i];
+        entry.name = entry.label = entry.vehicle[0] = entry.vehicle[1] = vehicles[i];
         m_entries.push_back(entry);
     }
 }
