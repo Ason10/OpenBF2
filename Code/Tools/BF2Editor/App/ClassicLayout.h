@@ -233,7 +233,6 @@ private:
     std::map<std::string, bool> m_sections = { { "General", true } };     // which are open
     bool         m_findFile = false;        // open the file search over Resources
     bool         m_loadAsked = false;       // Ctrl+O: the toolbar's Load menu
-    bool         m_levelTab = false;        // bring the TweakerBar's level tab to the front
     Target       m_target = Target::Selection;
     int          m_groundLayer = 0;
     int          m_growthMaterial = 0;      // the undergrowth or overgrowth material m_target is about

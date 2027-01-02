@@ -778,7 +778,7 @@ void ClassicLayout::levelEditorMenu()
         { "SetNormalMoveMode", open, command("EditorGizmo.anchorMode 0") },
         { "SetRotateAroundAnchor", open, command("EditorGizmo.pivot 1") },
         { "SetRotateAroundCenter", open, command("EditorGizmo.pivot 0") },
-        { "ShowLevelSettingsDlg", open, [&] { m_levelTab = m_showTweaker = true; } },
+        { "ShowLevelSettingsDlg", open, panel("Level settings") },
         { "ShowObjectList", open, panel("Objects") },
         { "SnapAllObjects", open, [&] { m_shell.panels().confirmSnapAll(); } },
         { "SnapAnchorToBoundingBox", selected && s->anchorMoveMode(), command("EditorSelection.anchorToBox bottom") },

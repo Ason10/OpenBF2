@@ -1230,12 +1230,11 @@ void ClassicLayout::drawTweaker()
             ImGui::EndTabItem();
         }
         const std::string level = levelName(*s) + "###level";
-        if (ImGui::BeginTabItem(level.c_str(), 0, m_levelTab ? ImGuiTabItemFlags_SetSelected : 0))
+        if (ImGui::BeginTabItem(level.c_str()))
         {
             tweakLevel(*s);
             ImGui::EndTabItem();
         }
-        m_levelTab = false;
         endTabs();
     }
     ImGui::End();
@@ -1616,10 +1615,7 @@ void ClassicLayout::generalSection(EditSession& session)
 
     caption("Level Settings");
     if (fullButton("Level Settings"))
-    {
-        m_showTweaker = true;
-        m_levelTab = true;
-    }
+        m_shell.setPanelVisible("Level settings", true);
     if (fullButton("Set Camera Before Spawn"))
         run("EditorLevelSettings.spawnCameraFromView", "settings");
     caption("Minimap");
