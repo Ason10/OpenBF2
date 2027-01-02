@@ -302,6 +302,7 @@ public:
     virtual bool roadCommand(const std::string& object, const std::string& method, const std::vector<std::string>& args,
                              std::string& result) = 0;
     virtual bool effectAction(const std::string& action, std::string& result) = 0;
+    virtual bool playTrigger(std::string& result) = 0;
     virtual bool clearEffectPreview(std::string& result) = 0;
     virtual bool effectInfo(std::string& result) = 0;
     virtual bool objectTemplateComponentClasses(std::string& result) = 0;

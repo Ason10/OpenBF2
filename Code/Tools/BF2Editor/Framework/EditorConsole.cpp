@@ -2307,6 +2307,12 @@ std::string effectPlay()
     return answered(g_commands->effectAction("play", r), r);
 }
 
+std::string effectTrigger()
+{
+    std::string r;
+    return answered(g_commands->playTrigger(r), r);
+}
+
 std::string effectStop()
 {
     std::string r;
@@ -2766,6 +2772,7 @@ BF2_CONSOLE_OBJECT("EditorEffect", 2, 0)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(preview, effectPreviewLine, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(play, effectPlay, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(stop, effectStop, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(trigger, effectTrigger, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(pause, effectPause, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(clear, effectClear, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(info, effectInfoLine, std::string, g_commands != 0, kEditorConsoleTag)

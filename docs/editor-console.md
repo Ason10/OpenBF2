@@ -681,7 +681,7 @@ EditorLighting.cleanLightmaps <0|1>  (the object lightmaps in Lightmaps/Objects 
 
 EditorEffect.preview <template> | play | stop | pause | clear | info  (the object editor's effect mode:
                 a preview made at the view's centre, never saved; play/stop/pause act on the selected
-                effect objects, else on the preview)
+                effect objects, else on the preview) | trigger  (plays the effect areas of the selected trigger once)
 ```
 
 ### Mod and object archives

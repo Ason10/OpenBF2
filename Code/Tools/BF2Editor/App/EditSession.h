@@ -1192,6 +1192,8 @@ public:
     static bool isEffectTemplate(const std::string& name);
     bool previewEffect(const std::string& templateName, std::string& result);
     bool effectAction(const std::string& action, std::string& result);
+    // Plays the effect areas of the selected trigger once, as a player in the trigger would.
+    bool playTrigger(std::string& result);
     bool clearEffectPreview(std::string& result);
     bool effectInfo(std::string& result);
     static std::vector<std::string> componentClasses();

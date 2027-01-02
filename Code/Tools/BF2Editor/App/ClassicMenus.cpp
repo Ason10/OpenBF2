@@ -13,6 +13,7 @@
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/HelpDocuments.h"
+#include "Core/Ids.h"
 
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectTemplate.h"
@@ -1042,6 +1043,10 @@ void ClassicLayout::viewportMenu()
     create("Create Stand Alone AmbientEffect", "StandAloneEffectArea");
     if (item("Create AmbientSound"))
         m_shell.setPanelVisible("Sounds", true);
+    dice::hfe::world::IObject* const chosen = EditSession::object(s->selection().primary());
+    if (chosen && chosen->getTemplate() && chosen->getTemplate()->getClassID() == dice::hfe::world::CID_TriggerTemplate
+        && item("Trigger Ambient Effect"))
+        run("EditorEffect.trigger", "effects");
     ImGui::Separator();
     create("Create Triggerable", "Triggerable");
     create("Create TriggerableTarget", "TriggerableTarget");

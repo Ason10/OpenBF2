@@ -7,6 +7,8 @@
 
 #include "Framework/EditorLog.h"
 
+#include "Game/Objects/Game/AmbientEffectArea.h"
+#include "Game/Objects/Game/AmbientEffectAreaManager.h"
 #include "Game/Objects/IObject.h"
 #include "Game/Objects/IObjectTemplate.h"
 #include "IO/Console/Console.h"
@@ -111,6 +113,41 @@ bool EditSession::previewEffect(const std::string& templateName, std::string& re
                   point[2], m_effectPreview);
     result = "previewing " + objectTemplate->getName() + line;
     logLine(LogLevel::Info, "effect: %s", result.c_str());
+    return true;
+}
+
+bool EditSession::playTrigger(std::string& result)
+{
+    namespace world = dice::hfe::world;
+    IObject* const chosen = object(m_selection.primary());
+    const std::vector<LevelObjectRow> triggers = levelObjectsOf("Trigger", "triggerid");
+    const LevelObjectRow* trigger = 0;
+    for (size_t i = 0; i < triggers.size() && !trigger; ++i)
+        if (chosen && chosen->getTemplate() && _stricmp(triggers[i].name.c_str(), chosen->getTemplate()->getName().c_str()) == 0)
+            trigger = &triggers[i];
+    if (!trigger)
+    {
+        result = "select a trigger to play its effects";
+        return false;
+    }
+    std::vector<IObject*> areas;
+    if (!world::ambientEffectAreaManager || !world::ambientEffectAreaManager->getAreasWithTriggerId(trigger->id, areas))
+    {
+        result = "no effect area has the trigger id " + std::to_string(trigger->id) + " of " + trigger->name;
+        return false;
+    }
+    for (size_t i = 0; i < areas.size(); ++i)
+    {
+        // Without its networked effects the area plays here at once, and not only as a server with its clients.
+        world::AmbientEffectAreaTemplate* const settings = static_cast<world::AmbientEffectAreaTemplate*>(
+            const_cast<IObjectTemplate*>(static_cast<const IObjectTemplate*>(areas[i]->getTemplate())));
+        const int networked = settings->m_numNetworkedEffects;
+        settings->m_numNetworkedEffects = 0;
+        static_cast<world::AmbientEffectArea*>(areas[i])->handleAmbientMessage(static_cast<world::TemplateMessage>(0), 0,
+                                                                               chosen->getAbsolutePosition());
+        settings->m_numNetworkedEffects = networked;
+    }
+    result = "played " + std::to_string(areas.size()) + (areas.size() == 1 ? " effect" : " effects") + " of " + trigger->name;
     return true;
 }
 
