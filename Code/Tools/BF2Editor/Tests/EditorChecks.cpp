@@ -1413,6 +1413,31 @@ void checkLevelObjectFileRenames()
     CHECK(reread.findTemplate("sp_harbour", className) && reread.recordCount() == 2
           && reread.placement(1).templateName == "sp_harbour" && !reread.hasChanges());
 
+    // A moving part renamed: its switch's line follows, the file's own one and an unsaved one, and so does its sound's.
+    const std::string parts = "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.events 1\r\n"
+                              "ObjectTemplate.addTriggerableTarget left\r\nObjectTemplate.addTriggerableTarget right\r\n"
+                              "\r\nObjectTemplate.create Sound S_left_Startup\r\n\r\n"
+                              "ObjectTemplate.create TriggerableTarget left\r\nObjectTemplate.addTemplate S_left_Startup\r\n\r\n"
+                              "ObjectTemplate.create TriggerableTarget top\r\nObjectTemplate.addTemplate S_left_Startup\r\n";
+    LevelObjectFile named;
+    named.parse(parts);
+    CHECK(named.renameTemplate("left", "door"));
+    CHECK(named.render() == replacedOnce(replacedOnce(parts, "addTriggerableTarget left", "addTriggerableTarget door"),
+                                         "create TriggerableTarget left", "create TriggerableTarget door"));
+    CHECK(named.setTemplateValue("gate", "addTriggerableTarget door", std::string()));
+    CHECK(named.setTemplateValue("gate", "addTriggerableTarget", "top"));
+    CHECK(named.renameTemplate("door", "left") && named.renameTemplate("top", "roof"));
+    CHECK(named.templateLines("gate").size() == 3 && named.templateLines("gate")[2].value == "roof");
+    CHECK(named.setTemplateValue("gate", "addTriggerableTarget roof", std::string()));
+    CHECK(named.setTemplateValue("gate", "addTriggerableTarget", "left"));
+    CHECK(named.renameTemplate("roof", "top") && named.render() == parts && !named.hasChanges());
+    CHECK(named.renameTemplate("S_left_Startup", "S_door_Startup"));
+    CHECK(named.templateLines("left")[0].value == "S_door_Startup" && named.templateLines("top")[0].value == "S_door_Startup");
+    LevelObjectFile placed;
+    placed.parse("\tObject.create left\r\n\tObject.name left\r\n\tObject.absolutePosition 1/2/3\r\n");
+    CHECK(placed.renameObjectRecords("left", "door") == 1);
+    CHECK(placed.render() == "\tObject.create door\r\n\tObject.name door\r\n\tObject.absolutePosition 1/2/3\r\n");
+
     // A sound: its trigger line and its record (no banner) follow.
     const std::string sounds =
         "rem [SoundObjectTemplate: S_A]\r\nObjectTemplate.create Sound S_A\r\nObjectTemplate.activeSafe Sound S_A\r\n"

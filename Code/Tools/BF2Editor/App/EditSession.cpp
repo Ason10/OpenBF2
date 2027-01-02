@@ -31,6 +31,7 @@
 #include "Scene/Object/ObjectManager.h"
 #include "Scene/Object/ObjectPredicator.h"
 #include "Scene/Object/ObjectTypes/Base/ObjectTemplateManager.h"
+#include "Game/Objects/TemplateLeaves.h"
 #include "IO/Console/Console.h"
 #include "IO/File/FileManager.h"
 
@@ -2293,6 +2294,16 @@ bool EditSession::testTriggerable(const std::string& name, std::string& result)
         m_testedParts.clear();
         return false;
     }
+    // The engine's switch knows the parts it was loaded with; the file's lines are what counts.
+    std::list<std::string>& names = static_cast<dice::hfe::world::TriggerableTemplate*>(
+        dice::hfe::world::objectTemplateManager->getTemplate(name))->m_targetNames;
+    names.clear();
+    size_t file = 0;
+    std::string kind;
+    if (m_document->templateFile(name, file, kind))
+        for (const LevelObjectFile::TemplateLine& line : m_document->objects(file).templateLines(name))
+            if (_stricmp(line.property.c_str(), "addTriggerableTarget") == 0)
+                names.push_back(line.value);
     relistTriggerables();
     m_testedSwitch = tested;
     m_testHold = 2.0f;

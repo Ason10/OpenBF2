@@ -686,7 +686,7 @@ bool LevelObjectFile::setLater(const TemplateBlock& block, size_t line, const st
     for (size_t i = block.propertyLines.size(); i > 0 && block.propertyLines[i - 1] > line; --i)
     {
         std::string property, value;
-        splitTemplateLine(m_lines[block.propertyLines[i - 1]].text, property, value);
+        splitTemplateLine(lineText(block.propertyLines[i - 1]), property, value);
         if (templateKey(property, value) == key)
             return true;
     }
@@ -728,7 +728,7 @@ std::vector<LevelObjectFile::TemplateLine> LevelObjectFile::templateLines(const 
     for (size_t i = 0; i < block->propertyLines.size(); ++i)
     {
         TemplateLine line;
-        splitTemplateLine(m_lines[block->propertyLines[i]].text, line.property, line.value);
+        splitTemplateLine(lineText(block->propertyLines[i]), line.property, line.value);
         line.key = templateKey(line.property, line.value);
         seen[line.key] = true;
         if (edits != m_templateEdits.end())
@@ -793,7 +793,7 @@ bool LevelObjectFile::setTemplateValue(const std::string& name, const std::strin
     for (size_t i = 0; i < block->propertyLines.size(); ++i)
     {
         std::string p, v;
-        splitTemplateLine(m_lines[block->propertyLines[i]].text, p, v);
+        splitTemplateLine(lineText(block->propertyLines[i]), p, v);
         if (templateKey(p, v) == key)
         {
             present = true;
@@ -915,6 +915,13 @@ std::string replaceName(const std::string& text, const std::string& from, const 
     return text;
 }
 
+// A block's line whose value is another template's name, which follows when that one is renamed.
+bool namesTemplate(const std::string& property)
+{
+    const std::string low = lowered(property);
+    return low == "addtriggerabletarget" || low == "addtemplate";
+}
+
 } // namespace
 
 bool LevelObjectFile::renameTemplate(const std::string& from, const std::string& to)
@@ -936,6 +943,24 @@ bool LevelObjectFile::renameTemplate(const std::string& from, const std::string&
     {
         m_templateEdits[lowered(to)].swap(edits->second);
         m_templateEdits.erase(lowered(oldName));
+    }
+    // The unsaved lines that name it: a switch's moving part, a part's sound.
+    for (TemplateBlock& other : m_templates)
+        for (std::pair<std::string, std::string>& line : other.newLines)
+            if (namesTemplate(line.first) && line.second == oldName)
+                line.second = to;
+    for (std::pair<const std::string, std::map<std::string, std::pair<std::string, std::string> > >& other : m_templateEdits)
+    {
+        std::map<std::string, std::pair<std::string, std::string> > renamed;
+        for (const std::pair<const std::string, std::pair<std::string, std::string> >& edit : other.second)
+        {
+            std::pair<std::string, std::string> line = edit.second;
+            if (namesTemplate(line.first) && line.second == oldName)
+                line.second = to;
+            const std::string target = templateKey("addTriggerableTarget", oldName);
+            renamed[edit.first == target ? templateKey("addTriggerableTarget", to) : edit.first] = line;
+        }
+        other.second.swap(renamed);
     }
     for (size_t r = 0; r < m_records.size(); ++r)
         if (lowered(m_records[r].current.templateName) == lowered(oldName))
@@ -979,6 +1004,14 @@ void LevelObjectFile::updateRenamedLines()
         }
         if (block.triggerLine != npos)
             lines.push_back(block.triggerLine);
+        for (const TemplateBlock& other : m_templates)
+            for (size_t line : other.propertyLines)
+            {
+                std::string property, value;
+                splitTemplateLine(m_lines[line].text, property, value);
+                if (namesTemplate(property) && value == block.fileName)
+                    lines.push_back(line);
+            }
         for (size_t k = 0; k < lines.size(); ++k)
         {
             const std::string text = replaceName(m_lines[lines[k]].text, block.fileName, block.name);
@@ -991,15 +1024,20 @@ void LevelObjectFile::updateRenamedLines()
         const Record& record = m_records[r];
         if (record.isNew || record.current.templateName == record.loaded.templateName)
             continue;
-        const size_t lines[2] = { record.createLine, record.firstLine };
-        for (int k = 0; k < 2; ++k)
+        std::vector<size_t> lines(1, record.createLine);
+        if (record.firstLine != record.createLine)
+            lines.push_back(record.firstLine);
+        for (size_t j = record.createLine + 1; j < record.endLine; ++j)
         {
-            if (k == 1 && record.firstLine == record.createLine)
-                continue;
-            const std::string text =
-                replaceName(m_lines[lines[k]].text, record.loaded.templateName, record.current.templateName);
-            if (text != m_lines[lines[k]].text)
-                m_lineOverride[lines[k]] = text;
+            std::string name;
+            if (startsWithCommand(m_lines[j].text, "Object.name", name) && name == record.loaded.templateName)
+                lines.push_back(j);
+        }
+        for (size_t line : lines)
+        {
+            const std::string text = replaceName(m_lines[line].text, record.loaded.templateName, record.current.templateName);
+            if (text != m_lines[line].text)
+                m_lineOverride[line] = text;
         }
     }
 }
@@ -1022,7 +1060,7 @@ bool LevelObjectFile::lineOfTemplate(size_t line, const TemplateBlock*& block, T
         if (!candidate || line < candidate->createLine || line > candidate->lastLine)
             continue;
         block = candidate;
-        if (!splitTemplateLine(m_lines[line].text, parsed.property, parsed.value))
+        if (!splitTemplateLine(lineText(line), parsed.property, parsed.value))
             return false;
         parsed.key = templateKey(parsed.property, parsed.value);
         return true;
@@ -1462,7 +1500,7 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
                 for (size_t k = 0; k < block->propertyLines.size(); ++k)
                 {
                     std::string p, v;
-                    splitTemplateLine(m_lines[block->propertyLines[k]].text, p, v);
+                    splitTemplateLine(lineText(block->propertyLines[k]), p, v);
                     present[templateKey(p, v)] = true;
                 }
                 for (std::map<std::string, std::pair<std::string, std::string> >::const_iterator it = edits.begin();

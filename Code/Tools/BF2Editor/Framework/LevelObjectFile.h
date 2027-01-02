@@ -141,8 +141,8 @@ public:
     bool setTemplateDeleted(const std::string& name, bool deleted);
     bool isTemplateDeleted(const std::string& name) const;
     // Renames a template the file defines (a deleted one too), in place: the block's banner, create and
-    // activeSafe lines and its Sound.addTrigger line, and the banner and create line of each of its
-    // records. Every other line keeps its text, and a rename back to the name the file has writes the
+    // activeSafe lines and its Sound.addTrigger line, the addTriggerableTarget and addTemplate lines of other
+    // blocks that name it, and the banner, create line and Object.name line of each of its records. Every other line keeps its text, and a rename back to the name the file has writes the
     // file as it was. False when the file defines no template `from`, or one named `to` already (names
     // compare without case, as the engine's do).
     bool renameTemplate(const std::string& from, const std::string& to);

@@ -47,6 +47,11 @@ std::string engineLine(const std::string& line)
     return answer.substr(begin, answer.find_last_not_of(" \t\r\n") - begin + 1);
 }
 
+bool isTriggerable(const std::string& className)
+{
+    return _stricmp(className.c_str(), "Triggerable") == 0 || _stricmp(className.c_str(), "TriggerableTarget") == 0;
+}
+
 bool templateNameOk(const std::string& name)
 {
     return !name.empty() && name.find_first_of(" \t/\\\"") == std::string::npos;
@@ -62,12 +67,6 @@ bool EditSession::renameLevelTemplate(const std::string& from, const std::string
     {
         result = "no level file this editor writes defines a template '" + from
                + "' (the Objects tree's templates are the object editor's, WP7)";
-        return false;
-    }
-    if (_stricmp(cls.c_str(), "Triggerable") == 0 || _stricmp(cls.c_str(), "TriggerableTarget") == 0)
-    {
-        result = "'" + from + "' is a triggerable object: its name stands in both of its files, in the switches that use it and "
-                 "in its sounds, and this editor does not rename those yet: refused";
         return false;
     }
     if (m_document->objects(file).isTemplateDeleted(from))
@@ -87,17 +86,29 @@ bool EditSession::renameLevelTemplate(const std::string& from, const std::string
         return false;
     }
     // A control point's spawners and spawn points are named after it, and follow it as in the retail editor.
-    std::vector<std::string> renamed(1, from);
+    std::vector<std::pair<std::string, std::string>> renamed(1, std::make_pair(from, to));
     if (_stricmp(cls.c_str(), "ControlPoint") == 0)
         for (const std::string& follower : namedAfter(from))
-            renamed.push_back(follower);
+            renamed.push_back(std::make_pair(follower, to + follower.substr(from.size())));
+    // The engine finds the sounds of a triggerable object by its name (SimpleObjectTemplate::makeSoundTemplateName),
+    // so they are renamed before its objects are made again.
+    if (isTriggerable(cls))
+        for (const char* when : { "Startup", "Moving", "Finished" })
+        {
+            size_t soundFile = 0;
+            std::string soundClass;
+            const std::string sound = "S_" + from + "_" + when;
+            if (m_document->templateFile(sound, soundFile, soundClass) && !m_document->objects(soundFile).isTemplateDeleted(sound))
+                renamed.insert(renamed.begin(), std::make_pair(sound, "S_" + to + "_" + when));
+        }
     HistoryEntry entry;
     entry.label = "Rename " + from + " to " + to;
     if (renamed.size() > 1)
         entry.label += " and " + std::to_string(renamed.size() - 1) + " named after it";
-    for (const std::string& name : renamed)
+    for (const std::pair<std::string, std::string>& pair : renamed)
     {
-        const std::string wanted = to + name.substr(from.size());
+        const std::string& name = pair.first;
+        const std::string& wanted = pair.second;
         size_t otherFile = 0;
         std::string otherClass;
         if (m_document->templateFile(wanted, otherFile, otherClass) || m_removedTemplates.count(lowerName(wanted)))
@@ -123,9 +134,9 @@ bool EditSession::renameLevelTemplate(const std::string& from, const std::string
     {
         // All of them or none: those renamed before the one that failed get their names back.
         std::string error;
-        for (const std::string& name : renamed)
-            if (m_document->templateFile(to + name.substr(from.size()), file, cls)
-                && !applyTemplateRename(to + name.substr(from.size()), name, error))
+        for (size_t i = renamed.size(); i-- > 0;)
+            if (m_document->templateFile(renamed[i].second, file, cls)
+                && !applyTemplateRename(renamed[i].second, renamed[i].first, error))
                 logLine(LogLevel::Warning, "rename: %s", error.c_str());
         return false;
     }
@@ -197,7 +208,7 @@ bool EditSession::applyTemplateRename(const std::string& from, const std::string
     const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(file, from);
     for (size_t i = 0; i < lines.size(); ++i)
     {
-        if (existed && lines[i].key == "addtemplate")
+        if (existed && (lines[i].key == "addtemplate" || _stricmp(lines[i].property.c_str(), "addTriggerableTarget") == 0))
             continue;
         // The retail editor's author stamp: the 1.50 engine has no such property (the level load's own
         // line answers "Unknown object or method!"); it stays in the file.
@@ -217,18 +228,24 @@ bool EditSession::applyTemplateRename(const std::string& from, const std::string
         unsigned                 after;
     };
     std::vector<Moved> moved;
-    const LevelObjectFile& objects = m_document->objects(file);
-    for (size_t r = 0; r < objects.recordCount(); ++r)
+    for (size_t f = 0; f < m_document->fileCount(); ++f)
     {
-        if (objects.isDeleted(r) || _stricmp(objects.placement(r).templateName.c_str(), from.c_str()) != 0)
+        // A triggerable object stands in another file than its template.
+        if (f != file && !isTriggerable(cls))
             continue;
-        Moved m;
-        m.record.file = file;
-        m.record.record = r;
-        m.before = m_document->idOf(m.record);
-        m.after = 0;
-        if (m.before && object(m.before))
-            moved.push_back(m);
+        const LevelObjectFile& objects = m_document->objects(f);
+        for (size_t r = 0; r < objects.recordCount(); ++r)
+        {
+            if (objects.isDeleted(r) || _stricmp(objects.placement(r).templateName.c_str(), from.c_str()) != 0)
+                continue;
+            Moved m;
+            m.record.file = f;
+            m.record.record = r;
+            m.before = m_document->idOf(m.record);
+            m.after = 0;
+            if (m.before && object(m.before))
+                moved.push_back(m);
+        }
     }
     for (size_t i = 0; i < moved.size(); ++i)
     {
@@ -279,6 +296,11 @@ bool EditSession::applyTemplateRename(const std::string& from, const std::string
     {
         error = "renaming '" + from + "' in " + m_document->fileName(file) + " failed";
         return false;
+    }
+    if (isTriggerable(cls))
+    {
+        m_document->renameObjectRecords(from, to);
+        relistTriggerables();
     }
     m_renamedAway.insert(lowerName(from));
     m_renamedAway.erase(lowerName(to));
