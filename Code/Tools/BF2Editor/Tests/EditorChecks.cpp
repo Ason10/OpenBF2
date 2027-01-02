@@ -5795,6 +5795,18 @@ void checkSavePlan()
     list = listSaveBackups(backups);
     CHECK(list.size() == 3 && list[2].label == "check" && list[2].entries.size() == 1);
 
+    // A save that ends before its first file is replaced has a backup that is listed and holds the original.
+    SavePlan halfway;
+    SavePart& held = halfway.part("x");
+    held.add(level + "/a.con", "halfway");
+    bool listed = false;
+    held.onReplacing([&]() {
+        const std::vector<SaveBackup> now = listSaveBackups(backups);
+        listed = now.size() == 4 && now[0].entries.size() == 1 && read(now[0].folder + "/" + now[0].entries[0].stored) == "again"
+                 && read(level + "/a.con") == "again";
+    });
+    CHECK(writeSavePlan(halfway, policy, written) && listed && read(level + "/a.con") == "halfway");
+
     // Two parts planning one file: it is written once, with the later part's content, under the first spelling.
     SavePlan twice;
     twice.part("first").add(level + "/twice.con", "one");

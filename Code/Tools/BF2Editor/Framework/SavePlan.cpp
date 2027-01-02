@@ -64,6 +64,18 @@ bool writeWhole(const std::string& path, const std::string& bytes)
     return static_cast<bool>(out);
 }
 
+// Has Windows write what it still holds of a file to the disk. False when that fails; a file that can't be opened for it
+// (a read-only one) was compared already and is left to Windows.
+bool onDisk(const std::string& path)
+{
+    const HANDLE file = CreateFileA(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return true;
+    const bool written = FlushFileBuffers(file) != 0;
+    CloseHandle(file);
+    return written;
+}
+
 bool fileSize(const std::string& path, unsigned long long& size)
 {
     WIN32_FILE_ATTRIBUTE_DATA data;
@@ -552,7 +564,7 @@ bool writeSavePlan(SavePlan& plan, const SaveBackupPolicy& policy, SaveWriteResu
         const bool written = item.file->staged.empty()
                                  ? writeWhole(item.next, item.file->bytes) && holds(item.next, item.file->bytes)
                                  : CopyFileA(item.file->staged.c_str(), item.next.c_str(), FALSE) && sameFiles(item.file->staged, item.next);
-        if (!written)
+        if (!written || !onDisk(item.next))
             return abandon("could not write " + item.next);
     }
 
@@ -565,9 +577,25 @@ bool writeSavePlan(SavePlan& plan, const SaveBackupPolicy& policy, SaveWriteResu
             continue;
         const std::string copy = folder + "/" + item.stored;
         if (!makeFolders(folderOf(copy)) || !CopyFileA(item.target.c_str(), copy.c_str(), FALSE)
-            || !sameFiles(item.target, copy))
+            || !sameFiles(item.target, copy) || !onDisk(copy))
             return abandon("could not back up " + item.target + " into " + folder);
     }
+
+    // The manifest: what each entry was, and where its original is. It is there before the first file is replaced, so a save
+    // that a crash or a power loss ends halfway can be put back.
+    std::string manifest = "# BF2Editor save backup: the files one save replaced or removed, as they were before it, and "
+                           "the files it made\r\nlabel " + policy.label + "\r\ntime " + stamp + "\r\n";
+    for (size_t i = 0; i < items.size(); ++i)
+    {
+        const Item& item = items[i];
+        if (!item.existed)
+            manifest += "made\t" + item.named + "\r\n";
+        else
+            manifest += std::string(item.file->remove ? "removed" : "replaced") + "\t" + item.named + "\t" + item.stored + "\r\n";
+    }
+    const std::string manifestPath = folder + "/" + kManifest;
+    if (!writeWhole(manifestPath, manifest) || !onDisk(manifestPath))
+        return abandon("could not write " + manifestPath);
 
     // The targets replaced, made or removed in order; a failure puts back each one done before it. Around it, the
     // parts that hold a target open let go of it and take it up again.
@@ -622,22 +650,8 @@ bool writeSavePlan(SavePlan& plan, const SaveBackupPolicy& policy, SaveWriteResu
         if (!items[i].existed && !items[i].file->remove)
             sourceControl().add(items[i].target);
 
-    // The manifest: what each entry was, and where its original is.
-    std::string manifest = "# BF2Editor save backup: the files one save replaced or removed, as they were before it, and "
-                           "the files it made\r\nlabel " + policy.label + "\r\ntime " + stamp + "\r\n";
     for (size_t i = 0; i < items.size(); ++i)
-    {
-        const Item& item = items[i];
-        if (!item.existed)
-            manifest += "made\t" + item.named + "\r\n";
-        else
-            manifest += std::string(item.file->remove ? "removed" : "replaced") + "\t" + item.named + "\t" + item.stored + "\r\n";
-        result.written.push_back(item.target);
-    }
-    const std::string manifestPath = folder + "/" + kManifest;
-    if (!writeWhole(manifestPath + kNextSuffix, manifest)
-        || !MoveFileExA((manifestPath + kNextSuffix).c_str(), manifestPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        result.error = "the files are written, but the backup's manifest could not be: " + folder + " cannot be put back";
+        result.written.push_back(items[i].target);
     result.backup = folder;
     plan.finish();
     pruneBackups(policy.root, policy.keep);
