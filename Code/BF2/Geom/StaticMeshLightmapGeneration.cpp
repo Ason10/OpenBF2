@@ -30,6 +30,9 @@ void rendererDrawIndexedPrimitive(unsigned int primCount, unsigned int type, int
                                   unsigned int startIndex);
 void stateManagerPush();
 void stateManagerPop();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+extern void* g_shaderManager;
+#endif
 }
 
 namespace geom {
@@ -43,7 +46,31 @@ dx9rend::ShaderParameter* staticMeshShadowParameter(dx9rend::Effect* effect, con
     return dx9rend::effectGetShaderParameterTyped(effect, vc71::string(name));
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool drawsSilhouettes(dx9rend::Effect* effect)
+{
+    return effect && dx9rend::effectHasTechnique(effect, vc71::string("lightmapGeneration"))
+           && dx9rend::effectHasTechnique(effect, vc71::string("lightmapGenerationAlphaTest"));
+}
+
+// [CHOSEN, not recovered] A mod's StaticMesh.fx may come without the lightmapGeneration techniques; the editor's own
+// StaticMeshEditor.fx has them. Null when neither does.
+dx9rend::Effect* silhouetteEffect()
+{
+    dx9rend::Effect* const shadowEffect = staticMeshRenderer()->m_shadowEffect;
+    if (drawsSilhouettes(shadowEffect))
+        return shadowEffect;
+    static dx9rend::Effect* const s_editorEffect = static_cast<dx9rend::Effect*>(
+        dx9rend::shaderManagerGetEffect(dx9rend::g_shaderManager, "Shaders/StaticMeshEditor"));
+    return drawsSilhouettes(s_editorEffect) ? s_editorEffect : 0;
+}
+#endif
+
 } // anonymous namespace
+
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool canDrawLightBlockers() { return silhouetteEffect() != 0; }
+#endif
 
 
 // drawSilhouette - +0x1C, sub_10199350.  Attested to StaticMeshLightmapGeneration.cpp line 278.
@@ -106,7 +133,13 @@ void StaticMesh::drawSilhouetteSlow(void* unused, int legacyArm)
     (void)unused;
     StaticMeshTemplate* const t = static_cast<StaticMeshTemplate*>(m_template);
     StaticMeshRenderer* const smr = staticMeshRenderer();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    dx9rend::Effect* const effect = silhouetteEffect();
+    if (!effect)
+        return;
+#else
     dx9rend::Effect* const effect = smr->m_shadowEffect;
+#endif
 
     dx9rend::stateManagerPush();
     dx9rend::IRenderView* const view = dx9rend::rendererGetRenderView();  // +0x48
@@ -141,7 +174,12 @@ void StaticMesh::drawSilhouetteSlow(void* unused, int legacyArm)
         if (t->m_uvStreams[0])                                            // +0x158
             dx9rend::vertexBufferBindStream(t->m_uvStreams[0], 1);
         dx9rend::indexBufferBind(t->m_indexBuffer);
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        dx9rend::effectGetShaderParameterBorrowedTyped(effect, vc71::string("WorldViewProjection"))
+            ->setValue(&worldViewProjection, 0);
+#else
         smr->m_worldViewProj->setValue(&worldViewProjection, 0);
+#endif
 
         const unsigned int materialCount = static_cast<unsigned int>(getMaterialCount());
         for (unsigned int i = 0; i < materialCount; ++i)

@@ -457,6 +457,12 @@ long __stdcall smIncludeOpen(void* /*self*/, int /*includeType*/, const char* fi
     }
 
     ::renddx9abi::EngineFileData file = ::renddx9abi::readEngineFile(path.c_str());
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] The effects in bf2editor/shaders include files that only that folder has: looked up again
+    // without the mod prefix, as the effects themselves are.
+    if (!file.ok())
+        file = ::renddx9abi::readEngineFile(fileName);
+#endif
     if (!file.ok())
     {
         ::renddx9abi::logf("ShaderManager include Open(\"%s\"): NOT FOUND through the FileManager",

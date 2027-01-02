@@ -347,6 +347,8 @@ void addLightBlockerOnly(unsigned int object);
 // Whether a water object's lightmap holds the water depth in place of the lamps' light.
 void setIncludeWaterDepth(bool value);
 bool getIncludeWaterDepth();
+// Whether a loaded effect can draw the objects that block light; without one a trace would have no shadows.
+bool canDrawLightBlockers();
 #endif
 
 // The singleton the creator makes; the terrain sampler's lightmap writer reads its format.

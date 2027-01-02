@@ -326,6 +326,12 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
             return false;
         }
     }
+    if (runConsoleLine("lightmapGeneration.canDrawBlockers").output != "1")
+    {
+        result = "lightmaps NOT generated: no shader draws the objects' shadows (the mod's Shaders/StaticMesh.fx or "
+                 "bf2editor/shaders/StaticMeshEditor.fx)";
+        return false;
+    }
     std::vector<unsigned> plants;
     const LightBlockers blockers(m_level, plants);
     if (!placeLightBlockers(plants, result))
