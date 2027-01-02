@@ -38,7 +38,8 @@ public:
 
     // Drains the message queue. Returns false once the user asked to close the window (or WM_QUIT
     // arrived); the caller then leaves its frame loop and shuts down in order.
-    bool pumpMessages();
+    // `dialog` gets its own messages first (Tab, Enter, Esc).
+    bool pumpMessages(HWND dialog = 0);
     // The caller decided not to close after all (unsaved changes: the user chose Cancel).
     void cancelClose() { m_closeRequested = false; }
 

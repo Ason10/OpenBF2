@@ -35,6 +35,11 @@ struct LightmapGenerationProgress
 {
     float                    percentDone;   // +0x00  finished share of the trace's samples, 0..100
     LightmapGenerationString status;        // +0x04  "Patch %d : [... left , total: ...]" or the object line
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] The terrain's patches or the objects of the trace: those finished, and all of them.
+    int                      partsDone;
+    int                      partCount;
+#endif
 };
 
 // Answer false to abort the run: the generator then stops after the current batch.

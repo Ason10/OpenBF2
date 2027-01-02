@@ -640,6 +640,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
     EditSession session(level, camera);
     session.setViewSize(m_window.clientWidth(), m_window.clientHeight());
     session.setCanRelaunch(true, !m_options.windowHidden);
+    session.setWindow(&m_window);
     session.setModFolder("mods/" + (m_options.mod.empty() ? std::string("bf2") : m_options.mod));
     shell.setLevelStarter(&session);
     session.setObjectArchivesMounted(m_options.useArchives != 0 && m_options.looseObjects != 1);

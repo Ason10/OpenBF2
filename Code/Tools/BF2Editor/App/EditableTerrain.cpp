@@ -2403,11 +2403,6 @@ bool EditableTerrain::traceLightmaps(bool primary, bool surrounding,
                                                folders[i].substr(levelPrefix.size()) + it->first));
         }
     }
-    if (files.empty())
-    {
-        result = "lightmapGeneration.traceTerrain wrote no lightmap";
-        return false;
-    }
     return true;
 }
 

@@ -1566,8 +1566,7 @@ void EditorShell::drawLightmapsPopup()
     ImGui::TextWrapped("Traces lightmaps with the renderer's lightmap generator: the terrain's, lit by the level's "
                        "Editor/TerrainLight.con (the retail editor's terrain preset when the level has none), into "
                        "Lightmaps/ - the ring patches' into Editor/Lightmaps/ -, and the static objects', lit by "
-                       "Editor/ObjectLight.con, into Lightmaps/Objects/ with their atlas. The editor is busy until the "
-                       "trace ends.");
+                       "Editor/ObjectLight.con, into Lightmaps/Objects/ with their atlas. Stop keeps what is finished.");
     if (m_session && m_session->hasLightmaps())
         ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f), "This level has lightmaps. They are replaced, and the new ones still "
                                                              "differ from the original editor's.");

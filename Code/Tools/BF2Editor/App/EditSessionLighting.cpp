@@ -7,6 +7,7 @@
 
 #include "App/EditorLevel.h"
 #include "App/LevelDocument.h"
+#include "App/TraceProgress.h"
 #include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 #include "Framework/NewLevel.h"
@@ -27,6 +28,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <vector>
 
 namespace bf2editor
@@ -83,6 +85,12 @@ private:
     const std::string m_shown;
     const bool m_changed;
 };
+
+bool writtenSince(const std::string& path, const FILETIME& time)
+{
+    WIN32_FILE_ATTRIBUTE_DATA info;
+    return GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &info) && CompareFileTime(&info.ftLastWriteTime, &time) >= 0;
+}
 
 bool fileThere(const std::string& path)
 {
@@ -332,6 +340,7 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
                  "bf2editor/shaders/StaticMeshEditor.fx)";
         return false;
     }
+    const std::unique_ptr<TraceProgress> progress(m_window ? new TraceProgress(*m_window) : 0);
     std::vector<unsigned> plants;
     const LightBlockers blockers(m_level, plants);
     if (!placeLightBlockers(plants, result))
@@ -341,22 +350,25 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
     }
     const std::string failedBefore = runConsoleLine("lightmapGeneration.failedBlockerDraws").output;
     std::string summary;
-    if (terrain && !traceTerrainLightmaps(quality, primary, surrounding, nearest, resume, levelDir, levelPath, summary))
+    if (terrain && !traceTerrainLightmaps(quality, primary, surrounding, nearest, resume, levelDir, levelPath, progress.get(),
+                                          summary))
     {
         result = summary;
         return false;
     }
-    if (objects || selected)
+    if ((objects || selected) && progress && progress->stopped())
+        summary += "; the objects were not traced";
+    else if (objects || selected)
     {
         std::string objectSummary;
-        if (!traceObjectLightmaps(quality, selected, atlasSize, dxt5, objectSummary))
+        if (!traceObjectLightmaps(quality, selected, atlasSize, dxt5, progress.get(), objectSummary))
         {
             result = (summary.empty() ? std::string() : summary + "; ") + objectSummary;
             return false;
         }
         summary += (summary.empty() ? std::string() : "; ") + objectSummary;
     }
-    result = summary + " (written now: not an undoable edit)";
+    result = progress && progress->stopped() ? "STOPPED: " + summary : summary + " (written now: not an undoable edit)";
     const long failed = std::atol(runConsoleLine("lightmapGeneration.failedBlockerDraws").output.c_str())
                       - std::atol(failedBefore.c_str());
     if (failed)
@@ -390,7 +402,8 @@ bool EditSession::placeLightBlockers(std::vector<unsigned>& ids, std::string& er
 }
 
 bool EditSession::traceTerrainLightmaps(int quality, bool primary, bool surrounding, bool nearest, bool resume,
-                                        const std::string& levelDir, const std::string& levelPath, std::string& result)
+                                        const std::string& levelDir, const std::string& levelPath, TraceProgress* progress,
+                                        std::string& result)
 {
     static const float kModifiers[4] = { 0.25f, 0.5f, 1.0f, 2.0f };
     std::vector<std::string> lines;
@@ -420,10 +433,19 @@ bool EditSession::traceTerrainLightmaps(int quality, bool primary, bool surround
     std::vector<std::pair<std::string, std::string> > files;
     std::string error;
     const DWORD start = GetTickCount();
+    if (progress)
+        progress->begin("Rendering Terrain Lightmaps", "squares", true);
     if (!m_editableTerrain.traceLightmaps(primary, surrounding, files, error))
     {
         result = "terrain lightmaps NOT generated: " + error;
         return false;
+    }
+    if (files.empty())
+    {
+        const bool stopped = progress && progress->stopped();
+        result = stopped ? "no square of the terrain was finished, the level keeps its lightmaps"
+                         : "terrain lightmaps NOT generated: lightmapGeneration.traceTerrain wrote no lightmap";
+        return stopped;
     }
     const unsigned long seconds = static_cast<unsigned long>((GetTickCount() - start) / 1000);
     int written = 0;
@@ -637,7 +659,8 @@ bool EditSession::packLightmapAtlas(int size, bool dxt5, bool clean, std::string
     return true;
 }
 
-bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, std::string& result)
+bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, TraceProgress* progress,
+                                       std::string& result)
 {
     std::string levelDir, levelPath;
     if (!lightingLevel(levelDir, levelPath, result))
@@ -694,6 +717,8 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
     const DWORD start = GetTickCount();
     int traced = 0;
     std::string atlas;
+    if (progress)
+        progress->begin("Rendering Object Lightmaps", "objects", false);
     {
         StagingRedirect redirect(root);
         if (selectedOnly)
@@ -701,7 +726,7 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
             dice::hfe::world::IObject* const active =
                 dice::hfe::world::objectManager ? dice::hfe::world::objectManager->getActiveObject() : 0;
             const std::vector<unsigned> ids = m_selection.ids();
-            for (size_t i = 0; i < ids.size(); ++i)
+            for (size_t i = 0; i < ids.size() && !(progress && progress->stopped()); ++i)
             {
                 std::string why;
                 if (!activateObject(ids[i], why))
@@ -729,6 +754,12 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
     // The atlas the game reads, packed from every lightmap in the folder.
     std::vector<std::string> names;
     listFolderFiles(root + "/" + folder, std::string(), names);
+    if (progress && progress->stopped()
+        && std::none_of(names.begin(), names.end(), [&](const std::string& name) { return writtenSince(staged + name, before); }))
+    {
+        result = "no object was finished, the level keeps its object lightmaps";
+        return true;
+    }
     const bool packed = packStagedLightmaps(root, folder, names.size(), atlasSize, dxt5, error);
     if (!packed)
         atlas = "the atlas NOT packed, the level keeps its old one (" + error + ")";
@@ -753,9 +784,7 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
             pages += low.size() > 4 && low.compare(low.size() - 4, 4, ".dds") == 0 ? 1 : 0;
             continue;
         }
-        WIN32_FILE_ATTRIBUTE_DATA info;
-        if (GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &info)
-            && CompareFileTime(&info.ftLastWriteTime, &before) >= 0)
+        if (writtenSince(path, before))
         {
             files.push_back(std::make_pair(path, "Editor/Lightmaps/Objects/" + names[i]));
             ++lightmaps;

@@ -116,6 +116,15 @@ bool g_traceAborted = false;
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 std::set<unsigned int> g_blockersOnly;
 bool g_includeWaterDepth = true;
+
+// An object counts as finished once the next one starts: it may have further lods.
+void setProgressParts(LightmapGenerationProgress& progress, int objectIndex, int objectCount, int block,
+                      bool blockFinished, int blockCount)
+{
+    const bool object = objectIndex != -1 && objectCount != -1;
+    progress.partsDone = object ? objectIndex : block + (blockFinished ? 1 : 0);
+    progress.partCount = object ? objectCount : blockCount;
+}
 #endif
 // The object being traced by traceAllObjects and the count it shows; the single-object traces
 // clear the count.
@@ -2478,6 +2487,10 @@ bool LightmapGeneration::traceColour(OccluderRecord* record, int objectIndex, in
                                          left.c_str(), total.c_str());
                         }
                         progress.status = line.c_str();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                        setProgressParts(progress, objectIndex, objectCount, m_onlyNearest ? 0 : static_cast<int>(firstBlock),
+                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()));
+#endif
                         if (!m_progressCallback(&progress, m_progressUser))
                             g_traceAborted = true;
                     }
@@ -3230,6 +3243,10 @@ bool LightmapGeneration::traceIntensity(OccluderRecord* record, int objectIndex,
                                          left.c_str(), total.c_str());
                         }
                         progress.status = line.c_str();
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+                        setProgressParts(progress, objectIndex, objectCount, m_onlyNearest ? 0 : static_cast<int>(firstBlock),
+                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()));
+#endif
                         if (!m_progressCallback(&progress, m_progressUser))
                             g_traceAborted = true;
                     }

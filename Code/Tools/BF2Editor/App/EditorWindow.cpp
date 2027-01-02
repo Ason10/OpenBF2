@@ -126,13 +126,15 @@ void EditorWindow::setTitle(const std::string& title)
         SetWindowTextA(m_hwnd, title.c_str());
 }
 
-bool EditorWindow::pumpMessages()
+bool EditorWindow::pumpMessages(HWND dialog)
 {
     MSG msg;
     while (PeekMessageA(&msg, 0, 0, 0, PM_REMOVE))
     {
         if (msg.message == WM_QUIT)
             m_closeRequested = true;
+        if (dialog && IsDialogMessageA(dialog, &msg))
+            continue;
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }

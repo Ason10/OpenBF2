@@ -669,7 +669,10 @@ EditorLighting.lightmaps <quality 0..3> <parts> <options>
                 nearest, resume (keeps Logs/LightmapGeneration.log), the largest side of an atlas page 256, 512,
                 1024 or 2048 (else 2048), and dxt5 (else each lightmap keeps its own format). Needs the editor's renderer, which
                 binds the 2006 editor's lightmapGeneration object and terrain.drawPrimaryLightmaps /
-                drawSurroundingLightmaps. Written at once, not undoable)
+                drawSurroundingLightmaps. Written at once, not undoable. A window shows the finished squares or objects, the
+                time used and a rough time left. Stop, Esc or closing the editor ends the whole trace: what is finished
+                goes into the level, the square or the object lightmap in work is dropped and its old one stays; a
+                resumed trace does that object again)
 
 EditorLighting.atlas <256|512|1024|2048> <0|1> <0|1>
                 (Compile > Generate Atlas Lightmaps: packs the level's object lightmaps - its atlas unpacked, those in

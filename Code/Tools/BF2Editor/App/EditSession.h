@@ -55,9 +55,11 @@ namespace bf2editor
 {
 
 class EditorLevel;
+class EditorWindow;
 class FreeCamera;
 class LevelDocument;
 class LevelSettingsFile;
+class TraceProgress;
 struct ObjectPlacement;
 struct SettingSpec;
 
@@ -688,6 +690,8 @@ public:
         m_canRelaunch = canRelaunch;
         m_canStartPrograms = canStartPrograms;
     }
+    // The window a long trace shows its progress over; a batch run has none.
+    void setWindow(EditorWindow* window) { m_window = window; }
     bool relaunchRequested() const
     {
         return !m_relaunchMode.empty() || !m_relaunchLevel.empty() || !m_relaunchMod.empty();
@@ -1137,10 +1141,13 @@ public:
     bool packLightmapAtlas(int size, bool dxt5, bool clean, std::string& result);
     // The terrain part of generateLightmaps (the generator already set up): the level's terrain preset, the trace and
     // the copy into the level; and the object part: every static object (or the selected ones) traced from its mesh's
-    // samples into a staging folder, the atlas packed, both copied into the level's Lightmaps/Objects.
+    // samples into a staging folder, the atlas packed, both copied into the level's Lightmaps/Objects. A stopped trace
+    // keeps the squares and objects it finished.
     bool traceTerrainLightmaps(int quality, bool primary, bool surrounding, bool nearest, bool resume,
-                               const std::string& levelDir, const std::string& levelPath, std::string& result);
-    bool traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, std::string& result);
+                               const std::string& levelDir, const std::string& levelPath, TraceProgress* progress,
+                               std::string& result);
+    bool traceObjectLightmaps(int quality, bool selectedOnly, int atlasSize, bool dxt5, TraceProgress* progress,
+                              std::string& result);
     // A staging folder `root` with every object lightmap the level has: its atlas unpacked, its single ones over them.
     // `lost`: those that could not be read, by file name, each with the reason.
     bool stageObjectLightmaps(const std::string& levelDir, const std::string& levelPath, std::string& root, int& unpacked,
@@ -1589,6 +1596,7 @@ private:
     bool        m_combatAreasShown;
     bool        m_canRelaunch;
     bool        m_canStartPrograms = false;
+    EditorWindow* m_window = 0;
     // False with `result` saying why this run cannot open `level` ("" for the open one).
     bool mayRelaunch(const std::string& level, std::string& result) const;
     std::string m_relaunchMode;         // the layer a relaunch opens; "" for none
