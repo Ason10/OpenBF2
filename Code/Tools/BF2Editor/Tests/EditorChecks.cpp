@@ -608,6 +608,14 @@ void checkLevelObjectFile()
     switches.setTemplateValue("gate", "addTriggerableTarget left", std::string());
     CHECK(switches.render() == "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.events 1\r\n"
                                "ObjectTemplate.addTriggerableTarget right\r\nObjectTemplate.addTriggerableTarget top\r\n");
+    // A target's name is found in any case, and comes back as the file spells it.
+    LevelObjectFile capitals;
+    const std::string upper = "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.addTriggerableTarget Gate_Left\r\n";
+    capitals.parse(upper);
+    capitals.setTemplateValue("gate", LevelObjectFile::templateKey("addTriggerableTarget", "gate_left"), std::string());
+    CHECK(capitals.render() == "ObjectTemplate.create Triggerable gate\r\n");
+    capitals.setTemplateValue("gate", "addTriggerableTarget", "Gate_Left");
+    CHECK(capitals.render() == upper);
 
     // A new record goes last, in the retail form; a deleted one leaves with its separator.
     ObjectPlacement added;

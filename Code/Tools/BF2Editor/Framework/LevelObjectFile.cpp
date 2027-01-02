@@ -653,7 +653,7 @@ std::string LevelObjectFile::templateKey(const std::string& property, const std:
     if (low == "setobjecttemplate" || low == "mapmaterial" || low == "addtriggerabletarget")
     {
         const std::string first = value.substr(0, value.find_first_of(" \t"));
-        return low + " " + first;
+        return low + " " + lowered(first);
     }
     // A control point's supplyGroupNeeded <team> <group> <needed>: one line per team and group (1.50's
     // addSupplyGroupNeeded stops the game on a second line of the same pair).

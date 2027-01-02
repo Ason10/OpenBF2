@@ -2224,8 +2224,16 @@ bool EditSession::setTriggerableTarget(const std::string& name, const std::strin
         result = name + (moved ? " moves " : " does not move ") + target + " already";
         return true;
     }
-    const std::string add = "EditorTemplate.apply " + name + " addTriggerableTarget " + target + "\n";
-    const std::string remove = "EditorTemplate.remove " + name + " \"" + LevelObjectFile::templateKey("addTriggerableTarget", target) + "\"\n";
+    const std::string key = LevelObjectFile::templateKey("addTriggerableTarget", target);
+    // The game finds the part by the exact spelling of its name.
+    const dice::hfe::world::IObjectTemplate* const part = dice::hfe::world::objectTemplateManager->getTemplate(target);
+    std::string written = part ? part->getName() : target;
+    if (m_document->templateFile(name, file, kind))
+        for (const LevelObjectFile::TemplateLine& line : m_document->templateLines(file, name))
+            if (line.key == key)
+                written = line.value;
+    const std::string add = "EditorTemplate.apply " + name + " addTriggerableTarget " + written + "\n";
+    const std::string remove = "EditorTemplate.remove " + name + " \"" + key + "\"\n";
     HistoryEntry entry;
     entry.label = (moved ? "Add " + target + " to " : "Take " + target + " from ") + name;
     entry.doScript = moved ? add : remove;
