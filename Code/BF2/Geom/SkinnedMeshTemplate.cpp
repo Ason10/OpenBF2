@@ -1368,15 +1368,60 @@ unsigned int SkinnedMeshTemplate::getClassId() const
     return 0x870CA652u;
 }
 
-void SkinnedMeshTemplate::setLodDistance(int, int, float)
+// +0x30, 0x10110070. Two arms, as in StaticMeshTemplate: a loaded template stores into its geom record (+0xDC, distances at
+// +0x10), shifted by the lods readLods skipped; before that the value waits in the base's +0x60 vector<vector<float>>,
+// whose new places are 0. A skipped lod is ignored without a message.
+void SkinnedMeshTemplate::setLodDistance(int geom, int lod, float distance)
 {
-    RD9_FRONTIER("dice::hfe::geom::SkinnedMeshTemplate::setLodDistance (PE 0x1010FAA0)", 0x30);
+    if (geom < 0 || lod < 0 || distance < 0.0f)
+    {
+        ::renddx9abi::logf("SkinnedMeshTemplate.cpp:255: Negative subgeometry lodswitch or distance %s", m_name.c_str());
+        return;
+    }
+
+    const int geomCount = m_vector0DC.first ? static_cast<int>((m_vector0DC.last - m_vector0DC.first) >> 5) : 0;
+    if (geomCount)
+    {
+        if (geom >= geomCount)
+        {
+            ::renddx9abi::logf("SkinnedMeshTemplate.cpp:263:  Invalid Subgeometry %s", m_name.c_str());
+            return;
+        }
+        const vc71::vector_layout& distances =
+            *reinterpret_cast<vc71::vector_layout*>(m_vector0DC.first + 32 * geom + 16);
+        const int skipped = reinterpret_cast<int*>(m_geomInts.first)[geom];
+        const int stored  = distances.first ? static_cast<int>((distances.last - distances.first) >> 2) : 0;
+        if (lod >= skipped + stored)
+        {
+            ::renddx9abi::logf("SkinnedMeshTemplate.cpp:271:  Invalid lodSwitch %s", m_name.c_str());
+            return;
+        }
+        if (lod >= skipped)
+            reinterpret_cast<float*>(distances.first)[lod - skipped] = distance;
+        return;
+    }
+
+    const unsigned int outerSize =
+        m_lodDistances.first ? static_cast<unsigned int>(m_lodDistances.last - m_lodDistances.first) >> 4 : 0u;
+    if (outerSize < static_cast<unsigned int>(geom) + 1u)
+        skinnedMeshReserveGeoms(m_lodDistances, static_cast<unsigned int>(geom) + 1u);
+    vc71::vector_layout& waiting = reinterpret_cast<vc71::vector_layout*>(m_lodDistances.first)[geom];
+    const unsigned int innerSize =
+        waiting.first ? static_cast<unsigned int>(waiting.last - waiting.first) >> 2 : 0u;
+    const float zero = 0.0f;
+    if (innerSize < static_cast<unsigned int>(lod) + 1u)
+        vectorResizeRaw(waiting, static_cast<unsigned int>(lod) + 1u, 4, &zero);
+    reinterpret_cast<float*>(waiting.first)[lod] = distance;
 }
 
-float SkinnedMeshTemplate::getLodDistance(int, int)
+// +0x34, 0x1010F0E0. Unlike the setter, it does not shift by the skipped lods; -1 before the template is loaded.
+float SkinnedMeshTemplate::getLodDistance(int geom, int lod)
 {
-    RD9_FRONTIER("dice::hfe::geom::SkinnedMeshTemplate::getLodDistance (PE 0x1010EB10)", 0x34);
-    return 0.0f;
+    if (!m_vector0DC.first || (m_vector0DC.last - m_vector0DC.first) >> 5 == 0)
+        return -1.0f;
+    const vc71::vector_layout& distances =
+        *reinterpret_cast<vc71::vector_layout*>(m_vector0DC.first + 32 * geom + 16);
+    return reinterpret_cast<float*>(distances.first)[lod];
 }
 
 unsigned int SkinnedMeshTemplate::getMemoryUsage(int)
