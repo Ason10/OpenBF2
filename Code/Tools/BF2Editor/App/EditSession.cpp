@@ -1654,10 +1654,18 @@ void EditSession::clearHistory(const std::string& reason)
 
 bool EditSession::frameSelection(std::string& error)
 {
-    IObject* o = object(m_selection.primary());
+    if (object(m_selection.primary()))
+        return frameObject(m_selection.primary(), error);
+    error = "nothing is selected";
+    return false;
+}
+
+bool EditSession::frameObject(unsigned id, std::string& error)
+{
+    IObject* o = object(id);
     if (!o)
     {
-        error = "nothing is selected";
+        error = "no object #" + std::to_string(id);
         return false;
     }
     // The centre and size of the object's box, carried into the world; objects without one fall back to their visual

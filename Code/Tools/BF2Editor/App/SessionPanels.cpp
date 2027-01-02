@@ -1994,8 +1994,8 @@ void SessionPanels::objectMenu(EditSession& session, const ObjectRow& row, const
     if (ImGui::MenuItem("Unselect", 0, false, selected))
         session.toggleObject(row.id, error);
     ImGui::Separator();
-    if (ImGui::MenuItem("Zoom To Object") && session.selectObject(row.id, false, error))
-        session.frameSelection(error);
+    if (ImGui::MenuItem("Zoom To Object"))
+        session.frameObject(row.id, error);
     if (ImGui::BeginMenu("Change Layer", session.layerModel().active()))
     {
         const std::vector<GameplayLayer> layers = session.layerModel().layers();

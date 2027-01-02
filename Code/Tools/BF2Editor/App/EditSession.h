@@ -320,6 +320,7 @@ public:
     bool redo(std::string& error);
     void clearHistory(const std::string& reason);
     bool frameSelection(std::string& error);
+    bool frameObject(unsigned id, std::string& error);      // the selection stays as it is
     bool setGizmoMode(int mode, std::string& error);
     bool setGizmoSpace(int space, std::string& error);
     bool setLayerHidden(int layer, bool hidden, std::string& error);
