@@ -266,12 +266,18 @@ void ClassicLayout::renderMenu()
             set(name, on ? 0 : 1);
     };
     // One of several, "Off" first.
-    const auto choice = [&](const char* label, const char* name, const char* const* values, int count, int current) {
+    const auto choice = [&](const char* label, const char* name, const char* const* values, int count, int current,
+                            const char* area = 0, bool areaOn = false) {
         if (!submenu(label))
             return;
         for (int i = 0; i < count; ++i)
             if (item(values[i], "", current == i, s != 0))
                 set(name, i);
+        if (area)
+        {
+            ImGui::Separator();
+            overlay("Area", area, areaOn);
+        }
         ImGui::EndMenu();
     };
     // A part of the world the renderer draws or leaves out.
@@ -346,7 +352,7 @@ void ClassicLayout::renderMenu()
     static const char* const kSizes[] = { "Off", "Small", "Medium", "Large" };
     choice("Toggle Draw Sound", "soundMarkers", kSizes, 4, o.soundMarkers);
     static const char* const kReaches[] = { "Off", "Selected", "All" };
-    choice("Toggle Draw Min Distance", "soundReach", kReaches, 3, o.soundReach);
+    choice("Toggle Draw Min Distance", "soundReach", kReaches, 3, o.soundReach, "soundReachOnGround", o.soundReachOnGround);
     part("Toggle Draw Water", "terrain.drawWater");
     ImGui::Separator();
     if (submenu("Toggle Draw Stats/Debug Text"))
@@ -420,7 +426,6 @@ void ClassicLayout::renderMenu()
     if (more())
     {
         overlay("Water level", "seaLevel", o.seaLevel);
-        overlay("Sounds' reach on the ground", "soundReachOnGround", o.soundReachOnGround);
         ImGui::EndMenu();
     }
     ImGui::EndMenu();
