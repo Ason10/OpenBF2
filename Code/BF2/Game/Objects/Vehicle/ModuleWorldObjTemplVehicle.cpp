@@ -87,6 +87,28 @@ struct VehicleTemplateConsoleAccess
             activeForce()->startDelay = value;
     }
 
+    // Engine heat and engine sound: direct stores.
+    static float get_heatIncrement(EngineTemplate* value) { return value->m_heatIncrement; }
+    static void set_heatIncrement(float input)
+    {
+        static_cast<EngineTemplate*>(getActiveTemplate(CID_EngineTemplate))->m_heatIncrement = input;
+    }
+    static float get_coolingFactor(EngineTemplate* value) { return value->m_coolingFactor; }
+    static void set_coolingFactor(float input)
+    {
+        static_cast<EngineTemplate*>(getActiveTemplate(CID_EngineTemplate))->m_coolingFactor = input;
+    }
+    static bool get_newStyleAudio(EngineTemplate* value) { return value->m_engineSound.m_byte00 != 0; }
+    static void set_newStyleAudio(bool input)
+    {
+        static_cast<EngineTemplate*>(getActiveTemplate(CID_EngineTemplate))->m_engineSound.m_byte00 = input;
+    }
+    static bool get_transformationRelativeRoot(EngineTemplate* value) { return value->m_engineSound.m_byte01 != 0; }
+    static void set_transformationRelativeRoot(bool input)
+    {
+        static_cast<EngineTemplate*>(getActiveTemplate(CID_EngineTemplate))->m_engineSound.m_byte01 = input;
+    }
+
     // Aircraft console properties.
     static float get_noPropellerEffectAtSpeed(EngineTemplate* value) { return value->m_noPropellerEffectAtSpeed; }
     static void set_noPropellerEffectAtSpeed(float input)
@@ -455,6 +477,21 @@ BF2_CONSOLE_PROPERTY(maxAngleOfAttack, float, activeEngine(), setMaxAngleOfAttac
 BF2_CONSOLE_PROPERTY_FN(noPropellerEffectAtSpeed, float, activeEngine() != 0,
                         VehicleTemplateConsoleAccess::get_noPropellerEffectAtSpeed(activeEngine()),
                         VehicleTemplateConsoleAccess::set_noPropellerEffectAtSpeed, kObjTemplVehicleConsoleTag)
+
+// Engine heat, and the two switches of the engine sound
+// (0x577D7A, 0x577E97, 0x579E4E, 0x579F62 in the mod's PRBF2.exe).
+BF2_CONSOLE_PROPERTY_FN(heatIncrement, float, activeEngine() != 0,
+                        VehicleTemplateConsoleAccess::get_heatIncrement(activeEngine()),
+                        VehicleTemplateConsoleAccess::set_heatIncrement, kObjTemplVehicleConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(coolingFactor, float, activeEngine() != 0,
+                        VehicleTemplateConsoleAccess::get_coolingFactor(activeEngine()),
+                        VehicleTemplateConsoleAccess::set_coolingFactor, kObjTemplVehicleConsoleTag)
+BF2_CONSOLE_PROPERTY_FN_NAMED("audio.newStyleAudio", bool, activeEngine() != 0,
+                        VehicleTemplateConsoleAccess::get_newStyleAudio(activeEngine()),
+                        VehicleTemplateConsoleAccess::set_newStyleAudio, kObjTemplVehicleConsoleTag)
+BF2_CONSOLE_PROPERTY_FN_NAMED("audio.transformationRelativeRoot", bool, activeEngine() != 0,
+                        VehicleTemplateConsoleAccess::get_transformationRelativeRoot(activeEngine()),
+                        VehicleTemplateConsoleAccess::set_transformationRelativeRoot, kObjTemplVehicleConsoleTag)
 
 BF2_CONSOLE_PROPERTY_FN(attackSpeed, float, activeEngine() != 0,
                         VehicleTemplateConsoleAccess::get_attackSpeed(activeEngine()),

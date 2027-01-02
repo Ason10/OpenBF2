@@ -225,7 +225,8 @@ protected:
     // element type is named by mapMaterial's instantiated std::pair/std::vector helper symbols.
     /* 216 */ std::vector<std::pair<std::string, unsigned int> > m_materialVector;
 
-    // animated UVs
+public:
+    // animated UVs: the console reads and writes these fields directly.
     /* 228 */ bool         m_animatedUVTranslation;
     /* 229 */ char         _padE5[3];
     /* 232 */ Math::Vec2   m_animatedUVTranslationSpeed; // 232,236
@@ -244,6 +245,7 @@ protected:
     /* 284 */ std::string  m_rotateAsAnimatedUVObject;   // console type: std::string
     /* 288 */ bool         m_rotateAsAnimatedUVReverse;
     /* 289 */ char         _pad121[3];
+protected:
 
     // resources
     /* 292 */ std::string  m_geometry;

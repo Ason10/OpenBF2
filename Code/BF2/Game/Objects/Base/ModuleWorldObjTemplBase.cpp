@@ -744,6 +744,27 @@ BF2_CONSOLE_FIELD(regulateYaw,                 Vec2,      activeRotBundle(), m_r
 BF2_CONSOLE_FIELD(regulatePitch,               Vec2,      activeRotBundle(), m_regulatePitch,               kObjTemplBaseConsoleTag)
 BF2_CONSOLE_FIELD(regulateRoll,                Vec2,      activeRotBundle(), m_regulateRoll,                kObjTemplBaseConsoleTag)
 
+// Moving textures of tracks and wheels, and parts that turn with one: direct field access, in shipped order
+// (0x553496..0x55446F in the mod's PRBF2.exe). animatedUVRotation is registered as an int over its bool.
+namespace {
+void objTemplAnimatedUVRotationSet(int value) { activeSimple()->m_animatedUVRotation = value != 0; }
+} // namespace
+BF2_CONSOLE_FIELD(animatedUVTranslation,         bool,        activeSimple(), m_animatedUVTranslation,         kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVTranslationSpeed,    Vec2,        activeSimple(), m_animatedUVTranslationSpeed,    kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVTranslationSize,     Vec2,        activeSimple(), m_animatedUVTranslationSize,     kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVTranslationMax,      Vec2,        activeSimple(), m_animatedUVTranslationMax,      kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVTranslationIndex,    int,         activeSimple(), m_animatedUVTranslationIndex,    kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVTranslationReverse,  bool,        activeSimple(), m_animatedUVTranslationReverse,  kObjTemplBaseConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(animatedUVRotation, int, activeSimple() != 0,
+                        static_cast<int>(activeSimple()->m_animatedUVRotation), objTemplAnimatedUVRotationSet, kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVRotationIndex,       int,         activeSimple(), m_animatedUVRotationIndex,       kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVRotationScale,       Vec2,        activeSimple(), m_animatedUVRotationScale,       kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVRotationRadius,      float,       activeSimple(), m_animatedUVRotationRadius,      kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(animatedUVRotationReverse,     bool,        activeSimple(), m_animatedUVRotationReverse,     kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(rotateAsAnimatedUV,            bool,        activeSimple(), m_rotateAsAnimatedUV,            kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(rotateAsAnimatedUVObject,      std::string, activeSimple(), m_rotateAsAnimatedUVObject,      kObjTemplBaseConsoleTag)
+BF2_CONSOLE_FIELD(rotateAsAnimatedUVReverse,     bool,        activeSimple(), m_rotateAsAnimatedUVReverse,     kObjTemplBaseConsoleTag)
+
 // LightSource console bindings: category COCLight (18), 35 rows in shipped order.
 // Class-gated executors re-read the active template; geometry accesses the raw string field.
 // Preserve scale's reversed get/set slots and getConeAngle1 returning coneAngle2.
