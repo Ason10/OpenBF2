@@ -88,9 +88,9 @@ struct NewGameplayKind
     const char* stem;
 };
 const NewGameplayKind kNewGameplayKinds[] = {
-    { "ObjectSpawner", "Object spawner", "spawner" },
-    { "SpawnPoint", "Spawn point", "spawnpoint" },
-    { "ControlPoint", "Control point", "controlpoint" },
+    { "ObjectSpawner", "Object spawner", 0 },                   // the first three: EditSession::suggestedGameplayName
+    { "SpawnPoint", "Spawn point", 0 },
+    { "ControlPoint", "Control point", 0 },
     { "Trigger", "Trigger", "trigger" },                        // AmbientObjects.con, like the next
     { "AmbientEffectArea", "Effect area", "effectarea" },
     { "Triggerable", "Triggerable", "Triggerable" },            // Triggerables.con
@@ -277,6 +277,14 @@ void SessionPanels::draw(EditSession& session)
     }
 }
 
+std::string SessionPanels::suggestedFor(const EditSession& session) const
+{
+    const NewGameplayKind& kind = kNewGameplayKinds[m_newGameplayKind];
+    if (static_cast<size_t>(m_newGameplayKind) < kFirstAmbientKind)
+        return session.suggestedGameplayName(kind.kind, m_newGameplayPoint, m_vehicle.vehicle());
+    return suggestedName(kind.stem);
+}
+
 void SessionPanels::drawNewGameplay(EditSession& session)
 {
     if (m_openNewGameplay)
@@ -284,6 +292,11 @@ void SessionPanels::drawNewGameplay(EditSession& session)
         ImGui::OpenPopup("New gameplay object");
         m_openNewGameplay = false;
         m_vehicle.open(session, true, true);
+        if (m_newGameplayAt.empty())
+            session.pointAtViewCentre(m_newGameplayPoint);
+        m_newGameplayVehicle.clear();
+        m_newGameplaySuggested = suggestedFor(session);
+        std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s", m_newGameplaySuggested.c_str());
     }
     if (m_newGameplayKind < 0 || !ImGui::BeginPopupModal("New gameplay object", 0, ImGuiWindowFlags_AlwaysAutoResize))
         return;
@@ -299,6 +312,7 @@ void SessionPanels::drawNewGameplay(EditSession& session)
                         : static_cast<size_t>(m_newGameplayKind) >= kFirstAmbientKind ? "AmbientObjects.con" : "the gameplay layer");
     if (ImGui::IsWindowAppearing())
         ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(420.0f);
     bool create = ImGui::InputText("Name", m_newGameplayName, sizeof(m_newGameplayName),
                                    ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::TextDisabled("the name of the template and of the object; it must be new");
@@ -318,6 +332,15 @@ void SessionPanels::drawNewGameplay(EditSession& session)
     {
         ImGui::SeparatorText("Vehicle (it can be chosen later)");
         create = m_vehicle.draw() || create;
+        // The name follows the vehicle until another one is typed.
+        if (m_vehicle.vehicle() != m_newGameplayVehicle)
+        {
+            const std::string suggested = suggestedFor(session);
+            if (m_newGameplaySuggested == m_newGameplayName)
+                std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s", suggested.c_str());
+            m_newGameplaySuggested = suggested;
+            m_newGameplayVehicle = m_vehicle.vehicle();
+        }
     }
     if (!m_newGameplayError.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s", m_newGameplayError.c_str());
@@ -588,7 +611,8 @@ void SessionPanels::askNewGameplay(const char* kind, const std::string& resource
         if (at)
             std::snprintf(point, sizeof(point), "%.3f/%.3f/%.3f", at[0], at[1], at[2]);
         m_newGameplayAt = point;
-        std::snprintf(m_newGameplayName, sizeof(m_newGameplayName), "%s", suggestedName(kNewGameplayKinds[i].stem).c_str());
+        if (at)
+            std::copy(at, at + 3, m_newGameplayPoint);
         // An effect: the Resources panel's selected template, which the dialog lets be changed.
         std::snprintf(m_newGameplayEffect, sizeof(m_newGameplayEffect), "%s", resourceTemplate.c_str());
     }

@@ -123,6 +123,60 @@ const LevelEditorDefs& EditSession::levelEditorLists() const
     return levelEditorDefs(m_document ? modOf(m_document->levelDirectory()) : std::string());
 }
 
+using dice::hfe::world::objectTemplateManager;
+
+std::string EditSession::suggestedGameplayName(const std::string& kind, const float at[3], const std::string& vehicle) const
+{
+    std::string stem;
+    size_t file = 0;
+    const std::vector<LevelObjectRow> flags = controlPoints();
+    const int layer = m_document && m_document->gameplayFile(file) ? newObjectLayer(file) : 1;
+    int number = 1;
+    if (kind == "ControlPoint")
+    {
+        // What the names of the layer's other control points begin with, up to the last "_" they share.
+        for (size_t i = 0; i < flags.size(); ++i)
+        {
+            if (!layersMeet(layer, flags[i].layer))
+                continue;
+            if (stem.empty())
+                stem = flags[i].name;
+            size_t same = 0;
+            while (same < stem.size() && same < flags[i].name.size() && stem[same] == flags[i].name[same])
+                ++same;
+            stem.resize(same);
+            if (stem.empty())
+                break;
+        }
+        const size_t end = stem.rfind('_');
+        stem = end == std::string::npos || end == 0 ? "controlpoint" : stem.substr(0, end);
+    }
+    else
+    {
+        const bool spawner = kind == "ObjectSpawner";
+        const LevelObjectRow* const flag = nearestOwner(flags, at, layer);
+        stem = spawner ? "spawner" : "spawnpoint";
+        if (flag)
+        {
+            stem = flag->name;
+            const size_t mark = lowerText(stem).find("_cp_");
+            if (mark != std::string::npos)
+                stem.replace(mark, 4, spawner ? "_OS_" : "_SP_");
+            if (!spawner)
+                for (const LevelObjectRow& point : levelObjectsOf("SpawnPoint", "setcontrolpointid"))
+                    number += point.id == flag->id && layersMeet(point.layer, flag->layer) ? 1 : 0;
+            else
+                stem += "_" + (vehicle.empty() ? std::string("spawner") : vehicle);
+            // The first spawner of a vehicle needs no number.
+            if (spawner && !vehicle.empty() && !objectTemplateManager->getTemplate(stem))
+                return stem;
+        }
+    }
+    while (objectTemplateManager->getTemplate(stem + "_" + std::to_string(number)))
+        ++number;
+    return stem + "_" + std::to_string(number);
+}
+
 bool EditSession::hostTool(const std::string& action, const std::string& argument, std::string& result)
 {
     using namespace dice::hfe::world;

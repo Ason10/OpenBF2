@@ -595,6 +595,9 @@ public:
                        std::string& result);
     // Gives the selected spawn points and object spawners to the control point of this template. One undoable edit.
     bool reassignSpawners(const std::string& controlPoint, std::string& result);
+    // A free name for a new "SpawnPoint", "ObjectSpawner" (of `vehicle`, which may be empty) or "ControlPoint" at a
+    // place, made from the nearest control point's as the retail editor does; a control point's from its neighbours'.
+    std::string suggestedGameplayName(const std::string& kind, const float at[3], const std::string& vehicle) const;
     // Supply lines and control-point groups: "supplyGroups" (the
     // level's), "groupControlPoints" / "ungroupControlPoints" (the selected ones), "connectSupply" <team supply
     // group>, "disconnectSupply" <group>, and the history's replays "applyGroup" <template id> and "applySupply"

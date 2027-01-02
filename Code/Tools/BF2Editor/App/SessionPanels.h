@@ -92,6 +92,8 @@ private:
     // The "New gameplay object" dialog: a name for the new spawner, spawn point or control point, made
     // under the middle of the view.
     void drawNewGameplay(EditSession& session);
+    // The name the dialog fills in for its kind, place and vehicle.
+    std::string suggestedFor(const EditSession& session) const;
     void drawVehicle(EditSession& session);
     // Field edits in the Selection panel: 0 none, 1 position, 2 rotation.
     void finishFieldEdit(EditSession& session);
@@ -140,7 +142,10 @@ private:
     int                      m_newGameplayKind;     // index into the dialog's kinds; -1 when closed
     bool                     m_openNewGameplay;     // open the dialog this frame
     char                     m_newGameplayName[128];
+    std::string              m_newGameplaySuggested;    // the name the dialog filled in
+    std::string              m_newGameplayVehicle;      // the vehicle that name was made for
     std::string              m_newGameplayAt;       // "x/y/z"; empty for the middle of the view
+    float                    m_newGameplayPoint[3] = { 0.0f, 0.0f, 0.0f };     // the same place, or that of the middle
     std::string              m_renameAsked;         // askRename: the template's name while its dialog is open
     bool                     m_openRename = false;
     char                     m_renameTo[128] = "";
