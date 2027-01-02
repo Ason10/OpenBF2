@@ -197,6 +197,9 @@ inline bool compile(const void* source, unsigned int size, const char* const* de
     using ::renddx9abi::d3dxSlot;
     using ::renddx9abi::D3dxReleaseFn;
 
+    // D3DXFX_LARGEADDRESSAWARE is for the made effect only: the compiler refuses it.
+    flags &= ~0x20000ul;
+
     // The version the editor's renderer is linked to. With any other one nothing is cached.
     const HMODULE d3dx = ::GetModuleHandleA("d3dx9_43.dll");
     const CreateCompilerFn createCompiler =
