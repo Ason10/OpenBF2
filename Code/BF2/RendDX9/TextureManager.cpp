@@ -1589,6 +1589,19 @@ bool textureManagerCopyRenderTarget(EngineTexture* source, EngineTexture* destin
 }
 
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace {
+std::string g_failedSave;
+} // namespace
+
+std::string textureManagerTakeFailedSave()
+{
+    std::string path;
+    path.swap(g_failedSave);
+    return path;
+}
+#endif
+
 // Saves texture to name + ".dds" through the host write-path mapping.
 // Requires a valid wrapper and returns true only for D3D_OK.
 
@@ -1599,7 +1612,12 @@ bool textureManagerSaveTexture(EngineTexture* texture, const vc71::string& name)
     ::renddx9abi::engineFilePrepareWrite(path);                              // FileManager +0x18 (3, 2, 0), release
     vc71::string writePath;
     ::renddx9abi::engineFileGetWritePath(path, writePath);                   // FileManager +0xA4
-    return D3DXSaveTextureToFileA(writePath.c_str(), 4u, texture->baseTexture, 0) == 0;
+    const bool saved = D3DXSaveTextureToFileA(writePath.c_str(), 4u, texture->baseTexture, 0) == 0;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    if (!saved && g_failedSave.empty())
+        g_failedSave = path.c_str();
+#endif
+    return saved;
 }
 
 // The four reads the Texture constructor makes (Texture.cpp).

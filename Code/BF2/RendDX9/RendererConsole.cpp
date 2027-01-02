@@ -33,6 +33,9 @@ const char* textureManagerGetFileSuffix();
 void textureManagerSetFileSuffix(const char* suffix);
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
 void textureManagerRefreshFileSuffix();
+// [CHOSEN, not recovered] The first texture that could not be saved since the last call, "" for none: 1.50 drops the
+// answer of most saves.
+std::string textureManagerTakeFailedSave();
 #endif
 
 // BF2Render.cpp - Renderer::makeTopWorldScreen (0x1002C5F0) and the two forced-lod
@@ -316,6 +319,8 @@ BF2_CONSOLE_PROPERTY_FN(customTextureSuffix, std::string, g_textureManager != 0,
 // The original editor's line that shows a set chosen after the level was loaded.
 BF2_CONSOLE_METHOD_0_ACTIVE(updateCustomTextures, textureManagerRefreshFileSuffix, g_textureManager != 0,
                             kRendererConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(takeFailedSave, textureManagerTakeFailedSave, std::string, g_textureManager != 0,
+                                kRendererConsoleTag)
 #endif
 
 } // anonymous namespace

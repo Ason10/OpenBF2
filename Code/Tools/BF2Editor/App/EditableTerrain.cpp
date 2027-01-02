@@ -1425,8 +1425,10 @@ bool EditableTerrain::saveMaps(RoadNetwork& roads, std::vector<std::pair<std::st
     const std::string key = "Editor_LevelSavePath";
     const std::string previous = settings->stringGet(key, std::string());
     settings->stringSet(key, m_staging);
+    runConsoleLine("texturemanager.takeFailedSave");
     m_editable->save(levelPath.substr(0, levelPath.size() - 1), 2);
     m_editable->saveEditedColorMaps();
+    const std::string failed = runConsoleLine("texturemanager.takeFailedSave").output;
     settings->stringSet(key, previous);
 
     // The save above gave every square the material of its strongest layer, or of the road on it, as the retail one does.
@@ -1441,6 +1443,13 @@ bool EditableTerrain::saveMaps(RoadNetwork& roads, std::vector<std::pair<std::st
             return false;
         }
         setGroundMaterials(heightmap, held);
+    }
+    if (!failed.empty())
+    {
+        files.clear();
+        m_savedMaterials.clear();
+        error = failed + " could not be written to the staging folder " + m_staging;
+        return false;
     }
 
     // Every staged file under the level's Editor folders. A colormap the renderer loaded with a skipped mip level
