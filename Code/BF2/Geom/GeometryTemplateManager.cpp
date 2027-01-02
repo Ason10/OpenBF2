@@ -17,8 +17,11 @@
 #if BF2_PLUGIN_ABI_NATIVE
 #include "../IO/Console/Console.h"          // getConsoleWorkingPath: typed (RW-266)
 #endif
+#include "BundledMeshTemplate.h"
 #include "MeshTemplate.h"
+#include "StaticMeshTemplate.h"
 
+#include <cstring>
 #include <new>
 
 #if BF2_PLUGIN_ABI_NATIVE
@@ -799,6 +802,94 @@ void setLightmapSizeAll(int geom, int lod, int size)
 BF2_CONSOLE_METHOD_3_STATIC_ACTIVE(setLightmapSizeAll, setLightmapSizeAll,
                                    activeGeometryTemplate() != 0, int, int, int,
                                    kGeometryTemplateConsoleTag)
+
+// The active template when it is of one mesh kind, else null; a line for another kind is an unknown one.
+IGeometryTemplate* activeTemplateOfClass(unsigned int classId)
+{
+    IGeometryTemplate* const value = activeGeometryTemplate();
+    return value && value->getClassId() == classId ? value : 0;
+}
+
+BundledMeshTemplate* activeBundledTemplate()                            // 0x100B1A49
+{
+    return static_cast<BundledMeshTemplate*>(activeTemplateOfClass(0x870CA651u));
+}
+
+StaticMeshTemplate* activeStaticTemplate()                              // 0x100B1A6C
+{
+    return static_cast<StaticMeshTemplate*>(activeTemplateOfClass(0x870CA653u));
+}
+
+MeshTemplate* activeMeshTemplate()                                      // 0x100B1A8F: bundled, static or skinned
+{
+    IGeometryTemplate* value = activeTemplateOfClass(0x870CA651u);
+    if (!value)
+        value = activeTemplateOfClass(0x870CA653u);
+    if (!value)
+        value = activeTemplateOfClass(0x870CA652u);
+    return static_cast<MeshTemplate*>(value);
+}
+
+void setSubGeometryLodDistance(int geom, int lod, float distance)
+{
+    activeGeometryTemplate()->setLodDistance(geom, lod, distance);
+}
+
+void setMaterialParallaxHeightScale(int geom, int lod, int material, float scale)
+{
+    activeGeometryTemplate()->setMaterialValue(geom, lod, static_cast<unsigned char>(material), scale);
+}
+
+// The slot takes the float's bits.
+void setMaterialReflectionScale(int geom, int lod, int material, float scale)
+{
+    int bits;
+    std::memcpy(&bits, &scale, sizeof(bits));
+    activeBundledTemplate()->slot_0x40(geom, lod, material, bits);
+}
+
+void setSpecularStaticGloss(int geom, int lod, int material, float gloss)
+{
+    activeBundledTemplate()->setSpecularStaticGloss(geom, lod, static_cast<unsigned char>(material), gloss);
+}
+
+void setMaxSkip3pLods(unsigned int lods) { activeMeshTemplate()->setMaxSkip3pLods(static_cast<int>(lods)); }
+void setMaxSkipWreckLods(unsigned int lods) { activeMeshTemplate()->setMaxSkipWreckLods(static_cast<int>(lods)); }
+void setUseRadiusForShadowDepth(bool value) { activeGeometryTemplate()->slot_0x90(value); }
+void setUseRadiusForShadowSpatial(bool value) { activeGeometryTemplate()->slot_0x98(value); }
+
+BF2_CONSOLE_METHOD_3_STATIC_ACTIVE(setSubGeometryLodDistance, setSubGeometryLodDistance,
+                                   activeGeometryTemplate() != 0, int, int, float,
+                                   kGeometryTemplateConsoleTag)
+BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(setMaterialParallaxHeightScale, setMaterialParallaxHeightScale,
+                                   activeGeometryTemplate() != 0, int, int, int, float,
+                                   kGeometryTemplateConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(maxSkip3pLods, unsigned int, activeMeshTemplate() != 0,
+                        static_cast<unsigned int>(activeMeshTemplate()->getMaxSkip3pLods()), setMaxSkip3pLods,
+                        kGeometryTemplateConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(maxSkipWreckLods, unsigned int, activeMeshTemplate() != 0,
+                        static_cast<unsigned int>(activeMeshTemplate()->getMaxSkipWreckLods()), setMaxSkipWreckLods,
+                        kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(shadowDetailLevel, int, activeStaticTemplate(), m_dword2B4, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(meshDetailLevel, int, activeStaticTemplate(), m_dword2B8, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(glowing, bool, activeStaticTemplate(), m_byte2A5, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(noLighting, bool, activeStaticTemplate(), m_byte2B0, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(glowFadeOutDistStart, float, activeStaticTemplate(), m_float2A8, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(glowFadeOutDistEnd, float, activeStaticTemplate(), m_float2AC, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(ignoreLeafLighting, bool, activeStaticTemplate(), m_keepVegetationNormals, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_FIELD(nrOfAnimatedUVMatrix, int, activeBundledTemplate(), m_dword10C, kGeometryTemplateConsoleTag)
+BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(setMaterialReflectionScale, setMaterialReflectionScale,
+                                   activeBundledTemplate() != 0, int, int, int, float,
+                                   kGeometryTemplateConsoleTag)
+BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(setSpecularStaticGloss, setSpecularStaticGloss,
+                                   activeBundledTemplate() != 0, int, int, int, float,
+                                   kGeometryTemplateConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(useRadiusForShadowDepth, bool, activeGeometryTemplate() != 0,
+                        activeGeometryTemplate()->slot_0x94(), setUseRadiusForShadowDepth,
+                        kGeometryTemplateConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(useRadiusForShadowSpatial, bool, activeGeometryTemplate() != 0,
+                        activeGeometryTemplate()->slot_0x9C(), setUseRadiusForShadowSpatial,
+                        kGeometryTemplateConsoleTag)
 
 BF2_CONSOLE_PROPERTY_FN(lightmapOverride, bool, activeGeometryTemplate() != 0,
                         getLightmapOverride(), setLightmapOverride,
