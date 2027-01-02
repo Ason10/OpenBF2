@@ -648,6 +648,13 @@ std::vector<TerrainEditing::Sector> TerrainEditing::sectors() const
     return out;
 }
 
+bool TerrainEditing::sectorAt(float worldX, float worldZ, int& x, int& z) const
+{
+    IHeightmapCluster* c = cluster();
+    IHeightmap* tile = c ? c->getHeightmapInWorldCoords(worldX, worldZ) : 0;
+    return tile && c->getSectorOfHeightmap(tile, x, z);
+}
+
 bool TerrainEditing::setSectorModified(int x, int z, bool modified, std::string& error)
 {
     IHeightmapCluster* c = cluster();

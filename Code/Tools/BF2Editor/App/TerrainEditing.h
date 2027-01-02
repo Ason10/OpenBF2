@@ -163,6 +163,8 @@ public:
         int  bits;          // 8 or 16
     };
     std::vector<Sector> sectors() const;
+    // The sector of the tile at a world position; false when none is there.
+    bool sectorAt(float worldX, float worldZ, int& x, int& z) const;
     bool setSectorModified(int x, int z, bool modified, std::string& error);
     // HeightmapClusterEditable::importSurroundingRawHeightMap: one 8-bit raw of (3s-2)^2 bytes (s = a
     // surrounding tile's width) copied into the eight surrounding tiles. Checked here first: the engine

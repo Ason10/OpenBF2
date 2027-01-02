@@ -250,6 +250,10 @@ public:
     // The terrain under window pixel (x, y), objects looked through (the retail plugin's cursor: a pick
     // of the terrain alone); false when the ray meets no ground.
     bool terrainUnderPixel(float x, float y, float out[3], bool surroundings = false) const;
+    // The terrain sector a terrain tool's cursor was over last.
+    void notePointerGround(const float at[3]) { m_terrain.sectorAt(at[0], at[2], m_pointerSectorX, m_pointerSectorZ); }
+    int pointerSectorX() const { return m_pointerSectorX; }
+    int pointerSectorZ() const { return m_pointerSectorZ; }
     LevelDocument* document() const { return m_document; }
     // One line for the close prompt: what is unsaved.
     std::string unsavedSummary();
@@ -1647,6 +1651,8 @@ private:
     // its history scripts carry (EditorTerrain.applyChange <id> before|after).
     TerrainEditing                m_terrain;
     TerrainBrushSettings          m_terrainBrush;
+    int                           m_pointerSectorX = 0;
+    int                           m_pointerSectorZ = 0;
     bool                          m_viewDrag = false;           // ViewportTools is dragging something
     bool                          m_strokeRests = false;        // the stroke met a surrounding tile that is not active
     bool                          m_tileAsked = false;          // and the panels have not asked about it yet

@@ -743,12 +743,15 @@ void ClassicLayout::drawStatusBar(const ShellStatus& status)
             ImGui::SameLine();
         }
     }
-    if (ImGui::BeginTable("status", 10, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
+    const bool terrain = m_module == Module::Terrain;
+    if (ImGui::BeginTable("status", terrain ? 11 : 10, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
     {
         ImGui::TableSetupColumn("hint", ImGuiTableColumnFlags_WidthStretch);
         const float widths[] = { 70.0f, 160.0f, 80.0f, 90.0f, 200.0f, 80.0f, 90.0f, 130.0f, 120.0f };
         for (size_t i = 0; i < sizeof(widths) / sizeof(widths[0]); ++i)
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, widths[i]);
+        if (terrain)
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 110.0f);
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(m_hint.c_str());
         ImGui::TableNextColumn();
@@ -774,6 +777,14 @@ void ClassicLayout::drawStatusBar(const ShellStatus& status)
         ImGui::TableNextColumn();
         const float width = m_shell.viewWidth(), height = m_shell.viewHeight();
         ImGui::Text("%.0f:%.0f (%.3f)", height, width, width > 0.0f ? height / width : 0.0f);
+        if (terrain)
+        {
+            ImGui::TableNextColumn();
+            // The sector's row and column from one, then the sector as its files name it.
+            if (s)
+                ImGui::Text("Sector: %d %d (%d, %d)", s->pointerSectorZ() + 1, s->pointerSectorX() + 1, s->pointerSectorX(),
+                            s->pointerSectorZ());
+        }
         ImGui::EndTable();
     }
     ImGui::End();

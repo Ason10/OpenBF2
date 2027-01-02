@@ -2562,6 +2562,7 @@ void ViewportTools::drawTerrainBrush(EditSession& session, const float viewProje
                       "no terrain under the cursor");
         return;
     }
+    session.notePointerGround(at);
     const TerrainBrushSettings& brush = session.terrainBrush();
     int centreX = 0, centreZ = 0;
     float radius = 0.0f;
@@ -2830,6 +2831,7 @@ void ViewportTools::drawUndergrowthCursor(EditSession& session, const float view
                       "no terrain under the cursor");
         return;
     }
+    session.notePointerGround(at);
     const UndergrowthMap* map = session.undergrowthMap();
     const float scale = session.undergrowthScale();
     const float radius = session.undergrowthRadius();
