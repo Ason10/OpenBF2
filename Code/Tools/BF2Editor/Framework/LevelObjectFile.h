@@ -253,6 +253,7 @@ private:
     std::vector<Record>      m_records;
     size_t                   m_preloadBegin;    // the block's `if` line; npos when there is none
     size_t                   m_preloadEnd;      // its `endIf` line
+    size_t                   m_preloadAdd;      // the line new ones go before
     std::vector<std::string> m_extraPreload;
     Style                    m_style;
 

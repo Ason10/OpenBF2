@@ -238,6 +238,7 @@ LevelObjectFile::LevelObjectFile()
     , m_crlf(true)
     , m_preloadBegin(npos)
     , m_preloadEnd(npos)
+    , m_preloadAdd(npos)
 {
     m_settingLine[0] = m_settingLine[1] = m_settingLine[2] = npos;
 }
@@ -338,7 +339,7 @@ void LevelObjectFile::parse(const std::string& text)
     m_records.clear();
     m_extraPreload.clear();
     m_lineOverride.clear();
-    m_preloadBegin = m_preloadEnd = npos;
+    m_preloadBegin = m_preloadEnd = m_preloadAdd = npos;
     m_style = Style();
     bool positionStyleSeen = false;
     bool rotationStyleSeen = false;
@@ -375,6 +376,7 @@ void LevelObjectFile::parse(const std::string& text)
     {
         if (!startsEditorBlock(m_lines[i].text))
             continue;
+        size_t twice = npos;                                // the line that lets a file run twice again, when it is the last
         for (size_t j = i + 1; j < m_lines.size(); ++j)
         {
             const std::string body = lowered(trimmed(m_lines[j].text));
@@ -382,8 +384,13 @@ void LevelObjectFile::parse(const std::string& text)
             {
                 m_preloadBegin = i;
                 m_preloadEnd = j;
+                m_preloadAdd = twice == npos ? j : twice;
                 break;
             }
+            if (body == "console.allowmultiplefileload 1")
+                twice = j;
+            else if (!body.empty())
+                twice = npos;
             if (!body.empty() && body.compare(0, 4, "run ") != 0 && body.compare(0, 8, "console.") != 0
                 && body.compare(0, 3, "rem") != 0)
                 break;                                      // not a plain preload block
@@ -1388,7 +1395,7 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
             ++i;
             continue;
         }
-        if (i == m_preloadEnd)
+        if (i == m_preloadAdd)
             for (size_t k = 0; k < m_extraPreload.size(); ++k)
                 appendLine(out, m_extraPreload[k], m_lines[i].crlf);
         std::map<size_t, size_t>::const_iterator found = startsAt.find(i);

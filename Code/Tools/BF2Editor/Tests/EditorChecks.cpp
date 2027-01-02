@@ -681,6 +681,10 @@ void checkLevelObjectFile()
     withPreload.replace(withPreload.find("endIf"), 0, "run /objects/b.con\r\n");
     CHECK(fresh2.render() == withPreload);
     fresh2.setExtraPreload(std::vector<std::string>());
+    LevelObjectFile once;
+    once.parse("if v_arg1 == BF2Editor\r\nrun /a.con\r\nconsole.allowMultipleFileLoad 1\r\nendIf\r\n");
+    once.setExtraPreload(std::vector<std::string>(1, "run /b.con"));
+    CHECK(once.render() == "if v_arg1 == BF2Editor\r\nrun /a.con\r\nrun /b.con\r\nconsole.allowMultipleFileLoad 1\r\nendIf\r\n");
     CHECK(fresh2.render() == text && !fresh2.hasChanges());
     LevelObjectFile noBlock;
     noBlock.parse("if v_arg1 == BF2Editor\nObject.create x\nendIf\n");
