@@ -86,10 +86,12 @@ private:
     const bool m_changed;
 };
 
-bool writtenSince(const std::string& path, const FILETIME& time)
+unsigned long long writeTime(const std::string& path)
 {
     WIN32_FILE_ATTRIBUTE_DATA info;
-    return GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &info) && CompareFileTime(&info.ftLastWriteTime, &time) >= 0;
+    if (!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &info))
+        return 0;
+    return static_cast<unsigned long long>(info.ftLastWriteTime.dwHighDateTime) << 32 | info.ftLastWriteTime.dwLowDateTime;
 }
 
 bool fileThere(const std::string& path)
@@ -712,8 +714,15 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
     }
     const std::string folder = levelPath + "/Lightmaps/Objects";
     const std::string staged = root + "/" + folder + "/";
-    FILETIME before;
-    GetSystemTimeAsFileTime(&before);
+    std::vector<std::string> names;
+    listFolderFiles(root + "/" + folder, std::string(), names);
+    std::map<std::string, unsigned long long> before;
+    for (size_t i = 0; i < names.size(); ++i)
+        before[names[i]] = writeTime(staged + names[i]);
+    const auto tracedNow = [&](const std::string& name) {
+        const std::map<std::string, unsigned long long>::const_iterator old = before.find(name);
+        return old == before.end() || old->second != writeTime(staged + name);
+    };
     const DWORD start = GetTickCount();
     int traced = 0;
     std::string atlas;
@@ -752,10 +761,9 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
         }
     }
     // The atlas the game reads, packed from every lightmap in the folder.
-    std::vector<std::string> names;
+    names.clear();
     listFolderFiles(root + "/" + folder, std::string(), names);
-    if (progress && progress->stopped()
-        && std::none_of(names.begin(), names.end(), [&](const std::string& name) { return writtenSince(staged + name, before); }))
+    if (progress && progress->stopped() && std::none_of(names.begin(), names.end(), tracedNow))
     {
         result = "no object was finished, the level keeps its object lightmaps";
         return true;
@@ -784,7 +792,7 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
             pages += low.size() > 4 && low.compare(low.size() - 4, 4, ".dds") == 0 ? 1 : 0;
             continue;
         }
-        if (writtenSince(path, before))
+        if (tracedNow(names[i]))
         {
             files.push_back(std::make_pair(path, "Editor/Lightmaps/Objects/" + names[i]));
             ++lightmaps;
