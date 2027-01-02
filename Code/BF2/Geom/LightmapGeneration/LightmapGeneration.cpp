@@ -27,6 +27,7 @@
 #include "../../RendMisc/IRenderView.h"
 #include "../../RendMisc/IRenderer.h"
 #include "../../../RendDX9Abi/BfMemory.h"
+#include "../../../RendDX9Abi/EngineFile.h"
 #include "../../../RendDX9Abi/Frontier.h"
 #include "../../../RendDX9Abi/PluginAbi.h"
 #include "../../../RendDX9Abi/PluginEntry.h"
@@ -1836,6 +1837,43 @@ bool LightmapGeneration::traceObjectRecord(OccluderRecord* record, int objectInd
     return true;
 }
 
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+namespace {
+
+// Whether a trace makes a lightmap for the mesh: it is no road or vegetation, and a lod has a samples file (the names of
+// StaticMesh's createLightSampler). Leaves geom 0, lod 0 current, as traceObjectRecord does.
+bool makesLightmap(void* geometry)
+{
+    IGeometryTemplate* const tmpl = geometryGetTemplate(geometry);
+    if (tmpl->getClassId() != kStaticMeshTemplateClassId)
+        return true;
+    const StaticMeshTemplate* const mesh = static_cast<const StaticMeshTemplate*>(tmpl);
+    if (mesh->m_isRoad || mesh->m_isVegetation)
+        return false;
+    vc71::string path(tmpl->getPath());
+    path += "/Meshes/";
+    path += tmpl->getName();
+    bool found = false;
+    for (int geom = geometryGetGeomCount(geometry) - 1; geom >= 0; --geom)
+    {
+        geometrySetGeom(geometry, geom);
+        for (int lod = geometryGetLodCount(geometry) - 1; lod >= 0; --lod)
+        {
+            geometrySetLod(geometry, lod);
+            char suffix[32] = ".samples";
+            if (geom || lod)
+                std::snprintf(suffix, sizeof(suffix), ".samp_%d%d", geom, lod);
+            vc71::string file(path);
+            file += suffix;
+            found = found || renddx9abi::engineFileExists(file);
+        }
+    }
+    return found;
+}
+
+} // anonymous namespace
+#endif
+
 // The registered objects are copied, the ones without a sampleable geometry removed,
 // and the rest traced in key order with their index and the remaining count; a callback abort
 // stops after the current object. Always true.
@@ -1845,6 +1883,9 @@ bool LightmapGeneration::traceAllObjects()
     std::map<unsigned int, world::IObject*> objects;
     copyRegisteredObjects(objects);
     OccluderRecord record;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    std::map<const void*, bool> lightmapped;        // by geometry template
+#endif
     for (std::map<unsigned int, world::IObject*>::iterator it = objects.begin(); it != objects.end(); )
     {
         if (!fillObjectRecord(it->second, &record))
@@ -1873,6 +1914,17 @@ bool LightmapGeneration::traceAllObjects()
             it = objects.erase(it);
             continue;
         }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        // [CHOSEN, not recovered] 1.50 counted the objects it makes no lightmap for as finished ones.
+        const void* const tmpl = geometryGetTemplate(record.geometry);
+        if (!lightmapped.count(tmpl))
+            lightmapped[tmpl] = makesLightmap(record.geometry);
+        if (!lightmapped[tmpl])
+        {
+            it = objects.erase(it);
+            continue;
+        }
+#endif
         ++it;
     }
     g_traceObjectIndex = 0;
