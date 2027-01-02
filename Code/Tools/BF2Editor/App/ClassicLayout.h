@@ -226,6 +226,10 @@ private:
     void showLayers(EditSession& session);      // those the two filters let through; hides the others
     void terrainSections(EditSession& session);
     void textureSection(EditSession& session);
+    static const char* const kTargaFilter;
+    static const char* const kDdsFilter;
+    // Asks for a file and runs the command with it.
+    void runOnPicked(const char* filter, const std::string& command);
     void importButton(const char* label, const std::string& command, float width);
     void undergrowthSection(EditSession& session);
     void overgrowthSection(EditSession& session);
@@ -293,9 +297,6 @@ private:
     bool m_showToolbar = true;
     bool m_showStatusBar = true;
 };
-
-// A disabled button for something the original had and this editor cannot do yet.
-void unavailableButton(const char* label, float width);
 
 } // namespace bf2editor
 

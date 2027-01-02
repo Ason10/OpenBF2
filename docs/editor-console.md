@@ -395,6 +395,8 @@ EditorTerrain.brush mode paint | brush paints <detail|color|both> | brush layer 
 EditorTerrain.lowDetailTexture <dds file>   (the texture drawn over the distant ground: shown at once, and
               saved with the level as its lowdetailtexture.dds. Undoable, applyLowDetailTexture <number> is
               the replay)
+terrain.generateLowDetailmaps   (the distant ground drawn from the detail maps as they are now, unmerged strokes
+              included; the view only)
 EditorTerrain.importDetailLayers <base|4|5|6> <file|-> | importColorMap <file|->
               (one TGA picture of the whole primary terrain, north at the top, square, with sides the
               terrain's patch count divides; 24- or 32-bit, or 8-bit grey. Blue, green and red hold the

@@ -269,14 +269,6 @@ std::string plainReason(const std::string& answer)
 
 } // namespace
 
-void unavailableButton(const char* label, float width)
-{
-    ImGui::BeginDisabled();
-    ImGui::Button(label, ImVec2(width, 0.0f));
-    ImGui::EndDisabled();
-    unavailableTooltip();
-}
-
 ClassicLayout::ClassicLayout(EditorShell& shell)
     : m_shell(shell)
 {
@@ -1944,6 +1936,16 @@ void ClassicLayout::overgrowthSection(EditSession& session)
     ImGui::EndDisabled();
 }
 
+const char* const ClassicLayout::kTargaFilter = "Targa (*.tga)\0*.tga\0";
+const char* const ClassicLayout::kDdsFilter = "DDS textures (*.dds)\0*.dds\0";
+
+void ClassicLayout::runOnPicked(const char* filter, const std::string& command)
+{
+    char path[MAX_PATH] = "";
+    if (pickFile(filter, path, sizeof(path)))
+        run(command + "\"" + path + "\"", "terrain");
+}
+
 // The original's import buttons: a click takes the picture in the map's folder, a right-click asks for a picture. The
 // original copied the chosen picture into the map's folder first; this one is read where it is [CHOSEN].
 void ClassicLayout::importButton(const char* label, const std::string& command, float width)
@@ -1951,9 +1953,8 @@ void ClassicLayout::importButton(const char* label, const std::string& command, 
     if (ImGui::Button(label, ImVec2(width, 0.0f)))
         run(command + "-", "terrain");
     ImGui::SetItemTooltip("Imports the picture in the map's folder. Right-click to choose another picture.");
-    char path[MAX_PATH] = "";
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && pickFile("Targa (*.tga)\0*.tga\0", path, sizeof(path)))
-        run(command + "\"" + path + "\"", "terrain");
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+        runOnPicked(kTargaFilter, command);
 }
 
 void ClassicLayout::textureSection(EditSession& session)
@@ -2038,13 +2039,14 @@ void ClassicLayout::textureSection(EditSession& session)
     importButton("ColorMap", "EditorTerrain.importColorMap ", -1.0f);
     ImGui::EndDisabled();
     caption("Low Detail Texture");
-    char path[MAX_PATH] = "";
     ImGui::BeginDisabled(!editable.active());
-    if (fullButton("Set Low Detail Texture") && pickFile("DDS textures (*.dds)\0*.dds\0", path, sizeof(path)))
-        run(std::string("EditorTerrain.lowDetailTexture \"") + path + "\"", "terrain");
-    ImGui::EndDisabled();
+    if (fullButton("Set Low Detail Texture"))
+        runOnPicked(kDdsFilter, "EditorTerrain.lowDetailTexture ");
     ImGui::SetItemTooltip("The texture drawn over the distant ground; saved with the map.");
-    unavailableButton("Generate Low Detailmap", -1.0f);
+    if (fullButton("Generate Low Detailmap"))
+        run("terrain.generateLowDetailmaps", "terrain");
+    ImGui::SetItemTooltip("Shows the distant ground as it is painted now. A save makes its files in any case.");
+    ImGui::EndDisabled();
 }
 
 void ClassicLayout::drawOutput()

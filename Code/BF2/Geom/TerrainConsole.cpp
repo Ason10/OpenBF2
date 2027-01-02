@@ -135,6 +135,15 @@ std::string consoleStrongestDetailLayers(int row)
     return layers;
 }
 
+// generateLowDetailmaps - the retail editor's command: every patch's low-detail map made again from its detail maps, in the
+// view only. 1.50 binds none.
+void consoleGenerateLowDetailmaps()
+{
+    if (TerrainEditable* const te = static_cast<TerrainEditable*>(
+            static_cast<ITerrainEditable*>(terrain()->queryInterface(kIID_ITerrainEditable))))
+        te->reloadLowDetailMaps();
+}
+
 // drawWater - the retail editor's bool property for the terrain's water gate, on by default. 1.50 binds none.
 bool getDrawWater() { return terrain()->m_flag35A != 0; }
 void setDrawWater(bool on) { terrain()->m_flag35A = on ? 1 : 0; }
@@ -160,6 +169,7 @@ BF2_CONSOLE_METHOD_1_RET_ACTIVE(renderColormap, consoleRenderColormap, bool, ter
 BF2_CONSOLE_METHOD_1_STATIC_ACTIVE(refreshMaterials, consoleRefreshMaterials, terrain() != 0, int, kTerrainConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(strongestDetailLayers, consoleStrongestDetailLayers, std::string, terrain() != 0, int,
                                 kTerrainConsoleTag)
+BF2_CONSOLE_METHOD_0_STATIC_ACTIVE(generateLowDetailmaps, consoleGenerateLowDetailmaps, terrain() != 0, kTerrainConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(drawWater, bool, terrain() != 0, getDrawWater(), setDrawWater, kTerrainConsoleTag)
 #endif
 
