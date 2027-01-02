@@ -806,6 +806,17 @@ void ClassicLayout::drawResources(const std::string& mod)
         ClassicList list;
         list.begin("tree", false);
         drawTree(mod, list);
+        ImGuiStorage* const openRows = ImGui::GetStateStorage();
+        // On a row with a menu of its own, that one is open by now.
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right)
+            && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))
+            ImGui::OpenPopup("tree menu");
+        if (ImGui::BeginPopup("tree menu"))
+        {
+            if (item("Collapse Tree"))
+                openRows->SetAllInt(0);
+            ImGui::EndPopup();
+        }
         list.end();
         if (EditSession* const s = session())
             growthDialog(*s);
