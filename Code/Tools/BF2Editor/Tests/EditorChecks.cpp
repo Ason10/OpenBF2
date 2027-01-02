@@ -678,6 +678,7 @@ void checkLevelObjectFile()
     {
         objects[i].id = 10 + i;
         objects[i].templateName = names[i];
+        objects[i].layer = 1;
         for (int k = 0; k < 3; ++k)
             objects[i].position[k] = positions[i][k];
     }
@@ -687,6 +688,18 @@ void checkLevelObjectFile()
     CHECK(ids.size() == 3 && ids[0] == 10 && ids[1] == 12 && ids[2] == 0);     // gamma is 0.5 m off
     ids = bindRecords(fresh2, objects, 1.0f);
     CHECK(ids[2] == 13);
+
+    // The same spawner at the same place on two layers: the record takes the one of its own layer, whichever comes first.
+    LevelObjectFile layered;
+    layered.parse("Object.create beta\r\nObject.absolutePosition -4.5/5.25/6.125\r\nObject.layer 2\r\n");
+    objects[1] = objects[2];
+    objects[1].id = 11;
+    for (int i = 1; i <= 2; ++i)
+    {
+        objects[i].layer = 2;
+        objects[3 - i].layer = 3;
+        CHECK(bindRecords(layered, objects, 0.01f).at(0) == static_cast<unsigned>(10 + i));
+    }
 
     // The editor-only preload block: found, searched without regard to case, extended before endIf.
     CHECK(fresh2.hasPreloadBlock() && fresh2.preloads("RUN /Objects/A.con ") && !fresh2.preloads("run /objects/b.con"));
@@ -3493,6 +3506,16 @@ void checkGameplayMerge()
     const std::string bare = merge.text;
     CHECK(mergeBucket(without, made, bare, merge) && merge.text.find("rem [ObjectSpawnerTemplate: sp_a]") < merge.text.find("rem by hand")
           && merge.text.find("   rem [ObjectSpawner: sp_a]") > merge.text.find("if v_arg1 == host"));
+    // One name on two layers: each game mode's file holds its own, and without the one only its file changes.
+    const std::string spawner = "rem [ObjectSpawnerTemplate: sp_a]\r\nObjectTemplate.create ObjectSpawner sp_a\r\n\r\n";
+    const std::string placed = "   rem [ObjectSpawner: sp_a]\r\n   Object.create sp_a\r\n   Object.layer 3\r\n\r\n";
+    const std::string doubled = replaced(gameplayFile("sp_a", "", 2), "if v_arg1 == host\r\n\r\n", spawner + "if v_arg1 == host\r\n\r\n" + placed);
+    GameplaySet both, one;
+    std::string fault;
+    CHECK(both.parse(doubled, fault) && one.parse(replaced(doubled, replaced(placed, "3", "2"), ""), fault));
+    CHECK(both.render(std::set<int>{ 2 }, false) == gameplayFile("sp_a", "", 2) && both.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
+    CHECK(both.render(std::set<int>(), true) == doubled);
+    CHECK(one.render(std::set<int>{ 2 }, false) == gameplayFile("", "", 2) && one.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
     // An edited object the file lacks is named, and the file stays.
     CHECK(mergeBucket(made, moved, bare, merge) && merge.text == bare && merge.absent.size() == 1 && merge.absent[0] == "sp_a");
     // No certain place: an object that is there twice, another object of the name, an area of other points, an open comment.

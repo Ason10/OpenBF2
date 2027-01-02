@@ -59,6 +59,7 @@ struct GameplayObject
     int                      layer = 1;     // Object.layer / CombatArea.layer
 };
 
+// A name that stands on several layers is one object for each of them.
 class GameplaySet
 {
 public:

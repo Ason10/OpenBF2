@@ -333,13 +333,15 @@ private:
 
 // Binding the records of a loaded file to the engine's objects: for each record in file order, the
 // id of the not yet used object with the same template name (case ignored) nearest the record's
-// loaded position, within `tolerance` metres; 0 when there is none (the load did not keep it - for
+// loaded position, within `tolerance` metres, one on the record's layer first (two layers can hold the same spawner at
+// the same place); 0 when there is none (the load did not keep it - for
 // example a dynamic object the client load removes). Deleted and new records get 0.
 struct SceneObject
 {
     unsigned    id;
     std::string templateName;
     float       position[3];
+    int         layer;
 };
 std::vector<unsigned> bindRecords(const LevelObjectFile& file, const std::vector<SceneObject>& objects,
                                   float tolerance);

@@ -303,17 +303,18 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
         if (i < lines.size())
             ++i;
     };
-    const auto object = [&](GameplaySection section, const std::string& name) {
-        int at = find(section, name);
-        if (at < 0)
-        {
-            GameplayObject o;
-            o.section = section;
-            o.name = name;
-            m_objects.push_back(o);
-            at = static_cast<int>(m_objects.size()) - 1;
-        }
-        return at;
+    // The same name can stand on several layers, with a template block for each: the n-th template and the n-th instance
+    // of a name are one object.
+    const auto object = [&](GameplaySection section, const std::string& name, bool instance) {
+        for (size_t k = 0; k < m_objects.size(); ++k)
+            if (m_objects[k].section == section && _stricmp(m_objects[k].name.c_str(), name.c_str()) == 0
+                && (instance ? m_objects[k].instanceLines : m_objects[k].templateLines).empty())
+                return static_cast<int>(k);
+        GameplayObject o;
+        o.section = section;
+        o.name = name;
+        m_objects.push_back(o);
+        return static_cast<int>(m_objects.size()) - 1;
     };
     const char* const templateKind[3] = { "ObjectSpawnerTemplate", "SpawnPointTemplate", "ControlPointTemplate" };
     const char* const instanceKind[3] = { "ObjectSpawner", "SpawnPoint", "ControlPoint" };
@@ -334,7 +335,7 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
             const std::string name = bannerName(lines[i], templateKind[s]);
             if (name.empty())
                 return fail("a template block without its banner");
-            const int at = object(section, name);
+            const int at = object(section, name, false);
             block(m_objects[static_cast<size_t>(at)].templateLines);
             templateOrder[s].push_back(at);
         }
@@ -346,7 +347,7 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
             const std::string name = bannerName(lines[i], instanceKind[s]);
             if (name.empty())
                 return fail("an instance block without its banner");
-            const int at = object(section, name);
+            const int at = object(section, name, true);
             block(m_objects[static_cast<size_t>(at)].instanceLines);
             instanceOrder[s].push_back(at);
         }
@@ -363,7 +364,7 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
                 const std::string templateName = bannerName(lines[i], templateKind[1]);
                 if (!templateName.empty())
                 {
-                    const int at = object(GameplaySection::SpawnPoint, templateName);
+                    const int at = object(GameplaySection::SpawnPoint, templateName, false);
                     block(m_objects[static_cast<size_t>(at)].templateLines);
                     templateOrder[1].push_back(at);
                     continue;
@@ -371,7 +372,7 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
                 const std::string instanceName = bannerName(lines[i], instanceKind[1]);
                 if (instanceName.empty())
                     return fail("a spawn point block without its banner");
-                const int at = object(GameplaySection::SpawnPoint, instanceName);
+                const int at = object(GameplaySection::SpawnPoint, instanceName, true);
                 block(m_objects[static_cast<size_t>(at)].instanceLines);
                 instanceOrder[1].push_back(at);
             }
@@ -387,13 +388,23 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
         const std::vector<std::string> words = wordsOf(lines[i]);
         if (words.size() < 2 || _stricmp(words[0].c_str(), "CombatArea.create") != 0)
             return fail("a line that is no combat area");
-        const int at = object(GameplaySection::CombatArea, words[1]);
+        const int at = object(GameplaySection::CombatArea, words[1], true);
         block(m_objects[static_cast<size_t>(at)].instanceLines);
         templateOrder[3].push_back(at);
         instanceOrder[3].push_back(at);
     }
     for (size_t k = 0; k < m_objects.size(); ++k)
-        m_objects[k].layer = layerOf(m_objects[k].instanceLines, m_objects[k].section == GameplaySection::CombatArea);
+    {
+        GameplayObject& o = m_objects[k];
+        o.layer = layerOf(o.instanceLines, o.section == GameplaySection::CombatArea);
+        // A further template whose instance is gone goes into no game mode's file.
+        const size_t first = static_cast<size_t>(find(o.section, o.name));
+        if (first == k || !o.instanceLines.empty())
+            continue;
+        o.layer = m_objects[first].layer;
+        std::vector<int>& order = templateOrder[static_cast<int>(o.section)];
+        order.erase(std::remove(order.begin(), order.end(), static_cast<int>(k)), order.end());
+    }
     return true;
 }
 

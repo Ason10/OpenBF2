@@ -2021,6 +2021,7 @@ std::vector<unsigned> bindRecords(const LevelObjectFile& file, const std::vector
             continue;
         size_t best = objects.size();
         float bestDistance = limit;
+        bool bestLayer = false;
         for (size_t c = 0; c < candidates->second.size(); ++c)
         {
             const size_t index = candidates->second[c];
@@ -2032,9 +2033,11 @@ std::vector<unsigned> bindRecords(const LevelObjectFile& file, const std::vector
                 const float d = objects[index].position[k] - p.position[k];
                 distance += d * d;
             }
-            if (distance <= bestDistance)
+            const bool sameLayer = p.hasLayer && objects[index].layer == p.layer;
+            if (distance <= limit && (sameLayer != bestLayer ? sameLayer : distance <= bestDistance))
             {
                 bestDistance = distance;
+                bestLayer = sameLayer;
                 best = index;
             }
         }

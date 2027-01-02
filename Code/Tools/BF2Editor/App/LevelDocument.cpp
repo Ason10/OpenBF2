@@ -636,6 +636,7 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
             entry.position[0] = m.m[12];
             entry.position[1] = m.m[13];
             entry.position[2] = m.m[14];
+            entry.layer = static_cast<int>(object->getLayer());
             scene.push_back(entry);
         }
     }
