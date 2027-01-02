@@ -659,15 +659,17 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
                 file.path.c_str(), static_cast<unsigned>(file.objects.recordCount()), static_cast<unsigned>(bound),
                 static_cast<unsigned>(file.objects.recordCount() - bound));
         // Which templates found no loaded object, most frequent first (the log's explanation of the rest).
-        std::map<std::string, int> unbound;
+        std::map<std::string, int> unbound, missing;
         for (size_t r = 0; r < file.ids.size(); ++r)
         {
             const std::string& name = file.objects.placement(r).templateName;
             if (!file.ids[r])
                 ++unbound[name];
             if (!file.ids[r] && !name.empty() && !file.objects.editorOnly(r))
-                ++m_missingTemplates[name];
+                ++missing[name];
         }
+        for (std::map<std::string, int>::const_iterator it = missing.begin(); it != missing.end(); ++it)
+            m_missingTemplates.push_back({ it->first, file.name, it->second });
         std::vector<std::pair<int, std::string> > ranked;
         for (std::map<std::string, int>::const_iterator it = unbound.begin(); it != unbound.end(); ++it)
             ranked.push_back(std::make_pair(-it->second, it->first));

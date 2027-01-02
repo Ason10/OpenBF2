@@ -61,10 +61,16 @@ public:
         std::vector<PlacedObject> objects;
     };
     const std::vector<ModeFileLeft>& modeFilesLeft() const { return m_modeFilesLeft; }
-    // The templates of the files' records that the level has no object for, with how many records name each; not those of
-    // records only an editor makes, whose scripts may be the original editor's own. Nothing of them shows, and a save keeps
-    // their lines as they are.
-    const std::map<std::string, int>& missingTemplates() const { return m_missingTemplates; }
+    // A template of a file's records that the level has no object for, and how many of the file's records name it.
+    struct MissingTemplate
+    {
+        std::string name;
+        std::string file;       // from the level folder
+        int         records;
+    };
+    // File after file, by name; not those of records only an editor makes, whose scripts may be the original editor's own.
+    // Nothing of them shows, and a save keeps their lines as they are.
+    const std::vector<MissingTemplate>& missingTemplates() const { return m_missingTemplates; }
     // Objects of the shared templates are made in StaticObjects.con only (see above).
     bool takesNewObjects(size_t file) const { return file == 0; }
     // The loaded gameplay layer (GamePlayObjects.con), where gameplay objects are made; false when it is
@@ -232,7 +238,7 @@ private:
     std::vector<File>              m_files;
     size_t                         m_triggerables;      // Triggerables.con, its templates' file right after it; 0 for none
     std::map<unsigned, RecordRef>  m_recordById;
-    std::map<std::string, int>     m_missingTemplates;
+    std::vector<MissingTemplate>   m_missingTemplates;
     std::vector<ModeFileLeft>      m_modeFilesLeft;
     std::map<unsigned, std::string> m_otherFiles;
     std::map<unsigned, Snapshot>   m_snapshot;      // every root object, as it was after the load

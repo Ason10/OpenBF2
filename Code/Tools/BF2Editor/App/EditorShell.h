@@ -107,6 +107,10 @@ public:
     void setLevelViewDistance(bool level) { m_levelViewDistance = level; }
     // Shown over the view until it is answered.
     void warnAboutLevel(const std::string& text, const char* title = "Parts of the level are missing");
+    // The objects the open level places but has no object for (LevelDocument::missingTemplates), in a window of their own.
+    void listMissingObjects() { m_listMissing = true; }
+    // Its "Don't show again for this map" was ticked when it was closed.
+    bool missingObjectsHidden() const { return !m_listMissing && m_hideMissing; }
     // View > Wireframe: the world drawn as lines.
     bool wireframe() const { return m_wireframe; }
     void setWireframe(bool on) { m_wireframe = on; }
@@ -202,6 +206,7 @@ private:
     // File > Pack the level for the game: the mod folder, then EditorLevel.pack.
     void drawPackPopup();
     void drawLevelWarning();
+    void drawMissingObjects();
     // File > Save level as: the new name, then EditorLevel.saveAs.
     void drawSaveAsPopup();
     // File > New level: the retail Create new terrain dialog's values, then EditorLevel.create.
@@ -258,6 +263,8 @@ private:
     bool m_openPack;
     std::string m_levelWarning;
     const char* m_levelWarningTitle = "";
+    bool m_listMissing = false;
+    bool m_hideMissing = false;
     std::string m_packResult;
     bool m_openSaveAs;
     char m_saveAsName[80];

@@ -309,6 +309,7 @@ void EditorShell::draw(const ShellStatus& status)
     if (m_session)
         warnAboutLevel(m_session->takeUnsavableNotice(), "This change is not saved");
     drawLevelWarning();
+    drawMissingObjects();
     drawLightPresetPopup();
     if (m_showLightSetups && m_session)
         drawLightSetups();
@@ -1726,6 +1727,56 @@ void EditorShell::drawLevelWarning()
     if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
     {
         m_levelWarning.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void EditorShell::drawMissingObjects()
+{
+    const char* const title = "Objects that are not in the mod";
+    // One window at a time: a level warning is answered first.
+    if (!m_listMissing || !m_levelWarning.empty() || !m_session || !m_session->document())
+        return;
+    if (!ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f, viewport->Pos.y + viewport->Size.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(title, 0, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const std::vector<LevelDocument::MissingTemplate>& missing = m_session->document()->missingTemplates();
+    const float width = 640.0f;
+    ImGui::PushTextWrapPos(width);
+    ImGui::TextUnformatted("This map places objects that the mod does not have or that could not be loaded, so they are not "
+                           "shown. Saving keeps their lines in the map's files.");
+    ImGui::PopTextWrapPos();
+    const size_t kRows = 12;
+    const float height = ImGui::GetTextLineHeightWithSpacing() * (std::min(missing.size(), kRows) + 1.5f);
+    if (ImGui::BeginTable("missing", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV,
+                          ImVec2(width, height)))
+    {
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetupColumn("Object", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthFixed, 60.0f);
+        ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthFixed, 240.0f);
+        ImGui::TableHeadersRow();
+        for (const LevelDocument::MissingTemplate& kind : missing)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(kind.name.c_str());
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", kind.records);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(kind.file.c_str());
+        }
+        ImGui::EndTable();
+    }
+    ImGui::Checkbox("Don't show again for this map", &m_hideMissing);
+    if (ImGui::Button("OK") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        m_listMissing = false;
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

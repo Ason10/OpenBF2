@@ -73,13 +73,12 @@ std::string savePartNames(unsigned parts)
 }
 
 // What the user is told of the objects that do not show because the engine has not got their template; "" for none.
-std::string missingObjects(const std::map<std::string, int>& templates)
+std::string missingObjects(const std::vector<LevelDocument::MissingTemplate>& templates)
 {
     const size_t kNamed = 10;
-    size_t at = 0;
     std::string names;
-    for (std::map<std::string, int>::const_iterator t = templates.begin(); t != templates.end() && at < kNamed; ++t, ++at)
-        names += (at ? ", " : "") + t->first + " (" + std::to_string(t->second) + ")";
+    for (size_t i = 0; i < templates.size() && i < kNamed; ++i)
+        names += (i ? ", " : "") + templates[i].name + " (" + std::to_string(templates[i].records) + ")";
     if (templates.empty())
         return std::string();
     if (templates.size() > kNamed)
@@ -670,6 +669,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         if (!m_options.windowHidden)
             shell.warnAboutLevel(text, "Another editor is open");
     }
+    const std::string hideMissingKey = "level." + level.name() + ".hideMissingObjects";
     std::unique_ptr<PlayTest> playTest;     // soldier mode (App/PlayTest.h), once a level is open
     std::unique_ptr<HudEditor> hud;         // the game's HUD and the HUD editor, once the HUD is up
     if (level.isOpen())
@@ -692,10 +692,11 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             announceEditor(document.levelDirectory());
             const std::string missing = missingObjects(document.missingTemplates());
             if (!missing.empty())
+            {
                 logLine(LogLevel::Error, "document: %s", missing.c_str());
-            // A full load without the switch says it in the log alone.
-            if (objectsOnDemand())
-                shell.warnAboutLevel(missing);
+                if (!m_options.windowHidden && !settings.getBool(hideMissingKey, false))
+                    shell.listMissingObjects();
+            }
         }
         else
             logLine(LogLevel::Warning, "document: %s - the level can be edited, but not saved", error.c_str());
@@ -1161,6 +1162,8 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         settings.setFloat("gizmo.moveSnap", tools.moveSnap());
         settings.setFloat("gizmo.rotateSnap", tools.rotateSnap());
         shell.saveSettings(settings);
+        if (shell.missingObjectsHidden())
+            settings.setBool(hideMissingKey, true);
         if (level.isOpen() && shell.options().rememberCamera)
         {
             char where[96];
