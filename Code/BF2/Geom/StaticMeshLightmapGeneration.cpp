@@ -69,7 +69,10 @@ dx9rend::Effect* silhouetteEffect()
 } // anonymous namespace
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+static unsigned int s_failedLightBlockerDraws = 0;
+
 bool canDrawLightBlockers() { return silhouetteEffect() != 0; }
+unsigned int failedLightBlockerDraws() { return s_failedLightBlockerDraws; }
 #endif
 
 
@@ -79,7 +82,12 @@ void StaticMesh::drawSilhouette(void* unused, int legacyArm)
 {
     StaticMeshTemplate* const t = static_cast<StaticMeshTemplate*>(m_template);
     if (!t->m_loaded)                                                     // +0x4C
+    {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+        ++s_failedLightBlockerDraws;
+#endif
         return;
+    }
 
     StaticMeshRenderer* const smr = staticMeshRenderer();
     if (t->m_hasAlphaMaterial || !smr->m_flags60[3])                      // +0x186, +0x63
@@ -136,7 +144,10 @@ void StaticMesh::drawSilhouetteSlow(void* unused, int legacyArm)
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
     dx9rend::Effect* const effect = silhouetteEffect();
     if (!effect)
+    {
+        ++s_failedLightBlockerDraws;
         return;
+    }
 #else
     dx9rend::Effect* const effect = smr->m_shadowEffect;
 #endif
@@ -193,6 +204,10 @@ void StaticMesh::drawSilhouetteSlow(void* unused, int legacyArm)
 
             StaticMeshMaterial* const typed = reinterpret_cast<StaticMeshMaterial*>(material);
             const bool alphaTested = typed->m_alphaMode == 2u;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            if (alphaTested && !shaderMaterial->textures[1])
+                ++s_failedLightBlockerDraws;
+#endif
             if (alphaTested)
             {
                 staticMeshShadowParameter(effect, "AlphaTest")->setBool(1);     // slot +0x1C
@@ -204,7 +219,12 @@ void StaticMesh::drawSilhouetteSlow(void* unused, int legacyArm)
             {
                 dx9rend::effectSetTechniqueByName(effect, vc71::string("lightmapGeneration"));
             }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            if (!dx9rend::effectBegin(effect))
+                ++s_failedLightBlockerDraws;
+#else
             dx9rend::effectBegin(effect);
+#endif
             dx9rend::effectBeginPass(effect, 0);
             dx9rend::rendererDrawIndexedPrimitive(
                 typed->m_primitiveCount, t->m_primitiveType,

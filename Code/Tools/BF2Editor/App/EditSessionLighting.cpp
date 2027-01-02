@@ -339,6 +339,7 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
         result = "lightmaps NOT generated: " + result;
         return false;
     }
+    const std::string failedBefore = runConsoleLine("lightmapGeneration.failedBlockerDraws").output;
     std::string summary;
     if (terrain && !traceTerrainLightmaps(quality, primary, surrounding, nearest, resume, levelDir, levelPath, summary))
     {
@@ -356,7 +357,11 @@ bool EditSession::generateLightmaps(int quality, const std::string& parts, const
         summary += (summary.empty() ? std::string() : "; ") + objectSummary;
     }
     result = summary + " (written now: not an undoable edit)";
-    logLine(LogLevel::Info, "lighting: %s", result.c_str());
+    const long failed = std::atol(runConsoleLine("lightmapGeneration.failedBlockerDraws").output.c_str())
+                      - std::atol(failedBefore.c_str());
+    if (failed)
+        result += "; SHADOWS MAY BE MISSING: " + std::to_string(failed) + " draws of objects that block light failed";
+    logLine(failed ? LogLevel::Warning : LogLevel::Info, "lighting: %s", result.c_str());
     return true;
 }
 

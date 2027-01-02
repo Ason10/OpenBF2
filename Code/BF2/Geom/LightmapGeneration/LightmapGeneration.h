@@ -349,6 +349,8 @@ void setIncludeWaterDepth(bool value);
 bool getIncludeWaterDepth();
 // Whether a loaded effect can draw the objects that block light; without one a trace would have no shadows.
 bool canDrawLightBlockers();
+// Draws of light blocking objects that failed since the start: an unloaded mesh, a missing texture or effect.
+unsigned int failedLightBlockerDraws();
 #endif
 
 // The singleton the creator makes; the terrain sampler's lightmap writer reads its format.

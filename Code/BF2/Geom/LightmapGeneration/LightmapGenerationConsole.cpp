@@ -121,6 +121,8 @@ BF2_CONSOLE_METHOD_1_STATIC_ACTIVE(blockerOnly, addLightBlockerOnly, generatorEx
                                    kLightmapGenerationConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(canDrawBlockers, canDrawLightBlockers, bool, generatorExists(),
                                 kLightmapGenerationConsoleTag)
+BF2_CONSOLE_METHOD_0_RET_ACTIVE(failedBlockerDraws, failedLightBlockerDraws, uint, generatorExists(),
+                                kLightmapGenerationConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(includeWaterDepth, bool, generatorExists(), getIncludeWaterDepth(),
                         setIncludeWaterDepth, kLightmapGenerationConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(traceTerrain, consoleTraceTerrain, bool, generatorExists(),
