@@ -355,6 +355,11 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         }
         return true;
     }
+    if (action == "addTexture")
+    {
+        const size_t split = argument.find('\n');
+        return addTexture(argument.substr(0, split), argument.substr(split + 1), result);
+    }
     if (action == "saveLists")
     {
         std::string levelDir, levelPath, error;

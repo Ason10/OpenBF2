@@ -272,6 +272,8 @@ set(bf2_editor_app_sources
     "${BF2_EDITOR_ROOT}/App/RoadPanel.h"
     "${BF2_EDITOR_ROOT}/App/StagingFolder.cpp"
     "${BF2_EDITOR_ROOT}/App/StagingFolder.h"
+    "${BF2_EDITOR_ROOT}/App/PictureFile.cpp"
+    "${BF2_EDITOR_ROOT}/App/PictureFile.h"
     "${BF2_EDITOR_ROOT}/App/PropertyPickers.cpp"
     "${BF2_EDITOR_ROOT}/App/PropertyPickers.h"
     "${BF2_EDITOR_ROOT}/App/TexturePalette.cpp"
@@ -467,7 +469,7 @@ set(bf2_editor_link_objects
 )
 # The system imports bf2_client links (the client objects need them).
 set(bf2_editor_system_libs
-    advapi32 comctl32 comdlg32 crypt32 dbghelp dinput8 dsound dxguid gdi32 mfplat mfreadwrite mfuuid ole32 psapi shell32 user32 winmm ws2_32
+    advapi32 comctl32 comdlg32 crypt32 dbghelp dinput8 dsound dxguid gdi32 mfplat mfreadwrite mfuuid ole32 psapi shell32 user32 windowscodecs winmm ws2_32
 )
 
 function(bf2_editor_link_common target)

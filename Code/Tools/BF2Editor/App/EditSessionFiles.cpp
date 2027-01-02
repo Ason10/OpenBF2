@@ -7,12 +7,15 @@
 
 #include "App/EditorLevel.h"
 #include "App/LevelDocument.h"
+#include "App/PictureFile.h"
 #include "Framework/EditorLog.h"
 #include "Framework/LevelCopier.h"
 #include "Framework/LevelPacker.h"
 #include "Framework/ModScaffold.h"
 #include "Framework/NewLevel.h"
 #include "Framework/TerrainRawFile.h"
+
+#include "IO/File/FileManager.h"
 
 #include <windows.h>
 
@@ -267,6 +270,37 @@ bool EditSession::createLevel(const std::string& name, const std::string& terrai
     }
     else
         result += " (+loadLevel " + name + " opens it)";
+    return true;
+}
+
+bool EditSession::addTexture(const std::string& folder, const std::string& file, std::string& result)
+{
+    const std::string mod = modFolder();
+    if (!m_document || mod.empty())
+    {
+        result = "no level is open";
+        return false;
+    }
+    std::string name = file.substr(file.find_last_of("/\\") + 1);
+    name = name.substr(0, name.rfind('.')) + ".dds";
+    if (name.find(' ') != std::string::npos)
+    {
+        result = "'" + name + "' has a space in its name, which the game's scripts cannot hold: rename the picture first";
+        return false;
+    }
+    std::string path = folder;
+    if (!path.empty() && path.back() != '/')
+        path += '/';
+    path += name;
+    if (dice::hfe::io::fileManager->fileExists(path))
+    {
+        result = path + " exists already: give the picture another name";
+        return false;
+    }
+    std::string dds;
+    if (!readAsDds(file, dds, result) || !writeFilesNow("new texture", { std::make_pair(mod + "/" + path, dds) }, result))
+        return false;
+    result = "added " + mod + "/" + path;
     return true;
 }
 

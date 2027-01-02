@@ -161,6 +161,7 @@ EditorCamera.mode <0 free | 1 top-down | 2 orbit | 3 follow the terrain> | setPo
              bookmark <1|2> | bookmarks   (the retail host's two camera position bookmarks)
 
 EditorClipboard.pasteInPlace | EditorCamera.fromSelection | EditorLevel.snapAllToGround | saveLists |
+             addTexture <texture folder> <picture file> |
              levels | open <level> | EditorView.pauseUpdate <0|1> | levelViewDistance <0|1>   (additional host commands:
              the host's commands the catalogue left out)
 

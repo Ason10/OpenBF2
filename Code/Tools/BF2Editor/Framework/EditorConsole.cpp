@@ -1671,6 +1671,7 @@ std::string terrainCompile() { return hostToolAction("terrainCompile", ""); }
 std::string cameraFromSelection() { return hostToolAction("fromSelection", ""); }
 std::string levelSnapAll() { return hostToolAction("snapAll", ""); }
 std::string levelSaveLists() { return hostToolAction("saveLists", ""); }
+std::string levelAddTexture(const std::string& folder, const std::string& file) { return hostToolAction("addTexture", folder + "\n" + file); }
 std::string levelLevels() { return hostToolAction("levels", ""); }
 std::string levelOpen(const std::string& name) { return hostToolAction("open", name); }
 std::string levelResave() { return hostToolAction("resave", ""); }
@@ -3274,6 +3275,7 @@ BF2_CONSOLE_METHOD_0_RET_ACTIVE(description, levelDescription, std::string, g_co
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(setDescription, levelSetDescription, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(snapAllToGround, levelSnapAll, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(saveLists, levelSaveLists, std::string, g_commands != 0, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_2_RET_ACTIVE(addTexture, levelAddTexture, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_0_RET_ACTIVE(levels, levelLevels, std::string, g_commands != 0, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(open, levelOpen, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_1_RET_ACTIVE(pack, levelPack, std::string, g_commands != 0, std::string, kEditorConsoleTag)

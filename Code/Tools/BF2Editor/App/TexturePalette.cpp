@@ -2,7 +2,9 @@
 #include "Framework/EditorConfig.h"
 #include "App/TexturePalette.h"
 
+#include "App/TerrainPanel.h"   // pickFile
 #include "App/TestHarness.h"
+#include "Framework/EditorConsole.h"
 #include "Framework/EditorLog.h"
 
 #include "IO/File/File.h"
@@ -11,6 +13,7 @@
 #include "imgui.h"
 
 #include <d3d9.h>
+#include <windows.h>
 
 #include <algorithm>
 #include <cctype>
@@ -49,6 +52,7 @@ std::map<std::string, Thumb> g_thumbs;              // by engine path
 std::string g_folder;
 std::vector<std::string> g_entries;
 char g_filter[96] = "";
+std::string g_addAnswer;                            // what Add Texture did, shown beside it
 
 std::string lowered(std::string text)
 {
@@ -253,6 +257,7 @@ bool button(const char* id, const std::string& property, const std::string& valu
     {
         listFolder(folderFor(property, value));
         g_filter[0] = 0;
+        g_addAnswer.clear();
         ImGui::OpenPopup("palette");
     }
     ImGui::SetItemTooltip("Pick a texture from %s", folderFor(property, value).c_str());
@@ -262,6 +267,19 @@ bool button(const char* id, const std::string& property, const std::string& valu
         ImGui::Text("%s (%u)", g_folder.c_str(), static_cast<unsigned>(g_entries.size()));
         ImGui::SetNextItemWidth(540.0f);
         ImGui::InputTextWithHint("##filter", "filter by name", g_filter, sizeof(g_filter));
+        char file[MAX_PATH] = "";
+        if (ImGui::Button("Add Texture")
+            && pickFile("Pictures (*.dds;*.tga;*.bmp;*.gif;*.jpg;*.png;*.tif)\0*.dds;*.tga;*.bmp;*.gif;*.jpg;*.png;*.tif\0", file,
+                        sizeof(file)))
+        {
+            const ConsoleLineResult added = runConsoleLine("EditorLevel.addTexture " + g_folder + " \"" + file + "\"");
+            logLine(added.failed ? LogLevel::Warning : LogLevel::Info, "texture palette: %s", added.output.c_str());
+            g_addAnswer = added.output;
+            listFolder(g_folder);
+        }
+        ImGui::SetItemTooltip("Copies a picture into %s of the mod, as a .dds", g_folder.c_str());
+        if (!g_addAnswer.empty())
+            ImGui::TextWrapped("%s", g_addAnswer.c_str());
         const std::string filter = lowered(g_filter);
         if (g_entries.empty())
             ImGui::TextDisabled("no DDS texture in this folder of the mod");

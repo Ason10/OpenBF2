@@ -843,6 +843,8 @@ public:
     // "pasteInPlace", "fromSelection" (the camera from the selected object, a spawn point), "snapAll",
     // "saveLists" (Editor/ObjectList.txt and MaterialList.txt), "levels", "open" <level>.
     bool hostTool(const std::string& action, const std::string& argument, std::string& result);
+    // The picture `file` copied into the mod's texture folder `folder` (engine path), as a DDS.
+    bool addTexture(const std::string& folder, const std::string& file, std::string& result);
     // Phase E: the terrain (App/EditSessionTerrain.cpp).
     bool terrainInfo(std::string& result);
     bool terrainHeight(float x, float z, std::string& result);
