@@ -199,6 +199,7 @@ private:
     void drawEngine(const ShellStatus& status);
     void drawAbout();
     void drawHelpMenu();
+    void drawRecordItem();      // Record the view, or stop it
     void drawRecordPopup();
     void drawCatalogue();
     // Tools > Keyboard shortcuts: every action's key, changed by pressing a new one.

@@ -428,6 +428,12 @@ void ClassicLayout::renderMenu()
     if (more())
     {
         overlay("Water level", "seaLevel", o.seaLevel);
+        ImGui::Separator();
+        if (item("Pause the renderer", "", m_shell.m_renderPaused, s != 0))
+            m_shell.setRenderPaused(!m_shell.m_renderPaused);
+        if (item("Render one frame", "", false, s && m_shell.m_renderPaused))
+            m_shell.m_renderOneFrame = true;
+        m_shell.drawRecordItem();
         ImGui::EndMenu();
     }
     ImGui::EndMenu();

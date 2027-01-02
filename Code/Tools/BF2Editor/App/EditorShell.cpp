@@ -978,26 +978,8 @@ void EditorShell::drawMenu()
         if (ImGui::MenuItem("Measure", 0, measuring, m_session != 0))
             m_session->runCommand(measuring ? "EditorMeasure.tool 0" : "EditorMeasure.tool 1", "measure");
         ImGui::SetItemTooltip("Click the ground to add points; Backspace takes the last off, Enter gives the length.");
-        // Record the view.
         ImGui::Separator();
-        if (!viewRecorder().recording())
-        {
-            if (ImGui::MenuItem("Record the view...", 0, false, m_session != 0))
-            {
-                SYSTEMTIME now;
-                GetLocalTime(&now);
-                std::snprintf(m_recordPath, sizeof(m_recordPath), "BF2Editor_view_%04u%02u%02u_%02u%02u%02u.mp4",
-                              now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
-                m_openRecord = true;
-            }
-        }
-        else
-        {
-            char label[96];
-            std::snprintf(label, sizeof(label), "Stop recording (%u frames)", viewRecorder().frames());
-            if (ImGui::MenuItem(label))
-                m_session->runCommand("EditorView.stopRecording", "record");
-        }
+        drawRecordItem();
         // The retail host's custom commands: a console line and a script each, set in Options.
         ImGui::Separator();
         drawCustomCommandItems();
@@ -1005,6 +987,28 @@ void EditorShell::drawMenu()
     }
     drawHelpMenu();
     ImGui::EndMainMenuBar();
+}
+
+void EditorShell::drawRecordItem()
+{
+    if (!viewRecorder().recording())
+    {
+        if (ImGui::MenuItem("Record the view...", 0, false, m_session != 0))
+        {
+            SYSTEMTIME now;
+            GetLocalTime(&now);
+            std::snprintf(m_recordPath, sizeof(m_recordPath), "BF2Editor_view_%04u%02u%02u_%02u%02u%02u.mp4",
+                          now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+            m_openRecord = true;
+        }
+    }
+    else
+    {
+        char label[96];
+        std::snprintf(label, sizeof(label), "Stop recording (%u frames)", viewRecorder().frames());
+        if (ImGui::MenuItem(label))
+            m_session->runCommand("EditorView.stopRecording", "record");
+    }
 }
 
 void EditorShell::drawRecordPopup()
@@ -1151,7 +1155,7 @@ void EditorShell::setRenderPaused(bool paused)
         return;
     m_renderPaused = paused;
     m_renderOneFrame = false;
-    logLine(LogLevel::Info, "renderer: %s", paused ? "paused (the view keeps its last frame; View > Render one frame "
+    logLine(LogLevel::Info, "renderer: %s", paused ? "paused (the view keeps its last frame; Render one frame "
                                                      "draws one more)"
                                                    : "running");
 }
