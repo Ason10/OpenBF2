@@ -2286,6 +2286,18 @@ bool EditableTerrain::saveOvergrowth(std::vector<std::pair<std::string, std::str
         return false;
     const std::string folder = overgrowthFolder();
     const std::string root = m_staging + "/overgrowth";
+    static const char* const kData[] = { "Overgrowth.con", "Overgrowth.raw", "OvergrowthShadowmap.raw",
+                                         "OvergrowthCollision.con" };
+    // The files of an earlier save would pass for a part that is not written now.
+    for (size_t i = 0; i < sizeof(kData) / sizeof(kData[0]); ++i)
+    {
+        const std::string staged = root + "/" + folder + kData[i];
+        if (fileExists(staged) && !DeleteFileA(staged.c_str()))
+        {
+            result = "could not replace " + staged;
+            return false;
+        }
+    }
     {
         StagingRedirect redirect(root);
         const ConsoleLineResult r = runConsoleLine("Overgrowth.save");
@@ -2302,8 +2314,6 @@ bool EditableTerrain::saveOvergrowth(std::vector<std::pair<std::string, std::str
         return false;
     }
     const std::string inLevel = folder.substr(levelPrefix.size());
-    static const char* const kData[] = { "Overgrowth.con", "Overgrowth.raw", "OvergrowthShadowmap.raw",
-                                         "OvergrowthCollision.con" };
     for (size_t i = 0; i < sizeof(kData) / sizeof(kData[0]); ++i)
     {
         const std::string staged = root + "/" + folder + kData[i];
