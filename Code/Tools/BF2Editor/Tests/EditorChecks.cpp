@@ -3519,6 +3519,9 @@ void checkGameplayMerge()
     // With one template for the two, each game mode's file has it.
     CHECK(one.parse(replaced(doubled, spawner + "if v_arg1", "if v_arg1"), fault) && one.render(std::set<int>{ 2 }, false) == gameplayFile("sp_a", "", 2)
           && one.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
+    // Without any template the second layer's file gets no empty block, which could not be read again.
+    const std::string untemplated = replaced(replaced(doubled, spawner + "if v_arg1", "if v_arg1"), spawner, "");
+    CHECK(one.parse(untemplated, fault) && one.parse(one.render(std::set<int>{ 3 }, false), fault));
     CHECK(one.parse(replaced(doubled, replaced(placed, "3", "2"), ""), fault));
     // Both in one game mode's file, changed by hand: an edit of either is refused, other edits are not.
     std::set<int> layers{ 2, 3 };

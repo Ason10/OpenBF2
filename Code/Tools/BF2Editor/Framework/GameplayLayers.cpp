@@ -402,7 +402,7 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
             continue;
         std::vector<int>& order = templateOrder[static_cast<int>(o.section)];
         // On another layer than the one template of its name: its game modes' files take that template too.
-        if (o.templateLines.empty() && o.layer != m_objects[first].layer)
+        if (o.templateLines.empty() && !m_objects[first].templateLines.empty() && o.layer != m_objects[first].layer)
         {
             o.templateLines = m_objects[first].templateLines;
             order.insert(std::find(order.begin(), order.end(), static_cast<int>(first)), static_cast<int>(k));
