@@ -23,6 +23,7 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <string>
 
@@ -33,6 +34,7 @@ namespace
 {
 
 const char* const kIndent = "      ";        // room for the tick on the left
+const char* const kLevelCommand = "level.";   // a LevelEditor command in the shortcut table, followed by its name
 
 std::string keys(const char* action)
 {
@@ -736,10 +738,8 @@ void ClassicLayout::helpMenu()
     ImGui::EndMenu();
 }
 
-void ClassicLayout::levelEditorMenu()
+std::vector<ClassicLayout::LevelCommand> ClassicLayout::levelCommands()
 {
-    if (!ImGui::BeginMenu("LevelEditor"))
-        return;
     EditSession* const s = session();
     const bool open = s != 0;
     const bool selected = s && !s->selection().empty();
@@ -750,15 +750,14 @@ void ClassicLayout::levelEditorMenu()
     const auto command = [&](const std::string& line) { return [this, line] { run(line, "level editor"); }; };
     const auto panel = [&](const char* name) { return [this, name] { m_shell.setPanelVisible(name, true); }; };
     const bool box = s && s->overlays().hoverBox;
-    // The original's, by name. Without an action: not available yet.
-    const struct { const char* label; bool enabled; std::function<void()> action; std::string keys; } items[] = {
+    return {
         { "AlignObject", selected, command("EditorSelection.align") },
         { "AlignToStamp", selected, command("EditorSelection.alignStamp") },
         { "ApplySpline", !road.empty(), command("EditorRoad.apply " + road) },
         { "CleanLightmapFolder", open, command("EditorLighting.cleanLightmaps 1") },
-        { "ConnectRoad", roadTool, [&] { askRoad(RoadAsk::Connect); } },
+        { "ConnectRoad", roadTool, [=] { askRoad(RoadAsk::Connect); } },
         { "CopyTransformation", selected, command("EditorSelection.copyTransform") },
-        { "CreateRoadTemplate", open && s->roads().isOpen(), [&] { askRoad(RoadAsk::NewTemplate); } },
+        { "CreateRoadTemplate", open && s->roads().isOpen(), [=] { askRoad(RoadAsk::NewTemplate); } },
         { "DefineLevelBrush", open, panel("Bundles and brushes") },
         { "DisconnectRoad", !road.empty(), command("EditorRoad.disconnect") },
         { "GenerateAtlasLightmaps", open, [this] { m_shell.openLightmapAtlas(); } },
@@ -770,14 +769,14 @@ void ClassicLayout::levelEditorMenu()
         { "RePositionObjects", open, command("EditorLevel.repositionObjects") },
         { "RefreshRoads", open, command("EditorRoad.refresh") },
         { "ReloadAllObjects", open, command("EditorLevel.reloadObjects") },
-        { "ReloadMinimap", open, [&] { s->reloadMinimap(); } },
+        { "ReloadMinimap", open, [=] { s->reloadMinimap(); } },
         { "ReloadSelectedObjects", selected, command("EditorSelection.reload") },
-        { "RenameRoad", !road.empty(), [&] { askRoad(RoadAsk::Rename); } },
+        { "RenameRoad", !road.empty(), [=] { askRoad(RoadAsk::Rename); } },
         { "ReplaceObjects", selected && !resource.empty(), command("EditorSelection.replace " + resource) },
         { "ResetAnchor", selected, command("EditorSelection.resetAnchor") },
         { "SaveMaterialList", open, command("EditorLevel.saveLists") },
         { "SaveObjectList", open, command("EditorLevel.saveLists") },
-        { "SelectAllOfType", selected, [&] { selectSameType(*s); } },
+        { "SelectAllOfType", selected, [=] { selectSameType(*s); } },
         { "SetAnchorMoveMode", open, command("EditorGizmo.anchorMode 1") },
         { "SetCameraBeforeSpawn", open, command("EditorLevelSettings.spawnCameraFromView") },
         { "SetNormalMoveMode", open, command("EditorGizmo.anchorMode 0") },
@@ -785,32 +784,51 @@ void ClassicLayout::levelEditorMenu()
         { "SetRotateAroundCenter", open, command("EditorGizmo.pivot 0") },
         { "ShowLevelSettingsDlg", open, panel("Level settings") },
         { "ShowObjectList", open, panel("Objects") },
-        { "SnapAllObjects", open, [&] { m_shell.panels().confirmSnapAll(); } },
+        { "SnapAllObjects", open, [=] { m_shell.panels().confirmSnapAll(); } },
         { "SnapAnchorToBoundingBox", selected && s->anchorMoveMode(), command("EditorSelection.anchorToBox bottom") },
-        { "SnapObjects", selected, [&] { s->runSnapToGround(); } },
+        { "SnapObjects", selected, [=] { s->runSnapToGround(); } },
         { "ToggleCombatArea", open, tool(LevelTool::CombatArea) },
         { "ToggleDrawSelectionBox", open, command(box ? "EditorView.overlay hoverBox 0" : "EditorView.overlay hoverBox 1") },
         { "ToggleMeasure", open, tool(LevelTool::Measure) },
-        { "ToggleMinimap", open, [&] { m_shell.m_showMinimap = !m_shell.m_showMinimap; } },
+        { "ToggleMinimap", open, [=] { m_shell.m_showMinimap = !m_shell.m_showMinimap; } },
         { "ToggleMove", open, tool(LevelTool::Move), levelToolKeys(LevelTool::Move) },
         { "TogglePaint", open, tool(LevelTool::Paint) },
         { "ToggleRoad", open, tool(LevelTool::Road) },
         { "ToggleRotate", open, tool(LevelTool::Rotate), levelToolKeys(LevelTool::Rotate) },
         { "ToggleScale", false, 0 },
         { "ToggleSelect", open, tool(LevelTool::Select) },
-        { "ToggleSpline", open, [&] { s->setSplinesShown(!s->splinesShown()); } },
+        { "ToggleSpline", open, [=] { s->setSplinesShown(!s->splinesShown()); } },
         { "UnGroupObjects", selected, command("EditorSelection.ungroup") },
     };
-    for (size_t i = 0; i < sizeof(items) / sizeof(items[0]); ++i)
+}
+
+void ClassicLayout::levelEditorKeys()
+{
+    for (const ShortcutAction& action : Shortcuts::actions())
     {
-        if (!items[i].action)
-            unavailable(items[i].label);
-        else if (item(items[i].label, items[i].keys, false, items[i].enabled))
-            items[i].action();
+        if (std::strncmp(action.id, kLevelCommand, std::strlen(kLevelCommand)) != 0 || !shortcutPressed(action.id))
+            continue;
+        for (const LevelCommand& command : levelCommands())
+            if (command.enabled && command.action && std::strcmp(command.label, action.label) == 0)
+                command.action();
     }
-    if (s && more())
+}
+
+void ClassicLayout::levelEditorMenu()
+{
+    if (!ImGui::BeginMenu("LevelEditor"))
+        return;
+    for (const LevelCommand& command : levelCommands())
     {
-        m_shell.panels().newGameplayMenu(resource);
+        if (!command.action)
+            unavailable(command.label);
+        else if (item(command.label, command.keys.empty() ? keys((kLevelCommand + std::string(command.label)).c_str()) : command.keys,
+                      false, command.enabled))
+            command.action();
+    }
+    if (session() && more())
+    {
+        m_shell.panels().newGameplayMenu(ResourceBrowser::templateOf(m_shell.resources().selected()));
         ImGui::EndMenu();
     }
     ImGui::EndMenu();

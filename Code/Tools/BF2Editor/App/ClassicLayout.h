@@ -144,6 +144,16 @@ private:
     void toolsMenu();
     void modMenu();
     void levelEditorMenu();
+    // A command of the LevelEditor menu, by its name in the original. Without an action: not available yet.
+    struct LevelCommand
+    {
+        const char*           label;
+        bool                  enabled;
+        std::function<void()> action;
+        std::string           keys;     // "" for the one of the shortcut table
+    };
+    std::vector<LevelCommand> levelCommands();
+    void levelEditorKeys();     // the commands that were given a key
     void terrainEditorMenu();
     void roadMenu(EditSession& session);
     void combatAreaMenu(EditSession& session);

@@ -623,6 +623,8 @@ void ClassicLayout::handleKeys()
             else
                 chooseTerrainTool(static_cast<TerrainTool>(i));
         }
+    if (m_module == Module::Level)
+        levelEditorKeys();
     static const int kTechniques[] = { 2, 0, 1, 3 };    // grid, texture, grid with texture, detail texture
     for (int i = 0; i < 4; ++i)
         if (pressed(ImGuiMod_Ctrl | (ImGuiKey_F1 + i)) && s->editableTerrain().active())
