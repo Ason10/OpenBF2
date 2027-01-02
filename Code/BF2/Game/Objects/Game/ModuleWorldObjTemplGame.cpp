@@ -585,6 +585,18 @@ struct GameTemplateConsoleAccess
     static void setToggleWeapon(bool value) { playerControlObject()->m_toggleWeapon = value; }
     static bool getIsOpenVehicle() { return playerControlObject()->m_isOpenVehicle; }
     static void setIsOpenVehicle(bool value) { playerControlObject()->m_isOpenVehicle = value; }
+    // [PLATFORM] Clamped to [0, 1] with the same split as setPcoSprintLimit (0x52C6D8 in the mod's PRBF2.exe).
+    static float getDamagedAmbientSoundLimit() { return playerControlObject()->m_damagedAmbientSoundLimit; }
+    static void setDamagedAmbientSoundLimit(float value)
+    {
+        PlayerControlObjectTemplate* const pco = playerControlObject();
+#if defined(_WIN32)
+        const float capped = value >= 1.0f ? 1.0f : value;
+        pco->m_damagedAmbientSoundLimit = capped >= 0.0f ? capped : 0.0f;
+#else
+        pco->m_damagedAmbientSoundLimit = value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+#endif
+    }
     static int getCrewKitIndex() { return playerControlObject()->m_crewKitIndex; }
     static void setCrewKitIndex(int value) { playerControlObject()->m_crewKitIndex = value; }
     static float getBoundingRadiusModifierWhenOccupied()
@@ -1023,6 +1035,16 @@ BF2_CONSOLE_PROPERTY_FN(crewKitIndex, int,
                         getActiveTemplate(CID_PlayerControlObjectTemplate) != 0,
                         GameTemplateConsoleAccess::getCrewKitIndex(),
                         GameTemplateConsoleAccess::setCrewKitIndex, kObjTemplGameConsoleTag)
+// Sound heard from the seat, and the first-person rule for effects
+// (0x52C3C4, 0x52C62B, 0x52CBE9 in the mod's PRBF2.exe).
+BF2_CONSOLE_PROPERTY(listenerObstruction, float, GameTemplateConsoleAccess::playerControlObject(),
+                     setListenerObstruction, getListenerObstruction, kObjTemplGameConsoleTag)
+BF2_CONSOLE_PROPERTY_FN(damagedAmbientSoundLimit, float,
+                        getActiveTemplate(CID_PlayerControlObjectTemplate) != 0,
+                        GameTemplateConsoleAccess::getDamagedAmbientSoundLimit(),
+                        GameTemplateConsoleAccess::setDamagedAmbientSoundLimit, kObjTemplGameConsoleTag)
+BF2_CONSOLE_PROPERTY(neverDrawAs1p, bool, GameTemplateConsoleAccess::playerControlObject(),
+                     setNeverDrawAs1p, getNeverDrawAs1p, kObjTemplGameConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(boundingRadiusModifierWhenOccupied, float,
                         getActiveTemplate(CID_PlayerControlObjectTemplate) != 0,
                         GameTemplateConsoleAccess::getBoundingRadiusModifierWhenOccupied(),
