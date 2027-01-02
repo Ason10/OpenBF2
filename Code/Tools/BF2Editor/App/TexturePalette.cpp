@@ -178,7 +178,7 @@ IDirect3DTexture9* loadThumb(const std::string& path)
     {
         rowBytes = uncompressed ? static_cast<unsigned>(width) * 4 : static_cast<unsigned>((width + 3) / 4) * blockBytes;
         blocksHigh = static_cast<unsigned>(uncompressed ? height : (height + 3) / 4);
-        if (smaller <= 1 || std::max(width, height) <= kLargest)
+        if (smaller <= 1 || std::max(width, height) <= kLargest || std::min(width, height) < 8)    // a side of a DXT texture is 4 or more
             break;
         start += static_cast<size_t>(rowBytes) * blocksHigh;
         width = std::max(1, width / 2);
