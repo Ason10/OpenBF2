@@ -23,7 +23,7 @@ struct ObjectPlacement
     std::string templateName;
     float       position[3];
     float       rotation[3];    // yaw / pitch / roll in degrees, as Object.rotation
-    float       positionSecondary[3];   // where a triggerable target's movement ends; no line is added for zeros
+    float       positionSecondary[3];   // where a triggerable target's movement ends; a new one's lines are always written
     float       rotationSecondary[3];
     int         layer;
     bool        hasLayer;

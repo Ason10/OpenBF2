@@ -589,6 +589,13 @@ void checkLevelObjectFile()
     moved.replace(moved.find("621.378/29.1815/-9.97744"), 24, "620.500/29.181/-9.977");
     moved.replace(moved.find("Secondary 0/0/0"), 15, "Secondary 90.0/0.0/0.0");
     CHECK(targets.render() == moved);
+    // A new one has both lines, zeros too: the engine takes 1/1/1 where a line is missing.
+    p = ObjectPlacement();
+    p.templateName = "door";
+    p.named = true;
+    targets.appendRecord(p);
+    CHECK(targets.render().find("Object.absolutePositionSecondary 0.000/0.000/0.000") != std::string::npos
+          && targets.render().find("Object.rotationSecondary 0.0/0.0/0.0") != std::string::npos);
 
     // A switch has one line for each of its targets.
     const std::string gate = "ObjectTemplate.create Triggerable gate\r\nObjectTemplate.events 1\r\n"

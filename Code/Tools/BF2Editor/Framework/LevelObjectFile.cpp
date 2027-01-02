@@ -1113,10 +1113,11 @@ std::string LevelObjectFile::slotText(int slot, const ObjectPlacement& p, bool l
     case SlotPosition:
         return "Object.absolutePosition " + formatPosition(p.position, m_style.positionDecimals);
     case SlotPositionSecondary:
-        return lineExists || !rotationPrintsAsZero(p.positionSecondary, m_style.positionDecimals)
+        // Without the line the engine takes 1/1/1, not zero.
+        return lineExists || p.named || !rotationPrintsAsZero(p.positionSecondary, m_style.positionDecimals)
                    ? "Object.absolutePositionSecondary " + formatPosition(p.positionSecondary, m_style.positionDecimals) : std::string();
     case SlotRotationSecondary:
-        return lineExists || !rotationPrintsAsZero(p.rotationSecondary, m_style.rotationDecimals)
+        return lineExists || p.named || !rotationPrintsAsZero(p.rotationSecondary, m_style.rotationDecimals)
                    ? "Object.rotationSecondary " + formatRotation(p.rotationSecondary, m_style.rotationDecimals) : std::string();
     case SlotRotation:
     {
