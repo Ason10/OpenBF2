@@ -130,6 +130,7 @@ public:
                                   std::string& result, bool standAlone = false) = 0;
     virtual bool createEffectAreaHere(const std::string& name, const std::string& effect, std::string& result) = 0;
     virtual bool setTriggerableTarget(const std::string& name, const std::string& target, bool moved, std::string& result) = 0;
+    virtual bool testTriggerable(const std::string& name, std::string& result) = 0;
     // A switch ("Triggerable") or moving part ("TriggerableTarget") that shows the mesh of an object of the mod.
     virtual bool createTriggerable(const std::string& kind, const std::string& name, const std::string& shown,
                                    const dice::hfe::Vec3& position, std::string& result) = 0;

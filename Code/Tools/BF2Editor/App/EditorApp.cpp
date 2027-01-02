@@ -1078,7 +1078,9 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             // UI draws (and ImGui's own state set does too).
             device->SetRenderState(D3DRS_FILLMODE, shell.wireframe() ? D3DFILL_WIREFRAME : D3DFILL_SOLID);
             renderer->beginFrame();
+            session.showTriggerableTest(dt);
             renderer->renderFrame(frameSeconds, dt);
+            session.hideTriggerableTest();
             if (!overlay.fired() && !reportedNoScene)
             {
                 logLine(LogLevel::Warning, "interactive: renderFrame drew no scene this frame (no UI either)");

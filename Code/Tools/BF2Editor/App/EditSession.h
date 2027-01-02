@@ -543,6 +543,12 @@ public:
                            const dice::hfe::Vec3& position, std::string& result);
     // Whether the switch moves this part, as one undoable edit.
     bool setTriggerableTarget(const std::string& name, const std::string& target, bool moved, std::string& result);
+    // Moves the parts of a switch once, as its use in the game would. They are moved for the picture only: between show
+    // and hide, around the drawing of a frame, so an edit or a save never sees a moved part. [CHOSEN]: two seconds
+    // after the last part arrived the parts stand where they belong again; a second call ends it before.
+    bool testTriggerable(const std::string& name, std::string& result);
+    void showTriggerableTest(float dt);
+    void hideTriggerableTest();
     // The switches whose lines name this moving part.
     std::vector<std::string> switchesOf(const std::string& target) const;
     // A template a level file defines renamed, with its objects (App/EditSessionRename.cpp): the user's
@@ -1434,6 +1440,7 @@ private:
     // (spawners, control points), and no zero rotation for a control point (the stock layers write none).
     static void setGameplayFlags(const std::string& className, ObjectPlacement& placement);
     static void relistTriggerables();
+    void endTriggerableTest();
     // The area may be edited and saved: the gameplay layer is open, the name is one, the area exists
     // (when `mustExist`; `current` is then filled) and its block is one the editor writes.
     bool combatAreaEditable(const std::string& name, bool mustExist, LevelObjectFile::CombatAreaData& current,
@@ -1626,6 +1633,15 @@ private:
     bool                          m_bundleGrouping;
     std::string                   m_armedBundle;
     float                         m_armedBundleYaw;
+    struct TestedPart
+    {
+        unsigned         id;
+        dice::hfe::Mat4  own;       // where it stands
+        dice::hfe::Mat4  shown;     // where the test has it
+    };
+    std::vector<TestedPart> m_testedParts;
+    unsigned                      m_testedSwitch;     // 0 for none
+    float                         m_testHold;         // seconds left at the end of the movement
     std::string                   m_activeBrush;
     LibraryRandom                 m_random;
     bool                          m_brushTool;

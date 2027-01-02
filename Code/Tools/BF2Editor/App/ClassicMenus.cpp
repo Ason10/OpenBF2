@@ -923,6 +923,8 @@ void ClassicLayout::triggerableEntries(EditSession& session)
         }
         ImGui::EndMenu();
     }
+    if (item("Test Triggerable"))
+        run("EditorGameplay.testTriggerable " + name, "triggerables");
     ImGui::Separator();
 }
 

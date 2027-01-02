@@ -823,6 +823,12 @@ std::string gameplayTriggerableTarget(const std::string& name, const std::string
     return g_commands->setTriggerableTarget(name, target, moved, result) ? result : outcome(false, result);
 }
 
+std::string gameplayTestTriggerable(const std::string& name)
+{
+    std::string result;
+    return g_commands->testTriggerable(name, result) ? result : outcome(false, result);
+}
+
 std::string gameplayCreateTriggerableTarget(const std::string& name, const std::string& shown, const dice::hfe::Vec3& position)
 {
     std::string result;
@@ -3188,6 +3194,7 @@ BF2_CONSOLE_METHOD_2_RET_ACTIVE(createHere, gameplayCreateHere, std::string, g_c
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(createEffectArea, gameplayCreateEffectArea, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(createStandAloneEffectArea, gameplayCreateStandAloneEffectArea, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_2_RET_ACTIVE(createEffectAreaHere, gameplayCreateEffectAreaHere, std::string, g_commands != 0, std::string, std::string, kEditorConsoleTag)
+BF2_CONSOLE_METHOD_1_RET_ACTIVE(testTriggerable, gameplayTestTriggerable, std::string, g_commands != 0, std::string, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(triggerableTarget, gameplayTriggerableTarget, std::string, g_commands != 0, std::string, std::string, bool, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(createTriggerable, gameplayCreateTriggerable, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)
 BF2_CONSOLE_METHOD_3_RET_ACTIVE(createTriggerableTarget, gameplayCreateTriggerableTarget, std::string, g_commands != 0, std::string, std::string, Vec3, kEditorConsoleTag)

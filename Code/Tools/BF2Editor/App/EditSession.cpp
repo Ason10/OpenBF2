@@ -267,6 +267,8 @@ EditSession::EditSession(EditorLevel& level, FreeCamera& camera)
     , m_brushStroke(false)
     , m_brushStrokeErase(false)
     , m_haveLastStamp(false)
+    , m_testedSwitch(0)
+    , m_testHold(0.0f)
     , m_strokeSkipped(0)
     , m_alignStamp(0)
     , m_rotateAroundAnchor(false)
@@ -2248,6 +2250,116 @@ void EditSession::relistTriggerables()
         else if (classId == dice::hfe::world::CID_TriggerableTargetTemplate)
             manager->addTriggerableTarget(static_cast<dice::hfe::world::TriggerableTarget*>(root.second));
     }
+}
+
+bool EditSession::testTriggerable(const std::string& name, std::string& result)
+{
+    IObject* const running = m_testedSwitch ? object(m_testedSwitch) : 0;
+    const bool again = running && running->getTemplate() && _stricmp(running->getTemplate()->getName().c_str(), name.c_str()) == 0;
+    endTriggerableTest();
+    if (again)
+    {
+        result = "the test of " + name + " stopped";
+        return true;
+    }
+    if (!dice::hfe::world::objectManager || !dice::hfe::world::triggerableManager)
+    {
+        result = "no level is open";
+        return false;
+    }
+    unsigned tested = 0;
+    for (const std::pair<const unsigned int, IObject*>& root : dice::hfe::world::objectManager->getAllObjectsFromGrid())
+    {
+        if (!root.second || !root.second->getTemplate())
+            continue;
+        const unsigned classId = root.second->getTemplate()->getClassID();
+        const std::string templateName = root.second->getTemplate()->getName();
+        if (classId == dice::hfe::world::CID_TriggerableTemplate && _stricmp(templateName.c_str(), name.c_str()) == 0)
+            tested = root.first;
+        if (classId != dice::hfe::world::CID_TriggerableTargetTemplate)
+            continue;
+        for (const std::string& user : switchesOf(templateName))
+            if (_stricmp(user.c_str(), name.c_str()) == 0)
+            {
+                const Mat4& stands = root.second->getAbsoluteTransformation();
+                m_testedParts.push_back(TestedPart{ root.first, stands, stands });
+                break;
+            }
+    }
+    if (!tested || m_testedParts.empty())
+    {
+        result = !tested ? "'" + name + "' is no switch of the level" : name + " moves no part that is in the level";
+        m_testedParts.clear();
+        return false;
+    }
+    relistTriggerables();
+    m_testedSwitch = tested;
+    m_testHold = 2.0f;
+    static_cast<dice::hfe::world::Triggerable*>(object(tested))->resetTriggerTargets();
+    result = name + " moves " + std::to_string(m_testedParts.size()) + (m_testedParts.size() == 1 ? " part" : " parts");
+    return true;
+}
+
+void EditSession::showTriggerableTest(float dt)
+{
+    if (!m_testedSwitch)
+        return;
+    IObject* const tested = object(m_testedSwitch);
+    if (!tested || !tested->getTemplate() || tested->getTemplate()->getClassID() != dice::hfe::world::CID_TriggerableTemplate)
+    {
+        m_testedSwitch = 0;             // deleted, or another level
+        m_testedParts.clear();
+        return;
+    }
+    for (TestedPart& part : m_testedParts)
+        if (IObject* const o = object(part.id))
+        {
+            part.own = o->getAbsoluteTransformation();
+            o->setAbsoluteTransformation(part.shown);
+        }
+    dice::hfe::world::Triggerable* const moved = static_cast<dice::hfe::world::Triggerable*>(tested);
+    if (m_testHold < 2.0f || moved->handleTrigger(dt))
+        m_testHold -= dt;
+    for (TestedPart& part : m_testedParts)
+        if (IObject* const o = object(part.id))
+            part.shown = o->getAbsoluteTransformation();
+}
+
+void EditSession::hideTriggerableTest()
+{
+    if (!m_testedSwitch)
+        return;
+    for (const TestedPart& part : m_testedParts)
+        if (IObject* const o = object(part.id))
+            o->setAbsoluteTransformation(part.own);
+    if (m_testHold <= 0.0f)
+        endTriggerableTest();
+}
+
+void EditSession::endTriggerableTest()
+{
+    // The engine's own reset of the parts, whose places it takes through angles: the exact ones go back after it.
+    std::vector<std::pair<dice::hfe::Vec3, dice::hfe::Vec3>> ends;
+    for (TestedPart& part : m_testedParts)
+        if (IObject* const o = object(part.id))
+        {
+            part.own = o->getAbsoluteTransformation();
+            ends.push_back(std::make_pair(o->getAbsolutePositionSecondary(), o->getRotationSecondary()));
+        }
+    IObject* const tested = m_testedSwitch ? object(m_testedSwitch) : 0;
+    if (tested && tested->getTemplate() && tested->getTemplate()->getClassID() == dice::hfe::world::CID_TriggerableTemplate)
+        static_cast<dice::hfe::world::Triggerable*>(tested)->refresh();
+    size_t next = 0;
+    for (const TestedPart& part : m_testedParts)
+        if (IObject* const o = object(part.id))
+        {
+            o->setAbsoluteTransformation(part.own);
+            o->setAbsolutePositionSecondary(ends[next].first);
+            o->setRotationSecondary(ends[next].second);
+            ++next;
+        }
+    m_testedSwitch = 0;
+    m_testedParts.clear();
 }
 
 bool EditSession::deleteSelection(std::string& result)
