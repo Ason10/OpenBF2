@@ -1819,8 +1819,11 @@ void SessionPanels::refreshObjects()
         row.classId = it->second && it->second->getTemplate() ? it->second->getTemplate()->getClassID() : 0;
         row.className = row.classId ? EditSession::className(row.classId) : std::string("-");
         row.layer = it->second ? static_cast<int>(it->second->getLayer()) : 0;
+        for (int k = 0; k < 3; ++k)
+            row.position[k] = it->second ? it->second->getAbsoluteTransformation().m[12 + k] : 0.0f;
         m_rows.push_back(row);
     }
+    sortRows();
     m_placed.clear();
     std::map<std::pair<int, std::string>, size_t> places;
     for (size_t i = 0; i < m_rows.size(); ++i)
@@ -1833,6 +1836,27 @@ void SessionPanels::refreshObjects()
             templates.push_back(std::make_pair(m_rows[i].name, std::vector<size_t>()));
         templates[place.first->second].second.push_back(i);
     }
+}
+
+void SessionPanels::sortRows()
+{
+    m_order.resize(m_rows.size());
+    for (size_t i = 0; i < m_order.size(); ++i)
+        m_order[i] = i;
+    if (m_sortColumn < 0)
+        return;
+    const auto before = [this](const ObjectRow& a, const ObjectRow& b) {
+        switch (m_sortColumn)
+        {
+        case 0:  return a.lowered < b.lowered;
+        case 1:  return a.className < b.className;
+        case 2:  return a.layer < b.layer;
+        default: return std::lexicographical_compare(a.position, a.position + 3, b.position, b.position + 3);
+        }
+    };
+    std::stable_sort(m_order.begin(), m_order.end(), [&](size_t a, size_t b) {
+        return m_sortDown ? before(m_rows[b], m_rows[a]) : before(m_rows[a], m_rows[b]);
+    });
 }
 
 void SessionPanels::objectItem(EditSession& session, const ObjectRow& row)
@@ -2067,34 +2091,58 @@ void SessionPanels::drawObjects(EditSession& session, const std::string& resourc
         ImGui::EndCombo();
     }
 
+    ImGui::SetNextItemWidth(-1.0f);
+    if (ImGui::BeginCombo("##layer", m_layerFilter == 0 ? "All Layers" : session.layerName(m_layerFilter).c_str()))
+    {
+        if (ImGui::Selectable("All Layers", m_layerFilter == 0))
+            m_layerFilter = 0;
+        for (const EditSession::LayerRow& layer : session.layerRows())
+        {
+            const std::string label = session.layerName(layer.layer) + " (" + std::to_string(layer.objects) + ")";
+            if (ImGui::Selectable((label + "##" + std::to_string(layer.layer)).c_str(), m_layerFilter == layer.layer))
+                m_layerFilter = layer.layer;
+        }
+        ImGui::EndCombo();
+    }
+
     ImGui::Checkbox("Static Only", &m_staticOnly);
     ImGui::SameLine();
     const std::string filter = lowered(m_filter);
-    std::vector<int> shown;
+    std::vector<size_t> shown;
     shown.reserve(m_rows.size());
-    for (size_t i = 0; i < m_rows.size(); ++i)
+    for (size_t i : m_order)
         if ((filter.empty() || m_rows[i].lowered.find(filter) != std::string::npos)
             && (m_classFilter == 0 || m_rows[i].classId == m_classFilter)
+            && (m_layerFilter == 0 || m_rows[i].layer == m_layerFilter)
             && !(m_staticOnly && isGameplayClass(m_rows[i].className)))
-            shown.push_back(static_cast<int>(i));
+            shown.push_back(i);
     ImGui::TextDisabled("%u of %u objects", static_cast<unsigned>(shown.size()), static_cast<unsigned>(m_rows.size()));
 
-    const ImGuiTableFlags flags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV
-                                | ImGuiTableFlags_Resizable;
-    if (ImGui::BeginTable("rows", 3, flags))
+    const ImGuiTableFlags flags = ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV
+                                | ImGuiTableFlags_Resizable | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortTristate;
+    if (ImGui::BeginTable("rows", 4, flags, ImVec2(0.0f, 0.0f), std::max(ImGui::GetContentRegionAvail().x, 480.0f)))
     {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn("object", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("class", ImGuiTableColumnFlags_WidthFixed, 110.0f);
         ImGui::TableSetupColumn("layer", ImGuiTableColumnFlags_WidthFixed, 40.0f);
+        ImGui::TableSetupColumn("position", ImGuiTableColumnFlags_WidthFixed, 150.0f);
         ImGui::TableHeadersRow();
+        ImGuiTableSortSpecs* const sort = ImGui::TableGetSortSpecs();
+        if (sort && sort->SpecsDirty)
+        {
+            m_sortColumn = sort->SpecsCount ? sort->Specs[0].ColumnIndex : -1;
+            m_sortDown = sort->SpecsCount && sort->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+            sort->SpecsDirty = false;
+            sortRows();     // shown from the next frame
+        }
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(shown.size()));
         while (clipper.Step())
         {
             for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
             {
-                const ObjectRow& row = m_rows[static_cast<size_t>(shown[static_cast<size_t>(i)])];
+                const ObjectRow& row = m_rows[shown[static_cast<size_t>(i)]];
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
                 ImGui::PushID(static_cast<int>(row.id));
@@ -2105,6 +2153,8 @@ void SessionPanels::drawObjects(EditSession& session, const std::string& resourc
                 ImGui::TextUnformatted(row.className.c_str());
                 ImGui::TableNextColumn();
                 ImGui::Text("%d", row.layer);
+                ImGui::TableNextColumn();
+                ImGui::Text("%.1f/%.1f/%.1f", row.position[0], row.position[1], row.position[2]);
             }
         }
         clipper.End();

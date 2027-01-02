@@ -176,12 +176,18 @@ private:
         unsigned    classId;
         std::string className;
         int         layer;
+        float       position[3];
     };
+    void sortRows();
     void objectItem(EditSession& session, const ObjectRow& row);    // one selectable row
     void objectMenu(EditSession& session, const ObjectRow& row, const std::string& resourceTemplate);   // its right click
     bool m_staticOnly = false;      // leave the gameplay objects out of the list
     void chooseObject(EditSession& session, unsigned id, bool twice);
     std::vector<ObjectRow> m_rows;
+    std::vector<size_t>    m_order;             // the rows as the list shows them
+    int                    m_sortColumn = -1;   // -1: the order of the level
+    bool                   m_sortDown = false;
+    int                    m_layerFilter = 0;   // 0: every layer
     // The rows of what is not a gameplay object, by layer, then by template in the level's own order.
     typedef std::vector<std::pair<std::string, std::vector<size_t>>> TemplateRows;
     std::map<int, TemplateRows> m_placed;
