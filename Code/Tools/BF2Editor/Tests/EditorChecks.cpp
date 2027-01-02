@@ -3516,6 +3516,34 @@ void checkGameplayMerge()
     CHECK(both.render(std::set<int>{ 2 }, false) == gameplayFile("sp_a", "", 2) && both.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
     CHECK(both.render(std::set<int>(), true) == doubled);
     CHECK(one.render(std::set<int>{ 2 }, false) == gameplayFile("", "", 2) && one.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
+    // With one template for the two, each game mode's file has it.
+    CHECK(one.parse(replaced(doubled, spawner + "if v_arg1", "if v_arg1"), fault) && one.render(std::set<int>{ 2 }, false) == gameplayFile("sp_a", "", 2)
+          && one.render(std::set<int>{ 3 }, false) == gameplayFile("sp_a", "", 3));
+    CHECK(one.parse(replaced(doubled, replaced(placed, "3", "2"), ""), fault));
+    // Both in one game mode's file, changed by hand: an edit of either is refused, other edits are not.
+    std::set<int> layers{ 2, 3 };
+    const std::string pair = both.render(layers, false), single = one.render(layers, false);
+    CHECK(pair == doubled && !mergeBucket(pair, single, pair + "rem by hand\r\n", merge) && !merge.error.empty());
+    CHECK(!mergeBucket(single, pair, single + "rem by hand\r\n", merge) && !merge.error.empty());
+    CHECK(!mergeBucket(pair, replaced(pair, "Object.layer 3", "Object.layer 1"), pair + "rem by hand\r\n", merge) && !merge.error.empty());
+    CHECK(mergeBucket(pair, replaced(pair, "CombatAreaManager.use 1", "CombatAreaManager.use 0"), pair + "rem by hand\r\n", merge)
+          && merge.text == replaced(pair, "CombatAreaManager.use 1", "CombatAreaManager.use 0") + "rem by hand\r\n");
+    CHECK(mergeBucket(pair, single, pair, merge) && merge.text == single);
+    CHECK(editedObjects(pair, pair).empty() && editedObjects(pair, single) == std::vector<std::string>(1, "sp_a"));
+    CHECK(bucketGains(single, pair) && !bucketGains(pair, single));
+    // Their templates differ: the one of the object that is deleted goes with it, and both with the template.
+    const std::string other = replaced(spawner, "\r\n\r\n", "\r\nObjectTemplate.setObjectTemplate 1 other\r\n\r\n");
+    LevelObjectFile file;
+    for (size_t gone = 0; gone < 2; ++gone)
+    {
+        file.parse(replaced(doubled, spawner + "if v_arg1", other + "if v_arg1"));
+        CHECK(file.recordCount() == 2);
+        file.setDeleted(gone, true);
+        CHECK(file.render() == (gone ? gameplayFile("sp_a", "", 3) : replaced(gameplayFile("sp_a", "", 2), spawner, other)));
+        file.setDeleted(1 - gone, true);
+        file.setTemplateDeleted("sp_a", true);
+        CHECK(file.render() == gameplayFile("", "", 2));
+    }
     // An edited object the file lacks is named, and the file stays.
     CHECK(mergeBucket(made, moved, bare, merge) && merge.text == bare && merge.absent.size() == 1 && merge.absent[0] == "sp_a");
     // No certain place: an object that is there twice, another object of the name, an area of other points, an open comment.

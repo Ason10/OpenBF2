@@ -278,6 +278,9 @@ private:
     };
     // The block's last line: its trigger line when that is the next statement after it.
     size_t blockEnd(const TemplateBlock& block) const;
+    // The file's blocks that are not written: a deleted template's, every one of its name. Where a name has as many
+    // objects as blocks (one for each layer), a block goes with its own object.
+    std::vector<size_t> blocksLeftOut() const;
     // `bannerPrefix`: "rem [<class>Template" unless the class's blocks spell it otherwise.
     void renderNewTemplate(const TemplateBlock& block, std::string& out, const std::string& bannerPrefix = std::string()) const;
     void renderNewRecord(const Record& record, const std::string& indent, std::string& out, bool banner = true) const;

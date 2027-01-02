@@ -397,12 +397,20 @@ bool GameplaySet::parse(const std::string& text, std::string& error)
     {
         GameplayObject& o = m_objects[k];
         o.layer = layerOf(o.instanceLines, o.section == GameplaySection::CombatArea);
-        // A further template whose instance is gone goes into no game mode's file.
         const size_t first = static_cast<size_t>(find(o.section, o.name));
-        if (first == k || !o.instanceLines.empty())
+        if (first == k || o.section == GameplaySection::CombatArea)
             continue;
-        o.layer = m_objects[first].layer;
         std::vector<int>& order = templateOrder[static_cast<int>(o.section)];
+        // On another layer than the one template of its name: its game modes' files take that template too.
+        if (o.templateLines.empty() && o.layer != m_objects[first].layer)
+        {
+            o.templateLines = m_objects[first].templateLines;
+            order.insert(std::find(order.begin(), order.end(), static_cast<int>(first)), static_cast<int>(k));
+        }
+        if (!o.instanceLines.empty())
+            continue;
+        // A further template whose instance is gone goes into no game mode's file.
+        o.layer = m_objects[first].layer;
         order.erase(std::remove(order.begin(), order.end(), static_cast<int>(k)), order.end());
     }
     return true;
@@ -851,6 +859,24 @@ bool DiskFile::insert(const GameplaySet& set, const std::vector<int>& order, siz
     return true;
 }
 
+// The objects of each name, more than one where the name stands on several layers.
+typedef std::map<std::pair<GameplaySection, std::string>, std::vector<const GameplayObject*> > NamedObjects;
+
+NamedObjects namedObjects(const GameplaySet& set)
+{
+    NamedObjects named;
+    for (const GameplayObject& object : set.objects())
+        named[std::make_pair(object.section, lower(object.name))].push_back(&object);
+    return named;
+}
+
+bool sameObjects(const std::vector<const GameplayObject*>& a, const std::vector<const GameplayObject*>& b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const GameplayObject* x, const GameplayObject* y) {
+        return x->templateLines == y->templateLines && x->instanceLines == y->instanceLines;
+    });
+}
+
 } // namespace
 
 bool mergeBucket(const std::string& before, const std::string& after, const std::string& disk, BucketMerge& result)
@@ -871,6 +897,21 @@ bool mergeBucket(const std::string& before, const std::string& after, const std:
     }
     if (was.manager() != now.manager() && !file.editManager(was.manager(), now.manager(), error))
         return false;
+    // Several objects of one name in the file: which of them an edit is for is not certain.
+    NamedObjects named = namedObjects(was);
+    NamedObjects edited = namedObjects(now);
+    for (const NamedObjects::value_type& object : edited)
+        named[object.first];
+    for (const NamedObjects::value_type& object : named)
+    {
+        const std::vector<const GameplayObject*>& left = edited[object.first];
+        const size_t count = std::max(object.second.size(), left.size());
+        if (count > 1 && !sameObjects(object.second, left))
+        {
+            error = "it holds " + (left.empty() ? object.second : left).front()->name + " " + std::to_string(count) + " times";
+            return false;
+        }
+    }
     const std::vector<std::string> none;
     const auto linesOf = [&](const GameplaySet& set, const GameplayObject& object, bool instance) -> const std::vector<std::string>& {
         const int at = set.find(object.section, object.name);
@@ -949,8 +990,10 @@ bool bucketGains(const std::string& before, const std::string& after)
     std::string error;
     if (!was.parse(before, error) || !now.parse(after, error))
         return true;
-    for (size_t i = 0; i < now.objects().size(); ++i)
-        if (now.objects()[i].layer != 1 && was.find(now.objects()[i].section, now.objects()[i].name) < 0)
+    NamedObjects had = namedObjects(was);
+    for (const NamedObjects::value_type& object : namedObjects(now))
+        if (object.second.size() > had[object.first].size()
+            && std::any_of(object.second.begin(), object.second.end(), [](const GameplayObject* one) { return one->layer != 1; }))
             return true;
     return false;
 }
@@ -1034,13 +1077,12 @@ std::vector<std::string> editedObjects(const std::string& before, const std::str
     if (!was.parse(before, error) || !now.parse(after, error))
         return names;
     const auto changedIn = [&names](const GameplaySet& from, const GameplaySet& to) {
-        for (size_t i = 0; i < from.objects().size(); ++i)
+        NamedObjects had = namedObjects(from);
+        NamedObjects has = namedObjects(to);
+        for (const GameplayObject& object : from.objects())
         {
-            const GameplayObject& object = from.objects()[i];
-            const int at = to.find(object.section, object.name);
-            const bool same = at >= 0 && to.objects()[static_cast<size_t>(at)].instanceLines == object.instanceLines
-                              && to.objects()[static_cast<size_t>(at)].templateLines == object.templateLines;
-            if (!same && std::find(names.begin(), names.end(), object.name) == names.end())
+            const std::pair<GameplaySection, std::string> key(object.section, lower(object.name));
+            if (!sameObjects(had[key], has[key]) && std::find(names.begin(), names.end(), object.name) == names.end())
                 names.push_back(object.name);
         }
     };

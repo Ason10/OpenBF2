@@ -1266,6 +1266,27 @@ void LevelObjectFile::renderRecord(const Record& record, std::string& out) const
     }
 }
 
+std::vector<size_t> LevelObjectFile::blocksLeftOut() const
+{
+    std::map<std::string, std::vector<size_t> > blocks, records;
+    for (size_t b = 0; b < m_templates.size(); ++b)
+        if (!m_templates[b].isNew)
+            blocks[lowered(m_templates[b].fileName)].push_back(b);
+    for (size_t r = 0; r < m_records.size(); ++r)
+        if (!m_records[r].isNew)
+            records[lowered(m_records[r].loaded.templateName)].push_back(r);
+    std::vector<size_t> out;
+    for (const std::pair<const std::string, std::vector<size_t> >& named : blocks)
+    {
+        const std::vector<size_t>& own = records[named.first];
+        const bool each = named.second.size() > 1 && own.size() == named.second.size();
+        for (size_t n = 0; n < named.second.size(); ++n)
+            if (m_templates[named.second.front()].deleted || (each && m_records[own[n]].deleted))
+                out.push_back(named.second[n]);
+    }
+    return out;
+}
+
 std::string LevelObjectFile::render(std::vector<size_t>* order) const
 {
     std::string out;
@@ -1281,11 +1302,9 @@ std::string LevelObjectFile::render(std::vector<size_t>* order) const
     const size_t last = m_lines.size();
     // Deleted template blocks: first line (the banner when there is one) -> the line after the block.
     std::map<size_t, size_t> droppedBlocks;
-    for (size_t b = 0; b < m_templates.size(); ++b)
+    for (size_t b : blocksLeftOut())
     {
         const TemplateBlock& block = m_templates[b];
-        if (block.isNew || !block.deleted)
-            continue;
         size_t first = block.createLine;
         if (first > 0 && lowered(trimmed(m_lines[first - 1].text)).compare(0, 5, "rem [") == 0)
             --first;
