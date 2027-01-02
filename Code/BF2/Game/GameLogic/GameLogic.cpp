@@ -684,6 +684,10 @@ bool getIsDynamicObject(world::IObject* object, const world::IObjectTemplate* ob
 // An abort request returns false during the walk. Non-camera networkables at this stage are diagnosed.
 bool GameLogic::convertDynamicObjects()
 {
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] The editor shows and edits the objects the map places: no server would spawn them again.
+    return true;
+#else
     const std::map<unsigned int, world::IObject*>& all =
         world::objectManager->getAllRegisteredObjects();               // +0xB4
     SpawnerTemplateMap spawners;                                       // the local, keyed by template id
@@ -705,6 +709,7 @@ bool GameLogic::convertDynamicObjects()
 
     world::objectManager->destroyObjects();                            // +0x98
     return true;
+#endif
 }
 
 // Converts one eligible dynamic object to a spawner using the caller's shared

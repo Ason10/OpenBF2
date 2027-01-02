@@ -290,7 +290,8 @@ set(bf2_editor_app_sources
 #   Core/ModuleRegistry.cpp       - ModuleGame::handleEvent drives no menu or loading screen (WP4).
 #   Game/Main/BF2EngineSetup.cpp  - no profile-console module, the HUD's only with +hud 1 (WP4); the
 #                                   "HeightmapCluster" singleton is the editable class (WP8).
-#   Game/GameLogic/GameLogic.cpp  - a level does not run the mod's object scripts again (App/ModObjects).
+#   Game/GameLogic/GameLogic.cpp  - a level does not run the mod's object scripts again (App/ModObjects), and
+#                                   the objects the game would spawn from StaticObjects.con stay where they are placed.
 #   Scene/Object/ObjectTypes/Base/ObjectTemplateManager.cpp and
 #   IO/Network/NetworkableInfo.cpp - closing a level keeps the mod's templates and infos (App/ModObjects).
 #   Physics/CollisionManager.cpp  - keeps the collision meshes no object of the level uses, for objects placed later.
