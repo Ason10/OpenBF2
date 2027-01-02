@@ -259,7 +259,7 @@ void EditorShell::draw(const ShellStatus& status)
         m_resources.draw(&m_showResources);
     if (m_session)
     {
-        m_panels.draw(*m_session);
+        m_panels.draw(*m_session, ResourceBrowser::templateOf(m_resources.selected()));
         m_session->setPreviewBeforeSave(m_options.previewSave);
         m_session->setBackupsKept(m_options.backupsKept);
         if (m_session->takeSaveRequest())

@@ -35,7 +35,7 @@ class SessionPanels
 public:
     SessionPanels();
 
-    void draw(EditSession& session);
+    void draw(EditSession& session, const std::string& resourceTemplate);
     // `resourceTemplate`: the template of the file selected in the Resources panel ("" for none), for
     // Replace.
     void editMenu(EditSession& session, const std::string& resourceTemplate);
@@ -71,7 +71,7 @@ public:
 
 private:
     void drawSelection(EditSession& session);
-    void drawObjects(EditSession& session);
+    void drawObjects(EditSession& session, const std::string& resourceTemplate);
     void drawHistory(EditSession& session);
     void drawConsole(EditSession& session);
     void drawLayers(EditSession& session);
@@ -178,6 +178,8 @@ private:
         int         layer;
     };
     void objectItem(EditSession& session, const ObjectRow& row);    // one selectable row
+    void objectMenu(EditSession& session, const ObjectRow& row, const std::string& resourceTemplate);   // its right click
+    bool m_staticOnly = false;      // leave the gameplay objects out of the list
     void chooseObject(EditSession& session, unsigned id, bool twice);
     std::vector<ObjectRow> m_rows;
     // The rows of what is not a gameplay object, by layer, then by template in the level's own order.

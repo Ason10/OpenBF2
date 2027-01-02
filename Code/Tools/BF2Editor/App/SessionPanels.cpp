@@ -164,12 +164,12 @@ void SessionPanels::generateEnvMaps(EditSession& session)
         session.runCommand("EditorLighting.envMaps", "lighting");
 }
 
-void SessionPanels::draw(EditSession& session)
+void SessionPanels::draw(EditSession& session, const std::string& resourceTemplate)
 {
     if (m_showSelection)
         drawSelection(session);
     if (m_showObjects)
-        drawObjects(session);
+        drawObjects(session, resourceTemplate);
     if (m_showHistory)
         drawHistory(session);
     if (m_showConsole)
@@ -1903,7 +1903,20 @@ void SessionPanels::objectTree(EditSession& session, ClassicList& list)
 
     const bool showsPlaced = shown && !isGameplayClass(shown->className);
     openNextIf(showsPlaced);
-    if (list.branch("Objects", "Objects", folder, false, !m_placed.empty()))
+    const bool objects = list.branch("Objects", "Objects", folder, false, !m_placed.empty());
+    if (list.visible() && ImGui::BeginPopupContextItem("object lists"))
+    {
+        if (ImGui::MenuItem("Object List"))
+        {
+            m_showObjects = true;
+            ImGui::SetWindowFocus("Objects");
+        }
+        // One command writes both files.
+        if (ImGui::MenuItem("Save Object List") || ImGui::MenuItem("Save Material List"))
+            session.runCommand("EditorLevel.saveLists", "objects");
+        ImGui::EndPopup();
+    }
+    if (objects)
     {
         for (const auto& layer : m_placed)
         {
@@ -1965,7 +1978,43 @@ void SessionPanels::objectTree(EditSession& session, ClassicList& list)
     }
 }
 
-void SessionPanels::drawObjects(EditSession& session)
+// The entries of the original's Object List. One that works on the selection takes the row alone when it is not selected.
+void SessionPanels::objectMenu(EditSession& session, const ObjectRow& row, const std::string& resourceTemplate)
+{
+    if (!ImGui::BeginPopupContextItem("object"))
+        return;
+    std::string error;
+    const bool selected = session.selection().contains(row.id);
+    const auto onSelection = [&](const char* label, const std::string& line, bool enabled = true) {
+        if (ImGui::MenuItem(label, 0, false, enabled) && (selected || session.selectObject(row.id, false, error)))
+            session.runCommand(line, "objects");
+    };
+    if (ImGui::MenuItem("Select", 0, false, !selected))
+        session.selectObject(row.id, true, error);
+    if (ImGui::MenuItem("Unselect", 0, false, selected))
+        session.toggleObject(row.id, error);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Zoom To Object") && session.selectObject(row.id, false, error))
+        session.frameSelection(error);
+    if (ImGui::BeginMenu("Change Layer", session.layerModel().active()))
+    {
+        const std::vector<GameplayLayer> layers = session.layerModel().layers();
+        for (const GameplayLayer& layer : layers)
+            onSelection(layer.name.c_str(), "EditorSelection.setLayer " + std::to_string(layer.id));
+        ImGui::EndMenu();
+    }
+    onSelection(resourceTemplate.empty() ? "Replace" : ("Replace with " + resourceTemplate).c_str(),
+                "EditorSelection.replace " + resourceTemplate, !resourceTemplate.empty());
+    onSelection("Select All Of Same Type", "EditorSelection.selectTemplate " + row.name);
+    ImGui::Separator();
+    if (ImGui::MenuItem("Delete") && (selected || session.selectObject(row.id, false, error)))
+        session.runDelete();
+    if (!error.empty())
+        logLine(LogLevel::Warning, "objects: %s", error.c_str());
+    ImGui::EndPopup();
+}
+
+void SessionPanels::drawObjects(EditSession& session, const std::string& resourceTemplate)
 {
     dockBeside("Resources");
     if (!ImGui::Begin("Objects", &m_showObjects))
@@ -2018,12 +2067,15 @@ void SessionPanels::drawObjects(EditSession& session)
         ImGui::EndCombo();
     }
 
+    ImGui::Checkbox("Static Only", &m_staticOnly);
+    ImGui::SameLine();
     const std::string filter = lowered(m_filter);
     std::vector<int> shown;
     shown.reserve(m_rows.size());
     for (size_t i = 0; i < m_rows.size(); ++i)
         if ((filter.empty() || m_rows[i].lowered.find(filter) != std::string::npos)
-            && (m_classFilter == 0 || m_rows[i].classId == m_classFilter))
+            && (m_classFilter == 0 || m_rows[i].classId == m_classFilter)
+            && !(m_staticOnly && isGameplayClass(m_rows[i].className)))
             shown.push_back(static_cast<int>(i));
     ImGui::TextDisabled("%u of %u objects", static_cast<unsigned>(shown.size()), static_cast<unsigned>(m_rows.size()));
 
@@ -2047,6 +2099,7 @@ void SessionPanels::drawObjects(EditSession& session)
                 ImGui::TableNextColumn();
                 ImGui::PushID(static_cast<int>(row.id));
                 objectItem(session, row);
+                objectMenu(session, row, resourceTemplate);
                 ImGui::PopID();
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(row.className.c_str());
