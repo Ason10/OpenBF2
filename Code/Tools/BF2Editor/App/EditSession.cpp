@@ -36,6 +36,7 @@
 #include "IO/File/FileManager.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -1994,6 +1995,13 @@ bool EditSession::makeObject(const std::string& templateName, const Mat4& transf
         error = "no object template named '" + templateName + "' (Object.create answered '" + answer + "')";
         return false;
     }
+    // A plant of the mod is drawn with the overgrowth, which the retail editor marks by its folder. Lines that make an
+    // object again or copy one set the mark after this.
+    std::string folder = dice::hfe::world::objectTemplateManager->getWorkingFolderAndFile(templateName);
+    std::replace(folder.begin(), folder.end(), '\\', '/');
+    std::transform(folder.begin(), folder.end(), folder.begin(), [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+    made->setIsOvergrowth(folder.find("/vegitation/") != std::string::npos
+                             && (templateName.size() < 4 || _stricmp(templateName.c_str() + templateName.size() - 4, "_lod") != 0));
     id = made->getObjectId();
     char layerLine[32];
     std::snprintf(layerLine, sizeof(layerLine), "Object.layer %d", layer);
