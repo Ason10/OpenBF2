@@ -33,6 +33,7 @@ const unsigned kFourCcDxt1 = 0x31545844;            // "DXT1"
 const unsigned kFourCcDxt3 = 0x33545844;
 const unsigned kFourCcDxt5 = 0x35545844;
 const int kThumb = 64;                              // thumbnail size in the popup, pixels
+const int kLargest = 128;                           // the largest side of a picture kept in memory, pixels
 const int kLoadsPerFrame = 6;                       // thumbnails read a frame, so a large folder opens at once
 
 IDirect3DDevice9* g_device = 0;
@@ -64,6 +65,12 @@ std::string bareProperty(const std::string& property)
     return bare;
 }
 
+// The sky settings that name a texture (LevelSettings: sky.texture, sky.cloudTexture, ...).
+bool isSkyTexture(const std::string& bare)
+{
+    return bare.compare(0, 4, "sky.") == 0 && bare.find("texture") != std::string::npos;
+}
+
 unsigned readU32(const unsigned char* p)
 {
     return static_cast<unsigned>(p[0]) | (static_cast<unsigned>(p[1]) << 8) | (static_cast<unsigned>(p[2]) << 16)
@@ -71,18 +78,24 @@ unsigned readU32(const unsigned char* p)
 }
 
 // The folder the palette shows for a value: from the value's own `textures` folder down, else the folder holding it;
-// with no value, the property's stock folder. Engine form: '/', lower case, a trailing '/'.
+// with no value, the property's stock folder. A sky texture always shows the folder of its own kind.
+// Engine form: '/', lower case, a trailing '/'.
 std::string folderFor(const std::string& property, const std::string& value)
 {
     std::string v = lowered(value);
     std::replace(v.begin(), v.end(), '\\', '/');
+    const std::string bare = bareProperty(property);
+    const bool sky = isSkyTexture(bare);
     const size_t textures = v.find("/textures/");
-    if (textures != std::string::npos)
+    if (!sky && textures != std::string::npos)
         return v.substr(0, textures + 10);
     const size_t slash = v.rfind('/');
     if (slash != std::string::npos)
         return v.substr(0, slash + 1);
-    return bareProperty(property) == "decaltexturename" ? "objects/effects/decals/textures/" : "objects/effects/textures/";
+    if (sky)
+        return std::string("common/textures/") + (bare.find("cloud") != std::string::npos ? "cloud/"
+                                                  : bare.find("flare") != std::string::npos ? "sunflare/" : "sky/");
+    return bare == "decaltexturename" ? "objects/effects/decals/textures/" : "objects/effects/textures/";
 }
 
 // The value as stock files write it for a texture at `folder` + `relative` (relative with '/', with its extension).
@@ -120,7 +133,7 @@ void listFolder(const std::string& folder)
     logLine(LogLevel::Info, "texture palette: %u textures under %s", static_cast<unsigned>(g_entries.size()), folder.c_str());
 }
 
-// A DDS file's top level as a texture (DXT1/3/5 or 32-bit RGB), read through the engine's file manager.
+// A DDS file's first level of at most kLargest pixels as a texture (DXT1/3/5 or 32-bit RGB), read through the engine's file manager.
 IDirect3DTexture9* loadThumb(const std::string& path)
 {
     if (!g_device || !dice::hfe::io::fileManager)
@@ -134,8 +147,8 @@ IDirect3DTexture9* loadThumb(const std::string& path)
     std::vector<unsigned char> data(static_cast<size_t>(size));
     if (file.read(&data[0], static_cast<unsigned>(size)) != static_cast<unsigned>(size) || readU32(&data[0]) != kDdsMagic)
         return 0;
-    const int height = static_cast<int>(readU32(&data[12]));
-    const int width = static_cast<int>(readU32(&data[16]));
+    int height = static_cast<int>(readU32(&data[12]));
+    int width = static_cast<int>(readU32(&data[16]));
     const unsigned flags = readU32(&data[80]);
     const unsigned fourCc = readU32(&data[84]);
     D3DFORMAT format = D3DFMT_UNKNOWN;
@@ -159,12 +172,19 @@ IDirect3DTexture9* loadThumb(const std::string& path)
     }
     if (format == D3DFMT_UNKNOWN || width <= 0 || height <= 0 || width > 4096 || height > 4096)
         return 0;
-    const unsigned blocksWide = uncompressed ? 1u : static_cast<unsigned>((width + 3) / 4);
-    const unsigned blocksHigh = uncompressed ? static_cast<unsigned>(height) : static_cast<unsigned>((height + 3) / 4);
-    if (uncompressed)
-        blockBytes = static_cast<unsigned>(width) * 4;
-    const unsigned rowBytes = blocksWide * blockBytes;
-    if (data.size() < 128 + static_cast<size_t>(rowBytes) * blocksHigh)
+    size_t start = 128;
+    unsigned rowBytes = 0, blocksHigh = 0;
+    for (unsigned smaller = readU32(&data[28]);; --smaller)
+    {
+        rowBytes = uncompressed ? static_cast<unsigned>(width) * 4 : static_cast<unsigned>((width + 3) / 4) * blockBytes;
+        blocksHigh = static_cast<unsigned>(uncompressed ? height : (height + 3) / 4);
+        if (smaller <= 1 || std::max(width, height) <= kLargest)
+            break;
+        start += static_cast<size_t>(rowBytes) * blocksHigh;
+        width = std::max(1, width / 2);
+        height = std::max(1, height / 2);
+    }
+    if (data.size() < start + static_cast<size_t>(rowBytes) * blocksHigh)
         return 0;
     IDirect3DTexture9* texture = 0;
     if (FAILED(g_device->CreateTexture(static_cast<UINT>(width), static_cast<UINT>(height), 1, 0, format, D3DPOOL_MANAGED,
@@ -177,7 +197,7 @@ IDirect3DTexture9* loadThumb(const std::string& path)
         return 0;
     }
     for (unsigned row = 0; row < blocksHigh; ++row)
-        std::memcpy(static_cast<unsigned char*>(locked.pBits) + row * locked.Pitch, &data[128 + row * rowBytes], rowBytes);
+        std::memcpy(static_cast<unsigned char*>(locked.pBits) + row * locked.Pitch, &data[start + row * rowBytes], rowBytes);
     texture->UnlockRect(0);
     return texture;
 }
@@ -187,7 +207,7 @@ IDirect3DTexture9* loadThumb(const std::string& path)
 bool serves(const std::string& property)
 {
     const std::string bare = bareProperty(property);
-    return bare == "texturename" || bare == "decaltexturename";
+    return bare == "texturename" || bare == "decaltexturename" || isSkyTexture(bare);
 }
 
 void setDevice(IDirect3DDevice9* device)
