@@ -65,7 +65,7 @@ public:
 
     // True while a look button (right, thumb, or middle) is held or the look is switched on with its key: the mouse looks
     // around (the keyboard then belongs to the camera).
-    bool isLooking() const { return m_looking; }
+    bool isLooking() const { return m_looking || m_lookEscaped; }
     // True in the frame a press of the right button over the 3D view ended without looking around: a click, for a menu.
     bool menuClicked() const { return m_menuClick; }
     // The wheel turned with Shift or Ctrl held is left to a tool (the terrain brush's strength and
@@ -100,6 +100,7 @@ private:
     bool  m_looking;        // a look button went down over the 3D view
     int   m_lookButton = 1; // which one
     bool  m_lookSwitched = false;   // looking without a button held, until the key is pressed again
+    bool  m_lookEscaped = false;    // Escape ended it this frame: the key is used up
     float m_lookedPixels = 0.0f;    // how far the mouse went in this look
     bool  m_menuClick = false;      // menuClicked
     bool  m_wheelReserved;  // setModifiedWheelReserved

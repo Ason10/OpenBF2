@@ -170,6 +170,7 @@ void FreeCamera::update(float seconds, float lookX, float lookY)
             m_lookButton = kLookButtons[i];
         }
     m_menuClick = false;
+    m_lookEscaped = m_lookSwitched && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     // The retail editor's "Press Space to toggle focus" (BF2Editor.exe 0043DE80, 00414DA0). [CHOSEN, not recovered] Escape, a
     // question and another window end it too.
     if (shortcutPressed("camera.look") && (m_lookSwitched || (!m_looking && lookStartsHere())))
@@ -177,7 +178,7 @@ void FreeCamera::update(float seconds, float lookX, float lookY)
         m_lookSwitched = m_looking = !m_lookSwitched;
         closeMenus();
     }
-    else if (m_lookSwitched && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || io.AppFocusLost || !keyboardForCamera()))
+    else if (m_lookSwitched && (m_lookEscaped || io.AppFocusLost || !keyboardForCamera()))
         m_lookSwitched = m_looking = false;
     if (!m_lookSwitched && !ImGui::IsMouseDown(m_lookButton))
     {
