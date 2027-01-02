@@ -127,6 +127,7 @@ private:
     char m_descriptionBuffer[1024];
     int  m_askedTile[2] = { 0, 0 }; // the surrounding tile asked about
     std::string m_envMapQuestion;   // the open question of generateEnvMaps
+    size_t m_leftBehind = 0;        // the spawners the question about a deleted control point names
     bool m_confirmSnapAll;          // Edit > Snap all objects to the ground: the confirmation is open
     char m_newSoundName[96];
     char m_newSoundFile[256];

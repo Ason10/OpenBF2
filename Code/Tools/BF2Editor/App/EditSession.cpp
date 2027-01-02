@@ -2481,6 +2481,8 @@ void EditSession::runDelete()
     else if (activeCombatPoint() >= 0 && !activeCombatArea().empty())
         runCommand("EditorCombatArea.removePoint " + activeCombatArea() + " " + std::to_string(activeCombatPoint()),
                    "combat area");
+    else if (!spawnersLeftBehind().empty())
+        m_deleteAsked = true;
     else if (!m_selection.empty())
     {
         const ConsoleLineResult r = runConsoleLine("EditorSelection.delete");

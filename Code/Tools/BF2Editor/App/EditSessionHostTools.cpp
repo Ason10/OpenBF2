@@ -123,7 +123,97 @@ const LevelEditorDefs& EditSession::levelEditorLists() const
     return levelEditorDefs(m_document ? modOf(m_document->levelDirectory()) : std::string());
 }
 
+using dice::hfe::world::CID_ControlPointTemplate;
+using dice::hfe::world::IID_IObjectSpawner;
+using dice::hfe::world::IObject;
+using dice::hfe::world::IObjectSpawner;
+using dice::hfe::world::IObjectTemplate;
+using dice::hfe::world::objectManager;
 using dice::hfe::world::objectTemplateManager;
+
+int EditSession::controlPointIdOf(const std::string& controlPoint) const
+{
+    for (size_t f = 0; m_document && f < m_document->fileCount(); ++f)
+        for (const LevelObjectFile::TemplateLine& line : m_document->templateLines(f, controlPoint))
+            if (_stricmp(line.property.c_str(), "controlPointId") == 0)
+                return std::atoi(line.value.c_str());
+    return -1;
+}
+
+std::vector<unsigned> EditSession::spawnersOf(unsigned controlPoint, int& id, int& points) const
+{
+    std::vector<unsigned> linked;
+    points = 0;
+    IObject* const owner = object(controlPoint);
+    id = owner && owner->getTemplate() ? controlPointIdOf(owner->getTemplate()->getName()) : -1;
+    if (id < 0)
+        return linked;
+    // Every layer's objects are in the view and each game mode numbers its own control points: only objects whose
+    // layer meets the control point's (layersMeet) are its spawners.
+    const int layer = static_cast<int>(owner->getLayer());
+    const std::map<unsigned int, IObject*>& roots = objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
+    {
+        IObject* const o = it->second;
+        const IObjectTemplate* const t = o ? o->getTemplate() : 0;
+        if (!t || it->first == controlPoint || !canPick(o) || !layersMeet(layer, static_cast<int>(o->getLayer())))
+            continue;
+        IObjectSpawner* const spawner = static_cast<IObjectSpawner*>(o->queryInterface(IID_IObjectSpawner));
+        if (spawner)
+        {
+            if (spawner->getControlPointId() == id)
+                linked.push_back(it->first);
+            continue;
+        }
+        if (t->getClassID() != dice::hfe::CID_SpawnPointTemplate)
+            continue;
+        bool its = false;
+        for (size_t f = 0; f < m_document->fileCount() && !its; ++f)
+            for (const LevelObjectFile::TemplateLine& line : m_document->templateLines(f, t->getName()))
+                its = its || (_stricmp(line.property.c_str(), "setControlPointId") == 0 && std::atoi(line.value.c_str()) == id);
+        if (its)
+        {
+            linked.push_back(it->first);
+            ++points;
+        }
+    }
+    return linked;
+}
+
+std::vector<unsigned> EditSession::spawnersLeftBehind() const
+{
+    const std::vector<unsigned>& selected = m_selection.ids();
+    const auto isSelected = [&selected](unsigned id) { return std::find(selected.begin(), selected.end(), id) != selected.end(); };
+    std::set<unsigned> left;
+    std::set<int> ids;
+    std::string why;
+    int id = -1, points = 0;
+    for (unsigned chosen : selected)
+    {
+        IObject* const o = object(chosen);
+        if (!o || !o->getTemplate() || o->getTemplate()->getClassID() != CID_ControlPointTemplate)
+            continue;
+        for (unsigned its : spawnersOf(chosen, id, points))
+            if (deletable(its, why))
+                left.insert(its);
+        ids.insert(id);
+    }
+    for (unsigned chosen : selected)
+        left.erase(chosen);
+    if (left.empty())
+        return std::vector<unsigned>();
+    // One on a layer of several game modes can belong to a control point of another mode too, and stays for it.
+    const std::map<unsigned int, IObject*>& roots = objectManager->getAllObjectsFromGrid();
+    for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
+    {
+        const IObjectTemplate* const t = it->second ? it->second->getTemplate() : 0;
+        if (!t || t->getClassID() != CID_ControlPointTemplate || isSelected(it->first) || !ids.count(controlPointIdOf(t->getName())))
+            continue;
+        for (unsigned its : spawnersOf(it->first, id, points))
+            left.erase(its);
+    }
+    return std::vector<unsigned>(left.begin(), left.end());
+}
 
 std::string EditSession::suggestedGameplayName(const std::string& kind, const float at[3], const std::string& vehicle) const
 {
@@ -344,60 +434,15 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
             result = "select a control point first";
             return false;
         }
-        // Its id, from the level file that defines its template.
-        std::string id;
-        for (size_t f = 0; f < m_document->fileCount() && id.empty(); ++f)
-        {
-            const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(f, cpTemplate->getName());
-            for (size_t l = 0; l < lines.size(); ++l)
-                if (_stricmp(lines[l].property.c_str(), "controlPointId") == 0)
-                    id = lines[l].value;
-        }
-        if (id.empty())
+        int cpId = -1;
+        const unsigned cpObject = m_selection.primary();
+        int points = 0;
+        const std::vector<unsigned> linkedIds = spawnersOf(cpObject, cpId, points);
+        const int spawners = static_cast<int>(linkedIds.size()) - points;
+        if (cpId < 0)
         {
             result = cpTemplate->getName() + " has no controlPointId in the level's files";
             return false;
-        }
-        const int cpId = std::atoi(id.c_str());
-        const unsigned cpObject = m_selection.primary();
-        // Every layer's objects are in the view and each game mode numbers its own control points: only objects whose
-        // layer meets the control point's (layersMeet) are its spawners.
-        const int cpLayer = static_cast<int>(cp->getLayer());
-        int points = 0, spawners = 0;
-        std::vector<unsigned> linkedIds;
-        const std::map<unsigned int, IObject*>& roots = objectManager->getAllObjectsFromGrid();
-        for (std::map<unsigned int, IObject*>::const_iterator it = roots.begin(); it != roots.end(); ++it)
-        {
-            IObject* o = it->second;
-            const IObjectTemplate* t = o ? o->getTemplate() : 0;
-            if (!t || it->first == cpObject || !canPick(o) || !layersMeet(cpLayer, static_cast<int>(o->getLayer())))
-                continue;
-            IObjectSpawner* spawner = static_cast<IObjectSpawner*>(o->queryInterface(IID_IObjectSpawner));
-            if (spawner)
-            {
-                if (spawner->getControlPointId() == cpId)
-                {
-                    linkedIds.push_back(it->first);
-                    ++spawners;
-                }
-                continue;
-            }
-            if (t->getClassID() != dice::hfe::CID_SpawnPointTemplate)
-                continue;
-            for (size_t f = 0; f < m_document->fileCount(); ++f)
-            {
-                const std::vector<LevelObjectFile::TemplateLine> lines = m_document->templateLines(f, t->getName());
-                bool linked = false;
-                for (size_t l = 0; l < lines.size(); ++l)
-                    if (_stricmp(lines[l].property.c_str(), "setControlPointId") == 0 && std::atoi(lines[l].value.c_str()) == cpId)
-                        linked = true;
-                if (linked)
-                {
-                    linkedIds.push_back(it->first);
-                    ++points;
-                    break;
-                }
-            }
         }
         // The control point last, so it stays the primary (the gizmo and the Selection panel's object).
         m_selection.clear();
@@ -409,6 +454,12 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
                       cpTemplate->getName().c_str(), cpId, points, points == 1 ? "" : "s", spawners, spawners == 1 ? "" : "s");
         result = text;
         return true;
+    }
+    if (action == "deleteWithSpawners")
+    {
+        for (unsigned id : spawnersLeftBehind())
+            m_selection.add(id);
+        return deleteSelection(result);
     }
     if (action == "reassignSpawners")
         return reassignSpawners(argument, result);

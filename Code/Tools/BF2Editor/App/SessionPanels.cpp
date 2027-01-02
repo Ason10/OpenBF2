@@ -235,6 +235,28 @@ void SessionPanels::draw(EditSession& session)
             session.runCommand("EditorLighting.envMaps", "lighting");
         ImGui::EndPopup();
     }
+    // Deleting a control point that has spawners or spawn points asks about them, as retail did.
+    if (session.takeDeleteQuestion())
+        ImGui::OpenPopup("Delete control point");
+    if (ImGui::BeginPopupModal("Delete control point", 0, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        if (ImGui::IsWindowAppearing())
+            m_leftBehind = session.spawnersLeftBehind().size();
+        ImGui::Text("Delete the %u spawners and spawn points of the control point too?", static_cast<unsigned>(m_leftBehind));
+        const char* const choices[] = { "Yes", "No", "Cancel" };
+        const char* const lines[] = { "EditorGameplay.deleteWithSpawners", "EditorSelection.delete", 0 };
+        for (size_t i = 0; i < 3; ++i)
+        {
+            if (i)
+                ImGui::SameLine();
+            if (!ImGui::Button(choices[i]) && !(!lines[i] && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+                continue;
+            if (lines[i])
+                session.runCommand(lines[i], "delete");
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
     // Edit > Snap all objects to the ground asks first, as retail did.
     if (m_confirmSnapAll)
     {

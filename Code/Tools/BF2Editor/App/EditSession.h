@@ -595,9 +595,18 @@ public:
                        std::string& result);
     // Gives the selected spawn points and object spawners to the control point of this template. One undoable edit.
     bool reassignSpawners(const std::string& controlPoint, std::string& result);
+    // The id a control point's template gives; -1 without one.
+    int controlPointIdOf(const std::string& controlPoint) const;
+    // The spawn points and object spawners that belong to a control point object and can be picked, its id, and how
+    // many of them are spawn points.
+    std::vector<unsigned> spawnersOf(unsigned controlPoint, int& id, int& points) const;
+    // Those of the selected control points that can be deleted, are not selected and that no other control point has too.
+    std::vector<unsigned> spawnersLeftBehind() const;
     // A free name for a new "SpawnPoint", "ObjectSpawner" (of `vehicle`, which may be empty) or "ControlPoint" at a
     // place, made from the nearest control point's as the retail editor does; a control point's from its neighbours'.
     std::string suggestedGameplayName(const std::string& kind, const float at[3], const std::string& vehicle) const;
+    // Delete asks first about spawners a control point would leave behind.
+    bool takeDeleteQuestion() { const bool asked = m_deleteAsked; m_deleteAsked = false; return asked; }
     // Supply lines and control-point groups: "supplyGroups" (the
     // level's), "groupControlPoints" / "ungroupControlPoints" (the selected ones), "connectSupply" <team supply
     // group>, "disconnectSupply" <group>, and the history's replays "applyGroup" <template id> and "applySupply"
@@ -1635,6 +1644,7 @@ private:
     bool                          m_strokeRests = false;        // the stroke met a surrounding tile that is not active
     bool                          m_tileAsked = false;          // and the panels have not asked about it yet
     int                           m_askedTile[2] = { 0, 0 };
+    bool                          m_deleteAsked = false;
     bool                          m_paintStroke = false;        // a Paint stroke is under way (no height snapshot)
     std::map<int, TerrainChange>  m_terrainChanges;
     int                           m_nextTerrainChange;
