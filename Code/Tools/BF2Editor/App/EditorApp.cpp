@@ -670,6 +670,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             shell.warnAboutLevel(text, "Another editor is open");
     }
     const std::string hideMissingKey = "level." + level.name() + ".hideMissingObjects";
+    shell.setMissingObjectsHidden(settings.getBool(hideMissingKey, false));
     std::unique_ptr<PlayTest> playTest;     // soldier mode (App/PlayTest.h), once a level is open
     std::unique_ptr<HudEditor> hud;         // the game's HUD and the HUD editor, once the HUD is up
     if (level.isOpen())
@@ -694,7 +695,7 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
             if (!missing.empty())
             {
                 logLine(LogLevel::Error, "document: %s", missing.c_str());
-                if (!m_options.windowHidden && !settings.getBool(hideMissingKey, false))
+                if (!m_options.windowHidden && !shell.missingObjectsHidden())
                     shell.listMissingObjects();
             }
         }
@@ -1162,8 +1163,8 @@ bool EditorApp::runLevel(EditorLevel& level, ScriptRun& script, int& result)
         settings.setFloat("gizmo.moveSnap", tools.moveSnap());
         settings.setFloat("gizmo.rotateSnap", tools.rotateSnap());
         shell.saveSettings(settings);
-        if (shell.missingObjectsHidden())
-            settings.setBool(hideMissingKey, true);
+        if (shell.missingObjectsHidden() != settings.getBool(hideMissingKey, false))
+            settings.setBool(hideMissingKey, shell.missingObjectsHidden());
         if (level.isOpen() && shell.options().rememberCamera)
         {
             char where[96];

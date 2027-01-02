@@ -109,8 +109,9 @@ public:
     void warnAboutLevel(const std::string& text, const char* title = "Parts of the level are missing");
     // The objects the open level places but has no object for (LevelDocument::missingTemplates), in a window of their own.
     void listMissingObjects() { m_listMissing = true; }
-    // Its "Don't show again for this map" was ticked when it was closed.
-    bool missingObjectsHidden() const { return !m_listMissing && m_hideMissing; }
+    // Its "Don't show again for this map": only View > Objects that are not in the mod opens it then.
+    bool missingObjectsHidden() const { return m_hideMissing; }
+    void setMissingObjectsHidden(bool hidden) { m_hideMissing = hidden; }
     // View > Wireframe: the world drawn as lines.
     bool wireframe() const { return m_wireframe; }
     void setWireframe(bool on) { m_wireframe = on; }

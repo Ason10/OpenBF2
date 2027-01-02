@@ -666,6 +666,9 @@ void EditorShell::drawPanelItems()
         ImGui::MenuItem("HUD editor", 0, false, false);
         ImGui::SetItemTooltip("The game's HUD is not loaded (the editor was started with +hud 0, or the HUD did not start - see the log).");
     }
+    const LevelDocument* const document = m_session ? m_session->document() : 0;
+    if (ImGui::MenuItem("Objects that are not in the mod...", 0, false, document && !document->missingTemplates().empty()))
+        m_listMissing = true;
 }
 
 void EditorShell::drawLayoutItems()
