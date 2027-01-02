@@ -316,10 +316,12 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
     // [CHOSEN, not recovered] the roads' spline points move with them: a road is drawn from its points' own heights.
     std::vector<TransformChange> changes;
     std::string scaleDo, scaleUndo, splinesDo, splinesUndo;
+    std::string modesDo, modesUndo;
+    modeObjectMovesForScale(metres / 65536.0f, modesDo, modesUndo);
     objectMovesForScale(metres / 65536.0f, changes, scaleDo, scaleUndo);
     splineMovesForScale(metres / 65536.0f, splinesDo, splinesUndo);
-    entry.doScript += "\n" + splinesDo + scaleDo;
-    entry.undoScript += "\n" + splinesUndo + scaleUndo;
+    entry.doScript += "\n" + modesDo + splinesDo + scaleDo;
+    entry.undoScript += "\n" + modesUndo + splinesUndo + scaleUndo;
     if (changes.empty() ? !m_history.execute(entry, result)
                         : !applyTransforms(changes, entry.label, result, entry.doScript, entry.undoScript))
         return false;
@@ -339,9 +341,9 @@ bool EditSession::terrainSetHeightRange(float metres, std::string& result)
     }
     if (!m_document->modeFilesLeft().empty())
     {
-        result += "; objects that only these game-mode files hold keep their old height:";
-        for (size_t i = 0; i < m_document->modeFilesLeft().size(); ++i)
-            result += (i ? ", " : " ") + m_document->modeFilesLeft()[i];
+        result += "; the objects that only these game-mode files hold moved too:";
+        for (const LevelDocument::ModeFileLeft& file : m_document->modeFilesLeft())
+            result += (&file == &m_document->modeFilesLeft().front() ? " " : ", ") + file.name + " (" + std::to_string(file.objects.size()) + ")";
     }
     std::map<std::string, unsigned> others;     // not the roads, named above, and the plants, generated again
     for (const auto& other : m_document->otherFiles())

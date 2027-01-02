@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 
 namespace bf2editor
 {
@@ -943,23 +944,75 @@ bool bucketGains(const std::string& before, const std::string& after)
     return false;
 }
 
-size_t placedObjectsNotIn(const std::string& text, const std::string& made)
+namespace
 {
-    const auto placed = [](const std::string& file) {
-        std::vector<std::string> names;
-        for (const std::string& line : splitLines(file))
+
+// Every object the game-mode file `text` places, and where in `text` its height stands.
+std::vector<PlacedObject> placedObjects(const std::string& text, std::vector<size_t>& heightAt)
+{
+    std::vector<PlacedObject> objects;
+    std::map<std::string, size_t> count;
+    for (size_t start = 0; start < text.size();)
+    {
+        const size_t newline = text.find('\n', start);
+        const size_t end = newline == std::string::npos ? text.size() : newline;
+        const std::string line = text.substr(start, end - start);
+        const std::vector<std::string> words = wordsOf(trimmed(line));
+        if (words.size() >= 2 && lower(words[0]) == "object.create")
         {
-            const std::vector<std::string> words = wordsOf(trimmed(line));
-            if (words.size() >= 2 && lower(words[0]) == "object.create")
-                names.push_back(lower(words[1]));
+            PlacedObject object;
+            object.name = lower(words[1]);
+            object.nth = count[object.name]++;
+            objects.push_back(object);
+            heightAt.push_back(std::string::npos);
         }
-        return names;
-    };
-    const std::vector<std::string> known = placed(made);
-    size_t count = 0;
-    for (const std::string& name : placed(text))
-        count += std::find(known.begin(), known.end(), name) == known.end();
-    return count;
+        else if (words.size() >= 2 && lower(words[0]) == "object.absoluteposition" && !objects.empty() && objects.back().height.empty())
+        {
+            float* const p = objects.back().position;
+            const size_t first = words[1].find('/'), second = words[1].find('/', first + 1);
+            if (second != std::string::npos && std::sscanf(words[1].c_str(), "%f/%f/%f", p, p + 1, p + 2) == 3)
+            {
+                objects.back().height = words[1].substr(first + 1, second - first - 1);
+                heightAt.back() = start + line.find(words[1]) + first + 1;
+            }
+        }
+        start = end + 1;
+    }
+    return objects;
+}
+
+} // namespace
+
+std::vector<PlacedObject> placedObjectsNotIn(const std::string& text, const std::string& made)
+{
+    std::vector<size_t> places;
+    std::set<std::string> known;
+    for (const PlacedObject& object : placedObjects(made, places))
+        known.insert(object.name);
+    std::vector<PlacedObject> left;
+    for (const PlacedObject& object : placedObjects(text, places))
+        if (!known.count(object.name))
+            left.push_back(object);
+    return left;
+}
+
+std::string withHeights(const std::string& text, const std::vector<PlacedObject>& objects)
+{
+    std::map<std::pair<std::string, size_t>, std::string> wanted;
+    for (const PlacedObject& object : objects)
+        if (!object.height.empty())
+            wanted[std::make_pair(object.name, object.nth)] = object.height;
+    std::vector<size_t> heightAt;
+    const std::vector<PlacedObject> placed = placedObjects(text, heightAt);
+    std::string result = text;
+    for (size_t i = placed.size(); i-- > 0;)
+    {
+        const std::map<std::pair<std::string, size_t>, std::string>::const_iterator found =
+            wanted.find(std::make_pair(placed[i].name, placed[i].nth));
+        if (found != wanted.end() && heightAt[i] != std::string::npos)
+            result.replace(heightAt[i], placed[i].height.size(), found->second);
+    }
+    return result;
 }
 
 std::vector<std::string> editedObjects(const std::string& before, const std::string& after)

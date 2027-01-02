@@ -1209,6 +1209,7 @@ bool EditSession::planLevelSave(SavePlan& plan, bool everything, std::string& er
         if (layers < afterLayers)
             plan.parts()[layers].together(*ground);
     }
+    planModeHeights(plan, ground);
     // The painted overgrowth (its maps, regenerated plants and collision script).
     if (m_editableTerrain.active() && overgrowthChanged())
         planOvergrowth(plan, true, ground);

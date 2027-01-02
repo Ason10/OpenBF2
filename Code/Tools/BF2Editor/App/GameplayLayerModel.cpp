@@ -138,8 +138,8 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
                 if (!isFile(file) || !readWhole(file, bucket.text))
                     continue;
                 buckets.push_back(bucket);
-                const size_t objects = placedObjectsNotIn(bucket.text, std::string());
-                m_modeFiles.push_back({ bucket.mode, bucket.players, objects, objects });
+                const std::vector<PlacedObject> objects = placedObjectsNotIn(bucket.text, std::string());
+                m_modeFiles.push_back({ bucket.mode, bucket.players, file, objects, objects });
                 m_filters.addMode(bucket.mode, std::string());
                 m_filters.addPlayers(bucket.players);
             }
@@ -213,7 +213,7 @@ bool GameplayLayerModel::open(const std::string& levelDirectory, const std::stri
     rememberMade(imported.set);
     for (ModeFile& file : m_modeFiles)
         if (std::find(m_unmanaged.begin(), m_unmanaged.end(), std::make_pair(file.mode, file.players)) == m_unmanaged.end())
-            file.notMade = 0;
+            file.notMade.clear();
     m_active = true;
     char text[240];
     std::snprintf(text, sizeof(text), "gameplay layers: %u game-mode files imported into %u layers (%u objects); %u left as they are",

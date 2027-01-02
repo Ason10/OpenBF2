@@ -125,8 +125,18 @@ struct BucketMerge
 bool mergeBucket(const std::string& before, const std::string& after, const std::string& disk, BucketMerge& result);
 // Whether `after` holds an object `before` lacks, but for the Default layer's, which reach every game mode.
 bool bucketGains(const std::string& before, const std::string& after);
-// How many objects the game-mode file `text` places that `made`, what the layers make for it, does not.
-size_t placedObjectsNotIn(const std::string& text, const std::string& made);
+// An object a game-mode file places.
+struct PlacedObject
+{
+    std::string name;           // lower case
+    size_t      nth = 0;        // among the file's objects of that name
+    float       position[3] = { 0.0f, 0.0f, 0.0f };
+    std::string height;         // position[1] as the file writes it; "" without an Object.absolutePosition line
+};
+// The objects the game-mode file `text` places that `made`, what the layers make for it, does not.
+std::vector<PlacedObject> placedObjectsNotIn(const std::string& text, const std::string& made);
+// The game-mode file `text` with the heights of `objects`: only those numbers change, every other byte stays.
+std::string withHeights(const std::string& text, const std::vector<PlacedObject>& objects);
 // The names of the objects added, removed or changed from `before` to `after`.
 std::vector<std::string> editedObjects(const std::string& before, const std::string& after);
 

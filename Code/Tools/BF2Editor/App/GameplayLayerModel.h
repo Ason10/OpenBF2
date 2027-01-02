@@ -47,12 +47,12 @@ public:
     const GameplayFilters& filters() const { return m_filters; }
     const std::vector<std::pair<std::string, std::string> >& unmanaged() const { return m_unmanaged; }
     const std::vector<std::string>& notes() const { return m_notes; }
-    // A game-mode file of the level, with how many objects it places and how many of them the layers do not make.
+    // A game-mode file of the level, with the objects it places and those of them the layers do not make.
     struct ModeFile
     {
-        std::string mode, players;
-        size_t      objects;
-        size_t      notMade;
+        std::string               mode, players, path;
+        std::vector<PlacedObject> objects;
+        std::vector<PlacedObject> notMade;
     };
     const std::vector<ModeFile>& modeFiles() const { return m_modeFiles; }
     std::string layerFileText() const { return renderLayerFile(m_layers); }

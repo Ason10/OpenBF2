@@ -543,6 +543,8 @@ bool EditSession::hostTool(const std::string& action, const std::string& argumen
         return repositionObjects(result);
     if (action == "objectsScale")
         return applyObjectsScale(argument, result);
+    if (action == "modeHeights")
+        return applyModeHeights(argument, result);
     if (action == "cleanLightmaps")
         return cleanLightmapFolder(argument == "1", result);
     if (action == "atlas")

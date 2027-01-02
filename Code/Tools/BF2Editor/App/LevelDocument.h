@@ -7,6 +7,7 @@
 #define BF2EDITOR_APP_LEVELDOCUMENT_H
 
 #include "Framework/EditorConfig.h"
+#include "Framework/GameplayLayers.h"
 
 #include "Framework/LevelObjectFile.h"
 #include "Framework/LevelSettingsFile.h"
@@ -53,7 +54,13 @@ public:
     size_t boundRecords(size_t file) const;
     size_t recordsWithoutObject() const;
     // The level's game-mode files with objects that neither this document nor the gameplay layers write: "gpm_cq 32 (17)".
-    const std::vector<std::string>& modeFilesLeft() const { return m_modeFilesLeft; }
+    struct ModeFileLeft
+    {
+        std::string               name;     // the mode and the players
+        std::string               path;
+        std::vector<PlacedObject> objects;
+    };
+    const std::vector<ModeFileLeft>& modeFilesLeft() const { return m_modeFilesLeft; }
     // The templates the files' records name and the engine has not got, with how many records name each; not those of records
     // only an editor makes, whose scripts may be the original editor's own. Nothing of them shows, and a save keeps their lines
     // as they are.
@@ -226,7 +233,7 @@ private:
     size_t                         m_triggerables;      // Triggerables.con, its templates' file right after it; 0 for none
     std::map<unsigned, RecordRef>  m_recordById;
     std::map<std::string, int>     m_missingTemplates;
-    std::vector<std::string>       m_modeFilesLeft;
+    std::vector<ModeFileLeft>      m_modeFilesLeft;
     std::map<unsigned, std::string> m_otherFiles;
     std::map<unsigned, Snapshot>   m_snapshot;      // every root object, as it was after the load
 };

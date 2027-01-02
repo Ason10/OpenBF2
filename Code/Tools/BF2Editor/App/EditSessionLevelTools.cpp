@@ -17,6 +17,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -313,11 +314,12 @@ bool EditSession::repositionObjects(std::string& result)
         return true;
     }
     std::vector<TransformChange> changes;
-    std::string now, before;
+    std::string now, before, modesNow, modesBefore;
+    modeObjectMovesForScale(current, modesNow, modesBefore);
     objectMovesForScale(current, changes, now, before);
     std::snprintf(text, sizeof(text), "Re-position %u objects for the terrain's vertical scale %g (it was %g)",
                   static_cast<unsigned>(changes.size()), current, m_objectsVerticalScale);
-    if (!changes.empty() && !applyTransforms(changes, text, result, now, before))
+    if (!changes.empty() && !applyTransforms(changes, text, result, modesNow + now, modesBefore + before))
         return false;
     m_objectsVerticalScale = current;
     result = text;
@@ -359,6 +361,86 @@ void EditSession::objectMovesForScale(float target, std::vector<TransformChange>
         if (change.after.m[13] != change.before.m[13])
             changes.push_back(change);
     }
+}
+
+void EditSession::modeObjectMovesForScale(float target, std::string& doLine, std::string& undoLine)
+{
+    if (m_document->modeFilesLeft().empty())
+        return;
+    if (m_modeHeights.empty())
+    {
+        m_modeHeights.push_back(std::vector<std::vector<PlacedObject>>());
+        for (const LevelDocument::ModeFileLeft& file : m_document->modeFilesLeft())
+            m_modeHeights[0].push_back(file.objects);
+    }
+    const float groundRatio = target / m_terrain.verticalScale();
+    const float ratio = m_objectsVerticalScale / target;
+    std::vector<std::vector<PlacedObject>> moved = m_modeHeights[m_modeHeightsNow];
+    for (std::vector<PlacedObject>& file : moved)
+        for (PlacedObject& object : file)
+        {
+            float h = 0.0f;
+            if (object.height.empty() || !m_level.groundHeight(object.position[0], object.position[2], h))
+                continue;
+            h *= groundRatio;
+            object.position[1] += h - ratio * h;
+            // As many decimals as the file has, three at least.
+            const size_t point = object.height.find('.');
+            const int decimals = point == std::string::npos ? 3 : std::max(3, static_cast<int>(object.height.size() - point - 1));
+            char text[64];
+            std::snprintf(text, sizeof(text), "%.*f", decimals, object.position[1]);
+            object.height = text;
+        }
+    // What an undone change had moved can not come back after this one.
+    m_modeHeights.resize(m_modeHeightsNow + 1);
+    m_modeHeights.push_back(moved);
+    doLine = "EditorLevel.modeHeights " + std::to_string(m_modeHeightsNow + 1) + "\n";
+    undoLine = "EditorLevel.modeHeights " + std::to_string(m_modeHeightsNow) + "\n";
+}
+
+bool EditSession::applyModeHeights(const std::string& step, std::string& result)
+{
+    const size_t wanted = static_cast<size_t>(std::atoi(step.c_str()));
+    if (wanted >= m_modeHeights.size())
+    {
+        result = "no such step of the game-mode files' heights";
+        return false;
+    }
+    m_modeHeightsNow = wanted;
+    result.clear();
+    return true;
+}
+
+void EditSession::planModeHeights(SavePlan& plan, SavePart* ground)
+{
+    if (m_modeHeightsNow == m_modeHeightsSaved)
+        return;
+    SavePart& part = plan.part("heights of the game-mode files");
+    for (size_t f = 0; f < m_document->modeFilesLeft().size(); ++f)
+    {
+        // What the gameplay layers write into the file stays.
+        const std::string& path = m_document->modeFilesLeft()[f].path;
+        PlannedFile file;
+        file.target = file.staged = path;
+        for (const SavePart& other : plan.parts())
+            for (const PlannedFile& planned : other.files())
+                if (!other.refused() && _stricmp(planned.target.c_str(), path.c_str()) == 0)
+                    file = planned;
+        std::string text, error;
+        if (!SavePlan::content(file, text, error))
+        {
+            part.refuse("the heights of the game-mode files NOT saved: " + error);
+            return;
+        }
+        part.add(path, withHeights(text, m_modeHeights[m_modeHeightsNow][f]));
+    }
+    const size_t saved = m_modeHeightsNow;
+    part.onWritten([this, saved]() { m_modeHeightsSaved = saved; });
+    part.onReport([](const SavePart& written) {
+        return written.changed() ? "moved the objects of " + std::to_string(written.changed()) + " game-mode files" : std::string();
+    });
+    if (ground)
+        part.together(*ground);
 }
 
 bool EditSession::applyObjectsScale(const std::string& scale, std::string& result)

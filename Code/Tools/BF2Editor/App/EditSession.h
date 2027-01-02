@@ -219,6 +219,8 @@ public:
         m_unsavableNotice.clear();
         m_terrain.markSaved();
         m_objectsVerticalScale = m_terrain.verticalScale();
+        m_modeHeights.clear();
+        m_modeHeightsNow = m_modeHeightsSaved = 0;
         adoptLayerModel();
     }
     // The retail layer model's view flags and active layer once the document has opened (E14).
@@ -1357,6 +1359,11 @@ public:
     // lines that go with them.
     void objectMovesForScale(float target, std::vector<TransformChange>& changes, std::string& doLine,
                              std::string& undoLine);
+    // The same for the objects only a game-mode file holds (LevelDocument::modeFilesLeft), which are not loaded: the
+    // history's lines put a step of m_modeHeights in force, and a save writes its heights into the files.
+    void modeObjectMovesForScale(float target, std::string& doLine, std::string& undoLine);
+    bool applyModeHeights(const std::string& step, std::string& result);
+    void planModeHeights(SavePlan& plan, SavePart* ground);
     // L2: the level's Lightmaps/Objects lightmaps (<template>=<n>=<x>=<y>=<z>.dds) no object uses and the atlas pages
     // its LightmapAtlas.tai no longer names, reported; with `move`, moved into Lightmaps/Objects/Unused (never deleted).
     bool cleanLightmapFolder(bool move, std::string& result);
@@ -1762,6 +1769,8 @@ private:
                              std::vector<PreviewPart>& parts);
     void addExitParts(const std::string& seat, const dice::hfe::Mat4& world, int depth, std::vector<PreviewPart>& parts);
     float                         m_objectsVerticalScale = 0.0f;    // E6: the terrain's scale.y the objects stand for
+    std::vector<std::vector<std::vector<PlacedObject>>> m_modeHeights;    // by step and file; the first as on disk
+    size_t                        m_modeHeightsNow = 0, m_modeHeightsSaved = 0;
     std::vector<dice::hfe::Vec3>  m_measurePoints;
     std::map<int, MaterialEdit>   m_materialEdits;
     int                           m_nextMaterialEdit;

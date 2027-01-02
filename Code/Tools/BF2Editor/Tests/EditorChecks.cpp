@@ -3432,8 +3432,13 @@ void checkGameplayMerge()
     disk = replaced(disk, "   Object.layer 4", "   Object.rotation 90/0/0\r\n   Object.layer 4") + "\r\nCombatAreaPython.create area_py\r\nCombatAreaPython.team 1\r\n";
     CHECK(mergeBucket(made, moved, disk, merge) && merge.absent.empty()
           && merge.text == replaced(disk, "1/2/3\r\n   Object.rotation", "7/8/9\r\n   Object.rotation"));
-    CHECK(placedObjectsNotIn(made, made) == 0 && placedObjectsNotIn(disk, made) == 1
-          && placedObjectsNotIn(disk, std::string()) == placedObjectsNotIn(made, std::string()) + 1);
+    CHECK(placedObjectsNotIn(made, made).empty() && placedObjectsNotIn(disk, made).size() == 1
+          && placedObjectsNotIn(disk, std::string()).size() == placedObjectsNotIn(made, std::string()).size() + 1);
+    // Another height for the object set by hand, and nothing else touched.
+    std::vector<PlacedObject> byHand = placedObjectsNotIn(disk, made);
+    CHECK(byHand[0].name == "sp_hand" && byHand[0].position[1] == 2.0f && byHand[0].height == "2" && withHeights(disk, byHand) == disk);
+    byHand[0].height = "12.500";
+    CHECK(withHeights(disk, byHand) == replaced(disk, "1/2/3\r\n\r\n", "1/12.500/3\r\n\r\n"));
     // Taken away, and put back where it stood.
     CHECK(readsRedrawnArea(gameplayFile("sp_a", "area_d", 4)));
     const std::string without = gameplayFile("", "area_d", 4);

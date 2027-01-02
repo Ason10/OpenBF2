@@ -569,9 +569,9 @@ bool LevelDocument::open(const std::string& mod, const std::string& level, const
                         "instead", file.path.c_str());
         }
     }
-    const auto modeFileLeft = [this](const GameplayLayerModel::ModeFile& file, size_t objects) {
-        if (objects)
-            m_modeFilesLeft.push_back(file.mode + " " + file.players + " (" + std::to_string(objects) + ")");
+    const auto modeFileLeft = [this](const GameplayLayerModel::ModeFile& file, const std::vector<PlacedObject>& objects) {
+        if (!objects.empty())
+            m_modeFilesLeft.push_back({ file.mode + " " + file.players, file.path, objects });
     };
     if (editorFile)
         for (const GameplayLayerModel::ModeFile& file : layers->modeFiles())
