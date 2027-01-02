@@ -749,10 +749,10 @@ void ClassicLayout::drawStatusBar(const ShellStatus& status)
             ImGui::SameLine();
         }
     }
-    if (ImGui::BeginTable("status", 9, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
+    if (ImGui::BeginTable("status", 10, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_NoSavedSettings))
     {
         ImGui::TableSetupColumn("hint", ImGuiTableColumnFlags_WidthStretch);
-        const float widths[] = { 70.0f, 160.0f, 80.0f, 90.0f, 200.0f, 90.0f, 130.0f, 120.0f };
+        const float widths[] = { 70.0f, 160.0f, 80.0f, 90.0f, 200.0f, 80.0f, 90.0f, 130.0f, 120.0f };
         for (size_t i = 0; i < sizeof(widths) / sizeof(widths[0]); ++i)
             ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, widths[i]);
         ImGui::TableNextColumn();
@@ -771,7 +771,9 @@ void ClassicLayout::drawStatusBar(const ShellStatus& status)
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(status.level.empty() ? "[No Level]" : status.level.c_str());
         ImGui::TableNextColumn();
-        ImGui::TextUnformatted(s && !s->selection().empty() ? "[Object Info]" : "[Level Info]");
+        ImGui::TextUnformatted("[Level Info]");
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted("[Object Info]");
         ImGui::TableNextColumn();
         const bool none = std::strcmp(sourceControl().name(), "Null") == 0;
         ImGui::Text("[%s]", none ? "no SourceControl" : sourceControl().name());
