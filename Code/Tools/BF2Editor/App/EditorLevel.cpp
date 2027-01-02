@@ -727,9 +727,10 @@ bool EditorLevel::loadEditorContent(int& made)
         known.insert(trimmedLower(std::string(row->getObjectName()) + "." + row->getFunctionName()));
     while (std::getline(file, line))
     {
-        line = trimmedLower(line);
-        if (known.count(line.substr(0, line.find(' '))))
-            lines.push_back(line);
+        // As written: the game finds a switch's moving parts by the exact spelling of their names.
+        const std::string low = trimmedLower(line);
+        if (known.count(low.substr(0, low.find(' '))))
+            lines.push_back(line.substr(line.find_first_not_of(" \t"), low.size()));
     }
     if (!lines.empty())
     {

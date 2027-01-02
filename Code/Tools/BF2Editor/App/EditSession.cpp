@@ -2305,6 +2305,17 @@ bool EditSession::testTriggerable(const std::string& name, std::string& result)
             if (_stricmp(line.property.c_str(), "addTriggerableTarget") == 0)
                 names.push_back(line.value);
     relistTriggerables();
+    for (const std::string& target : names)
+        if (!dice::hfe::world::triggerableManager->getTriggerableTargetByName(target))
+            for (const TestedPart& part : m_testedParts)
+                if (_stricmp(object(part.id)->getTemplate()->getName().c_str(), target.c_str()) == 0)
+                {
+                    result = name + " spells its part " + target + " differently than the placed object ("
+                           + static_cast<dice::hfe::world::TriggerableTarget*>(object(part.id))->getName()
+                           + "): the game does not move it. Not tested";
+                    m_testedParts.clear();
+                    return false;
+                }
     m_testedSwitch = tested;
     m_testHold = 2.0f;
     static_cast<dice::hfe::world::Triggerable*>(object(tested))->resetTriggerTargets();
