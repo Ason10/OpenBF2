@@ -169,8 +169,9 @@ public:
     // With `ignoreSelection`, the selected objects are looked through (a drag slides them over what is
     // under them).
     bool surfaceAt(float x, float y, float out[3], std::string& detail, bool ignoreSelection = false) const;
-    // The terrain height under (x, z) (EditorLevel::groundHeight); false off the heightmap.
-    bool groundHeight(float x, float z, float& height) const;
+    // The terrain height under (x, z) (EditorLevel::groundHeight); false off the main heightmap, and with `surroundings`
+    // off its surrounding tiles too.
+    bool groundHeight(float x, float z, float& height, bool surroundings = false) const;
     // pick() applied to the selection; `result` says what happened. Locked layers are skipped by pick.
     void pickInto(float x, float y, PickMode mode, std::string& result);
 
@@ -244,7 +245,7 @@ public:
     void setTerrainToolActive(bool active);
     // The terrain under window pixel (x, y), objects looked through (the retail plugin's cursor: a pick
     // of the terrain alone); false when the ray meets no ground.
-    bool terrainUnderPixel(float x, float y, float out[3]) const;
+    bool terrainUnderPixel(float x, float y, float out[3], bool surroundings = false) const;
     LevelDocument* document() const { return m_document; }
     // One line for the close prompt: what is unsaved.
     std::string unsavedSummary();
@@ -1521,7 +1522,7 @@ private:
     void tellUnsavable(const std::vector<TransformChange>& changes);
     // A terrain change recorded as one history entry (its scripts name it by id); false when it is empty.
     bool recordTerrainChange(const TerrainChange& change, const std::string& label);
-    float terrainDistance(const float origin[3], const float direction[3], float reach) const;
+    float terrainDistance(const float origin[3], const float direction[3], float reach, bool surroundings = false) const;
 
     EditorLevel&   m_level;
     FreeCamera&    m_camera;

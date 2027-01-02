@@ -457,13 +457,13 @@ bool EditSession::setTerrainTool(bool active, std::string& result)
     return true;
 }
 
-bool EditSession::terrainUnderPixel(float x, float y, float out[3]) const
+bool EditSession::terrainUnderPixel(float x, float y, float out[3], bool surroundings) const
 {
     if (m_width <= 0 || m_height <= 0)
         return false;
     float origin[3], direction[3];
     m_camera.rayThroughPixel(x, y, m_width, m_height, origin, direction);
-    const float t = terrainDistance(origin, direction, m_camera.farPlane());
+    const float t = terrainDistance(origin, direction, m_camera.farPlane(), surroundings);
     if (t < 0.0f)
         return false;
     for (int i = 0; i < 3; ++i)

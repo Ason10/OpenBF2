@@ -1696,7 +1696,7 @@ void ViewportTools::drawGroundLoop(EditSession& session, const std::vector<std::
             const float t = static_cast<float>(s) / static_cast<float>(steps);
             const float x = from.first + ex * t, z = from.second + ez * t;
             float ground = 0.0f;
-            if (!session.groundHeight(x, z, ground))
+            if (!session.groundHeight(x, z, ground, true))
                 ground = camera.y() - 20.0f;
             const float p[3] = { x, ground + 1.0f, z };
             const float dx = p[0] - camera.x(), dy = p[1] - camera.y(), dz = p[2] - camera.z();
@@ -2538,7 +2538,7 @@ void ViewportTools::handleTerrain(EditSession& session)
     if (session.camera().isLooking())
         return;     // looking around pauses the brush, as in the retail editor
     float at[3];
-    if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
+    if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at, session.terrainBrush().sculpts()))
         return;
     std::string error;
     if (!session.terrainStrokeTick(at[0], at[2], m_terrainSecondary, io.DeltaTime, error))
@@ -2556,7 +2556,7 @@ void ViewportTools::drawTerrainBrush(EditSession& session, const float viewProje
         return;
     ImDrawList* list = ImGui::GetBackgroundDrawList();
     float at[3];
-    if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at))
+    if (!session.terrainUnderPixel(io.MousePos.x, io.MousePos.y, at, session.terrainBrush().sculpts()))
     {
         list->AddText(ImVec2(io.MousePos.x + 14.0f, io.MousePos.y + 12.0f), IM_COL32(255, 120, 100, 255),
                       "no terrain under the cursor");
@@ -2613,7 +2613,7 @@ void ViewportTools::drawTerrainBrush(EditSession& session, const float viewProje
     for (size_t i = 0; i < samples.size(); i += stride)
     {
         float ground = 0.0f;
-        if (!session.groundHeight(samples[i].x, samples[i].z, ground))
+        if (!session.groundHeight(samples[i].x, samples[i].z, ground, true))
             continue;
         const float p[3] = { samples[i].x, ground + 0.2f, samples[i].z };
         ImVec2 dot;

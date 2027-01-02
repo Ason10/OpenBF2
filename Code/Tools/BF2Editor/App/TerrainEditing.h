@@ -55,6 +55,9 @@ struct TerrainBrushSettings
     bool             overgrowthShadow   = false;        // the shadow map, else the material map
     int              overgrowthMaterial = 0;            // a material id of the level's Overgrowth.con (1..15), 0 for none
     int              overgrowthShade    = 255;          // the shadow map's value, 0..255
+
+    // Changes heights, which the surrounding tiles have too; paint and overgrowth are the main tile's alone.
+    bool sculpts() const { return mode != TerrainBrush::Paint && mode != TerrainBrush::Overgrowth; }
 };
 
 // One tile's changed rectangle, as raw samples (the tile's own 8- or 16-bit data).

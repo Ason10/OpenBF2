@@ -422,13 +422,13 @@ void EditSession::setRotation(Mat4& m, const Vec3& yawPitchRoll)
 
 // Picking
 
-float EditSession::terrainDistance(const float origin[3], const float direction[3], float reach) const
+float EditSession::terrainDistance(const float origin[3], const float direction[3], float reach, bool surroundings) const
 {
     // Steps of 2 m along the ray, then halving between the last point above the ground and the first
     // one below it. A ridge thinner than a step can be missed; the editor's picking accepts that.
     const float step = 2.0f;
     float ground = 0.0f;
-    if (m_level.groundHeight(origin[0], origin[2], ground) && origin[1] <= ground)
+    if (groundHeight(origin[0], origin[2], ground, surroundings) && origin[1] <= ground)
         return 0.0f;
     float above = 0.0f;
     for (float t = step; t <= reach; t += step)
@@ -436,7 +436,7 @@ float EditSession::terrainDistance(const float origin[3], const float direction[
         const float x = origin[0] + direction[0] * t;
         const float y = origin[1] + direction[1] * t;
         const float z = origin[2] + direction[2] * t;
-        if (!m_level.groundHeight(x, z, ground) || y > ground)
+        if (!groundHeight(x, z, ground, surroundings) || y > ground)
         {
             above = t;
             continue;
@@ -445,7 +445,7 @@ float EditSession::terrainDistance(const float origin[3], const float direction[
         for (int i = 0; i < 16; ++i)
         {
             const float mid = (above + below) * 0.5f;
-            if (m_level.groundHeight(origin[0] + direction[0] * mid, origin[2] + direction[2] * mid, ground)
+            if (groundHeight(origin[0] + direction[0] * mid, origin[2] + direction[2] * mid, ground, surroundings)
                 && origin[1] + direction[1] * mid <= ground)
                 below = mid;
             else
@@ -4564,9 +4564,9 @@ bool EditSession::spawnCameraFromView(std::string& result)
     return setLevelSetting("spawnCamera", value, result);
 }
 
-bool EditSession::groundHeight(float x, float z, float& height) const
+bool EditSession::groundHeight(float x, float z, float& height, bool surroundings) const
 {
-    return m_level.groundHeight(x, z, height);
+    return m_level.groundHeight(x, z, height) || (surroundings && m_terrain.heightAt(x, z, height));
 }
 
 bool EditSession::surfaceAt(float x, float y, float out[3], std::string& detail, bool ignoreSelection) const
