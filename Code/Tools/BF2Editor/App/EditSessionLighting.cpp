@@ -718,16 +718,29 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
     listFolderFiles(root + "/" + folder, std::string(), names);
     std::map<std::string, unsigned long long> before;
     for (size_t i = 0; i < names.size(); ++i)
-        before[names[i]] = writeTime(staged + names[i]);
+        before[lowerName(names[i])] = writeTime(staged + names[i]);
     const auto tracedNow = [&](const std::string& name) {
-        const std::map<std::string, unsigned long long>::const_iterator old = before.find(name);
+        const std::map<std::string, unsigned long long>::const_iterator old = before.find(lowerName(name));
         return old == before.end() || old->second != writeTime(staged + name);
     };
     const DWORD start = GetTickCount();
     int traced = 0;
     std::string atlas;
+    // The lightmaps of the object in work, one for each lod, as they were before its trace; "" for none.
+    std::map<std::string, std::string> replaced;
+    int inWork = -1;
+    const auto keepLightmap = [&](int object, const std::string& file) {
+        if (object != inWork)
+            replaced.clear();
+        inWork = object;
+        const std::string name = file.substr(file.find_last_of('/') + 1) + ".dds";
+        std::string old, why;
+        if (fileThere(staged + name) && !ObjectLibrary::readTextFile(staged + name, old, why))
+            logLine(LogLevel::Warning, "lighting: %s: %s", name.c_str(), why.c_str());
+        replaced.insert(std::make_pair(name, old));
+    };
     if (progress)
-        progress->begin("Rendering Object Lightmaps", "objects", false);
+        progress->begin("Rendering Object Lightmaps", "objects", false, keepLightmap);
     {
         StagingRedirect redirect(root);
         if (selectedOnly)
@@ -760,6 +773,19 @@ bool EditSession::traceObjectLightmaps(int quality, bool selectedOnly, int atlas
             }
         }
     }
+    // A stopped object keeps its old lightmaps in every lod.
+    if (progress && progress->stopped())
+        for (std::map<std::string, std::string>::const_iterator it = replaced.begin(); it != replaced.end(); ++it)
+        {
+            if (it->second.empty())
+                DeleteFileA((staged + it->first).c_str());      // the staged copy
+            else if (!ObjectLibrary::writeTextFile(staged + it->first, it->second, error))
+            {
+                result = "the object lightmaps were traced, but not copied into the level: " + error;
+                return false;
+            }
+            before[lowerName(it->first)] = writeTime(staged + it->first);
+        }
     // The atlas the game reads, packed from every lightmap in the folder.
     names.clear();
     listFolderFiles(root + "/" + folder, std::string(), names);

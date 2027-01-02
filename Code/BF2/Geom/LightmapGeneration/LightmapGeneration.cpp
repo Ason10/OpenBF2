@@ -11,6 +11,7 @@
 
 #include "LightmapGeneration.h"
 #include "ILightSampleable.h"
+#include "MeshLightSampling.h"
 #include "../IGeometryTemplate.h"
 #include "../ITerrainEditable.h"
 #include "../StaticMesh.h"                  // m_template, staticMeshRootParent
@@ -119,11 +120,13 @@ bool g_includeWaterDepth = true;
 
 // An object counts as finished once the next one starts: it may have further lods.
 void setProgressParts(LightmapGenerationProgress& progress, int objectIndex, int objectCount, int block,
-                      bool blockFinished, int blockCount)
+                      bool blockFinished, int blockCount, const ILightSampling* sampler)
 {
     const bool object = objectIndex != -1 && objectCount != -1;
     progress.partsDone = object ? objectIndex : block + (blockFinished ? 1 : 0);
     progress.partCount = object ? objectCount : blockCount;
+    if (object)
+        progress.lightmap = static_cast<const MeshLightSampler*>(sampler)->m_outputName.c_str();
 }
 #endif
 // The object being traced by traceAllObjects and the count it shows; the single-object traces
@@ -2489,7 +2492,8 @@ bool LightmapGeneration::traceColour(OccluderRecord* record, int objectIndex, in
                         progress.status = line.c_str();
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
                         setProgressParts(progress, objectIndex, objectCount, m_onlyNearest ? 0 : static_cast<int>(firstBlock),
-                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()));
+                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()),
+                                         sampler);
 #endif
                         if (!m_progressCallback(&progress, m_progressUser))
                             g_traceAborted = true;
@@ -3245,7 +3249,8 @@ bool LightmapGeneration::traceIntensity(OccluderRecord* record, int objectIndex,
                         progress.status = line.c_str();
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
                         setProgressParts(progress, objectIndex, objectCount, m_onlyNearest ? 0 : static_cast<int>(firstBlock),
-                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()));
+                                         remainingInBlock == 0, m_onlyNearest ? 1 : static_cast<int>(sampler->getBlockCount()),
+                                         sampler);
 #endif
                         if (!m_progressCallback(&progress, m_progressUser))
                             g_traceAborted = true;

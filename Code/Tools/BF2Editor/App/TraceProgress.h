@@ -8,6 +8,7 @@
 
 #include <windows.h>
 
+#include <functional>
 #include <string>
 
 namespace dice { namespace hfe { namespace geom {
@@ -29,8 +30,10 @@ public:
     ~TraceProgress();
 
     // Starts a part of the trace: its title, what its parts are ("squares"), and whether the generator's percentage
-    // covers the whole part or only the piece in work.
-    void begin(const char* title, const char* pieces, bool percentOfAll);
+    // covers the whole part or only the piece in work. `onLightmap` hears of each object lightmap before it is written: the
+    // object's number in the trace and the file, without ".dds".
+    void begin(const char* title, const char* pieces, bool percentOfAll,
+               const std::function<void(int, const std::string&)>& onLightmap = std::function<void(int, const std::string&)>());
     // Stop, Esc, the window's cross or closing the editor ended the trace.
     bool stopped() const { return m_stopped; }
 
@@ -53,6 +56,8 @@ private:
     HWND        m_stop;
     HFONT       m_font;
     std::string m_pieceName;
+    std::function<void(int, const std::string&)> m_onLightmap;
+    std::string m_lightmap;
     bool        m_percentOfAll;
     bool        m_stopped;
     float       m_share;        // of the part, 0..1; never goes back

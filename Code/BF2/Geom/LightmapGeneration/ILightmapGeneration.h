@@ -39,6 +39,8 @@ struct LightmapGenerationProgress
     // [CHOSEN, not recovered] The terrain's patches or the objects of the trace: those finished, and all of them.
     int                      partsDone;
     int                      partCount;
+    // An object's lightmap in work, without ".dds"; empty for the terrain.
+    LightmapGenerationString lightmap;
 #endif
 };
 

@@ -126,10 +126,13 @@ HWND TraceProgress::addControl(const char* type, const char* text, DWORD style, 
     return control;
 }
 
-void TraceProgress::begin(const char* title, const char* pieces, bool percentOfAll)
+void TraceProgress::begin(const char* title, const char* pieces, bool percentOfAll,
+                          const std::function<void(int, const std::string&)>& onLightmap)
 {
     SetWindowTextA(m_hwnd, title);
     m_pieceName = pieces;
+    m_onLightmap = onLightmap;
+    m_lightmap.clear();
     m_percentOfAll = percentOfAll;
     m_share = 0.0f;
     m_started = GetTickCount();
@@ -147,6 +150,11 @@ bool __fastcall TraceProgress::report(dice::hfe::geom::LightmapGenerationProgres
     TraceProgress& window = *static_cast<TraceProgress*>(self);
     const float percent = progress->percentDone / 100.0f;
     const int count = std::max(progress->partCount, 1);
+    if (window.m_onLightmap && window.m_lightmap != progress->lightmap)
+    {
+        window.m_lightmap = progress->lightmap;
+        window.m_onLightmap(progress->partsDone, window.m_lightmap);
+    }
     window.show(progress->partsDone, count, window.m_percentOfAll ? percent : (progress->partsDone + percent) / count);
     if (!window.m_owner.pumpMessages(window.m_hwnd))
         window.stop();
