@@ -1368,9 +1368,10 @@ unsigned int SkinnedMeshTemplate::getClassId() const
     return 0x870CA652u;
 }
 
-// +0x30, 0x10110070. Two arms, as in StaticMeshTemplate: a loaded template stores into its geom record (+0xDC, distances at
-// +0x10), shifted by the lods readLods skipped; before that the value waits in the base's +0x60 vector<vector<float>>,
-// whose new places are 0. A skipped lod is ignored without a message.
+// +0x30, PE 0x1010FAA0; read at 0x10110070 in the mod's RendDX9.dll (built 2009-09-07). Two arms, as in
+// StaticMeshTemplate: a loaded template stores into its geom record (+0xDC, distances at +0x10), shifted by the lods
+// readLods skipped; before that the value waits in the base's +0x60 vector<vector<float>>, whose new places are 0.
+// A skipped lod is ignored without a message.
 void SkinnedMeshTemplate::setLodDistance(int geom, int lod, float distance)
 {
     if (geom < 0 || lod < 0 || distance < 0.0f)
@@ -1414,14 +1415,10 @@ void SkinnedMeshTemplate::setLodDistance(int geom, int lod, float distance)
     reinterpret_cast<float*>(waiting.first)[lod] = distance;
 }
 
-// +0x34, 0x1010F0E0. Unlike the setter, it does not shift by the skipped lods; -1 before the template is loaded.
-float SkinnedMeshTemplate::getLodDistance(int geom, int lod)
+float SkinnedMeshTemplate::getLodDistance(int, int)
 {
-    if (!m_vector0DC.first || (m_vector0DC.last - m_vector0DC.first) >> 5 == 0)
-        return -1.0f;
-    const vc71::vector_layout& distances =
-        *reinterpret_cast<vc71::vector_layout*>(m_vector0DC.first + 32 * geom + 16);
-    return reinterpret_cast<float*>(distances.first)[lod];
+    RD9_FRONTIER("dice::hfe::geom::SkinnedMeshTemplate::getLodDistance (PE 0x1010EB10)", 0x34);
+    return 0.0f;
 }
 
 unsigned int SkinnedMeshTemplate::getMemoryUsage(int)

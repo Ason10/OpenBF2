@@ -885,6 +885,7 @@ IGeometryTemplate* activeTemplateOfClass(unsigned int classId)
     return value && value->getClassId() == classId ? value : 0;
 }
 
+// The addresses of the three are those of the mod's RendDX9.dll (built 2009-09-07).
 BundledMeshTemplate* activeBundledTemplate()                            // 0x100B1A49
 {
     return static_cast<BundledMeshTemplate*>(activeTemplateOfClass(0x870CA651u));
@@ -929,7 +930,6 @@ void setSpecularStaticGloss(int geom, int lod, int material, float gloss)
 }
 
 void setMaxSkip3pLods(unsigned int lods) { activeMeshTemplate()->setMaxSkip3pLods(static_cast<int>(lods)); }
-void setMaxSkipWreckLods(unsigned int lods) { activeMeshTemplate()->setMaxSkipWreckLods(static_cast<int>(lods)); }
 void setUseRadiusForShadowDepth(bool value) { activeGeometryTemplate()->slot_0x90(value); }
 void setUseRadiusForShadowSpatial(bool value) { activeGeometryTemplate()->slot_0x98(value); }
 
@@ -941,9 +941,6 @@ BF2_CONSOLE_METHOD_4_STATIC_ACTIVE(setMaterialParallaxHeightScale, setMaterialPa
                                    kGeometryTemplateConsoleTag)
 BF2_CONSOLE_PROPERTY_FN(maxSkip3pLods, unsigned int, activeMeshTemplate() != 0,
                         static_cast<unsigned int>(activeMeshTemplate()->getMaxSkip3pLods()), setMaxSkip3pLods,
-                        kGeometryTemplateConsoleTag)
-BF2_CONSOLE_PROPERTY_FN(maxSkipWreckLods, unsigned int, activeMeshTemplate() != 0,
-                        static_cast<unsigned int>(activeMeshTemplate()->getMaxSkipWreckLods()), setMaxSkipWreckLods,
                         kGeometryTemplateConsoleTag)
 BF2_CONSOLE_FIELD(shadowDetailLevel, int, activeStaticTemplate(), m_dword2B4, kGeometryTemplateConsoleTag)
 BF2_CONSOLE_FIELD(meshDetailLevel, int, activeStaticTemplate(), m_dword2B8, kGeometryTemplateConsoleTag)
