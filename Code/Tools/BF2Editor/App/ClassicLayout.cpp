@@ -2039,8 +2039,19 @@ void ClassicLayout::drawOutput()
         ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
         ImGui::BeginChild("text", ImVec2(0.0f, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
         ImGui::PushFont(g_courier, g_courier ? 15.0f : 0.0f);
-        m_shell.drawLogLines(m_debugTab ? LogLevel::Warning : LogLevel::Info, red, red);  // [CHOSEN]: Debug has what went wrong
+        const LogLevel least = m_debugTab ? LogLevel::Warning : LogLevel::Info;     // [CHOSEN]: Debug has what went wrong
+        m_shell.drawLogLines(least, red, red);
         ImGui::PopFont();
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
+            ImGui::OpenPopup("text menu");
+        if (ImGui::BeginPopup("text menu"))
+        {
+            if (item("Copy"))
+                m_shell.copyLogLines(least);
+            if (item("Clear All"))
+                clearRecentLog();
+            ImGui::EndPopup();
+        }
         ImGui::EndChild();
         ImGui::PopStyleColor();
         // The tabs stand below the text.

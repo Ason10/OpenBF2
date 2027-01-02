@@ -195,6 +195,7 @@ private:
     void drawMenu();
     void drawCameraMenu();
     void drawLog();
+    static void copyLogLines(LogLevel least);
     void drawEngine(const ShellStatus& status);
     void drawAbout();
     void drawHelpMenu();

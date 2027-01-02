@@ -1937,16 +1937,20 @@ void EditorShell::drawLog()
         clearRecentLog();
     ImGui::SameLine();
     if (ImGui::SmallButton("Copy"))
-    {
-        std::string all;
-        const std::deque<LogEntry>& entries = recentLog();
-        for (size_t i = 0; i < entries.size(); ++i)
-            all += entries[i].text + "\n";
-        ImGui::SetClipboardText(all.c_str());
-    }
+        copyLogLines(LogLevel::Info);
     ImGui::Separator();
     drawLogLines(LogLevel::Info, ImVec4(1.0f, 0.8f, 0.35f, 1.0f), ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
     ImGui::End();
+}
+
+void EditorShell::copyLogLines(LogLevel least)
+{
+    std::string all;
+    const std::deque<LogEntry>& entries = recentLog();
+    for (size_t i = 0; i < entries.size(); ++i)
+        if (entries[i].level >= least)
+            all += entries[i].text + "\n";
+    ImGui::SetClipboardText(all.c_str());
 }
 
 void EditorShell::drawLogLines(LogLevel least, const ImVec4& warning, const ImVec4& error)
