@@ -59,6 +59,7 @@ const ShortcutAction kActions[] = {
     { "camera.free", "Free camera", "Camera", "Ctrl+F5", false },
     { "camera.topDown", "Top-down camera", "Camera", "Ctrl+F6", false },
     { "camera.orbit", "Orbit camera", "Camera", "Ctrl+F7", false },
+    { "camera.look", "Look with the mouse (on / off)", "Camera", "Space", false },
     { "camera.forward", "Move forward", "Camera", "W", true },
     { "camera.back", "Move back", "Camera", "S", true },
     { "camera.left", "Move left", "Camera", "A", true },

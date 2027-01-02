@@ -1950,6 +1950,7 @@ void EditorShell::drawEngine(const ShellStatus& status)
                             keys.display("camera.forward").c_str(), keys.display("camera.back").c_str(),
                             keys.display("camera.left").c_str(), keys.display("camera.right").c_str(),
                             keys.display("camera.up").c_str(), keys.display("camera.down").c_str());
+        ImGui::TextDisabled("%s looks without a button, until it is pressed again.", keys.display("camera.look").c_str());
         ImGui::TextDisabled("Shift is faster, the mouse wheel scales the speed.");
         ImGui::TextDisabled("Left click selects, a left drag draws a box; the move gizmo's centre slides");
         ImGui::TextDisabled("the selection over the ground, Ctrl when a drag starts copies. Undo %s, redo %s;",
