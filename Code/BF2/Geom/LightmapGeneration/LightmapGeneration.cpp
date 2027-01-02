@@ -1183,6 +1183,7 @@ void createLightmapGenerationSingleton()
 }
 
 #if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+bool lightmapTraceStopped() { return g_traceAborted; }
 void addLightBlockerOnly(unsigned int object) { g_blockersOnly.insert(object); }
 void setIncludeWaterDepth(bool value) { g_includeWaterDepth = value; }
 bool getIncludeWaterDepth() { return g_includeWaterDepth; }
@@ -1809,6 +1810,14 @@ bool LightmapGeneration::traceObjectRecord(OccluderRecord* record, int objectInd
                 updateResumeLog(record, false, false);
                 return false;
             }
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+            // [CHOSEN, not recovered] 1.50 went on with the next lod and logged the stopped object as done.
+            if (g_traceAborted)
+            {
+                updateResumeLog(record, false, false);
+                return false;
+            }
+#endif
         }
     }
     updateResumeLog(record, true, false);

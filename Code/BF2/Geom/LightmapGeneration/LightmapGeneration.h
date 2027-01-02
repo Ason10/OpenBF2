@@ -344,6 +344,8 @@ static_assert(sizeof(LightmapGeneration) == 0x14C, "the creator allocates 0x14C 
 void forgetLightBlockers();
 // The object blocks light until the next forgetLightBlockers, but traceAllObjects makes no lightmap for it.
 void addLightBlockerOnly(unsigned int object);
+// Whether the progress callback ended the trace.
+bool lightmapTraceStopped();
 // Whether a water object's lightmap holds the water depth in place of the lamps' light.
 void setIncludeWaterDepth(bool value);
 bool getIncludeWaterDepth();

@@ -161,6 +161,15 @@ MeshLightSampler::~MeshLightSampler()
     const bool dxt1 = g_LightmapGeneration->m_lightmapFormat == 1;           // +0x124
     if (!m_texture)
         return;
+#if defined(BF2_IMAGE_EDITOR) && BF2_IMAGE_EDITOR
+    // [CHOSEN, not recovered] 1.50 saved the half-traced lightmap of a stopped object.
+    if (lightmapTraceStopped())
+    {
+        dx9rend::textureUnlock(m_texture, m_lockInfo);
+        releaseTexture(m_texture);
+        return;
+    }
+#endif
 
     const unsigned int texelCount = m_textureSizeX * m_textureSizeY;
     unsigned int* const copy = static_cast<unsigned int*>(::renddx9abi::engineAlloc(4u * texelCount));
