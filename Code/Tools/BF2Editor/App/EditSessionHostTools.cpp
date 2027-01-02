@@ -244,7 +244,7 @@ std::string EditSession::suggestedGameplayName(const std::string& kind, const fl
     else
     {
         const bool spawner = kind == "ObjectSpawner";
-        const LevelObjectRow* const flag = nearestOwner(flags, at, layer);
+        const LevelObjectRow* const flag = ownerOfNew(flags, at);
         stem = spawner ? "spawner" : "spawnpoint";
         if (flag)
         {

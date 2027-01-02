@@ -2635,7 +2635,10 @@ std::vector<EditSession::LevelObjectRow> EditSession::levelObjectsOf(const char*
             for (int k = 0; k < 3; ++k)
                 row.position[k] = o ? o->getAbsoluteTransformation().m[12 + k] : objects.placement(r).position[k];
             if (o)
+            {
                 row.layer = static_cast<int>(o->getLayer());
+                row.object = m_document->idOf(ref);
+            }
             rows.push_back(row);
         }
     }
@@ -2655,7 +2658,7 @@ const EditSession::LevelObjectRow* EditSession::nearestOwner(const std::vector<L
     for (size_t i = 0; i < owners.size(); ++i)
     {
         const float dx = owners[i].position[0] - position[0], dz = owners[i].position[2] - position[2];
-        if (owners[i].id >= 0 && dx * dx + dz * dz < best && layersMeet(layer, owners[i].layer)
+        if (owners[i].id >= 0 && dx * dx + dz * dz < best && (layer == kAnyLayer || layersMeet(layer, owners[i].layer))
             && !isLayerHidden(owners[i].layer))
         {
             best = dx * dx + dz * dz;
@@ -2663,6 +2666,21 @@ const EditSession::LevelObjectRow* EditSession::nearestOwner(const std::vector<L
         }
     }
     return nearest;
+}
+
+const EditSession::LevelObjectRow* EditSession::ownerOfNew(const std::vector<LevelObjectRow>& controlPoints,
+                                                           const float position[3]) const
+{
+    for (size_t i = 0; i < controlPoints.size(); ++i)
+        if (controlPoints[i].object != 0 && controlPoints[i].object == m_selection.primary() && controlPoints[i].id >= 0
+            && !isLayerHidden(controlPoints[i].layer))
+            return &controlPoints[i];
+    const LevelObjectRow* const nearest = nearestOwner(controlPoints, position, kAnyLayer);
+    const LevelObjectRow* const ofLayer = nearestOwner(controlPoints, position, m_layerModel.active() ? m_layerModel.activeLayer : kAnyLayer);
+    // [CHOSEN] The game modes' control points often stand on one spot: there the current layer decides.
+    const float kSameSpot = 1.0f;
+    return nearest && ofLayer && std::fabs(nearest->position[0] - ofLayer->position[0]) < kSameSpot
+           && std::fabs(nearest->position[2] - ofLayer->position[2]) < kSameSpot ? ofLayer : nearest;
 }
 
 bool EditSession::validEffectContainer(const std::string& name, std::string& error)
@@ -2878,16 +2896,19 @@ bool EditSession::makeLevelObject(const std::string& kind, const std::string& na
         return false;
     }
 
-    // What it belongs to: the nearest control point (a spawner, a spawn point) or trigger (an effect
+    // What it belongs to: a control point (a spawner, a spawn point) or the nearest trigger (an effect
     // area); a new control point or trigger gets an id of its own, one above the level's highest.
     const std::vector<LevelObjectRow> owners = ambient ? levelObjectsOf("Trigger", "triggerid") : controlPoints();
     const char* ownerLabel = ambient ? "trigger" : "control point";
-    const int layer = triggerable ? 1 : newObjectLayer(file);     // the engine puts them on layer 1
-    if (!layerTakes(name, layer, result))
-        return false;
+    int layer = triggerable ? 1 : newObjectLayer(file);           // the engine puts them on layer 1
     const float at[3] = { position.x, position.y, position.z };
     const bool standAlone = ambient && !added.empty();
-    const LevelObjectRow* const nearest = standAlone ? 0 : nearestOwner(owners, at, layer);
+    const bool ofControlPoint = cls == "ObjectSpawner" || cls == "SpawnPoint";
+    const LevelObjectRow* const nearest = standAlone ? 0 : ofControlPoint ? ownerOfNew(owners, at) : nearestOwner(owners, at, layer);
+    if (ofControlPoint && nearest && nearest->object != 0)
+        layer = nearest->layer;
+    if (!layerTakes(name, layer, result))
+        return false;
     int highest = 0;
     for (size_t i = 0; i < owners.size(); ++i)
         highest = std::max(highest, owners[i].id);

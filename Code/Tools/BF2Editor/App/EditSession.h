@@ -578,12 +578,17 @@ public:
         int         id;
         float       position[3];
         int         layer = 1;      // its object's Object.layer (layersMeet)
+        unsigned    object = 0;     // the placed object's id, 0 when it is not in the world
     };
     std::vector<LevelObjectRow> levelObjectsOf(const char* className, const char* idKey) const;
     std::vector<LevelObjectRow> controlPoints() const;
-    // The nearest of `owners` to a place that has an id and whose layer is shown and meets `layer` (layersMeet);
-    // 0 when none does.
+    // The nearest of `owners` to a place that has an id and whose layer is shown and meets `layer` (layersMeet; kAnyLayer
+    // takes all); 0 when none does.
+    enum { kAnyLayer = -1 };
     const LevelObjectRow* nearestOwner(const std::vector<LevelObjectRow>& owners, const float position[3], int layer) const;
+    // The control point a new spawn point or spawner at a place belongs to, and whose layer it gets: the selected one,
+    // otherwise the nearest that is shown, as in the retail editor.
+    const LevelObjectRow* ownerOfNew(const std::vector<LevelObjectRow>& controlPoints, const float position[3]) const;
     // The loaded templates an object spawner can make a vehicle of: every PlayerControlObject that is no part of another
     // template, by name.
     static std::vector<std::string> vehicleTemplates();

@@ -1012,14 +1012,15 @@ void ClassicLayout::viewportMenu()
         if (item(label.c_str(), "", false, m_menuOnGround))
             panels.askNewGameplay(kind, resource, m_menuPoint);
     };
-    // A new object belongs to the control point or trigger nearest to it, of a layer it meets.
+    // A new effect area belongs to the trigger nearest to it, of a layer it meets.
     const int activeLayer = s->layerModel().active() ? s->layerModel().activeLayer : 1;
     const auto nearest = [&](const std::vector<EditSession::LevelObjectRow>& owners) {
         const EditSession::LevelObjectRow* const found = s->nearestOwner(owners, m_menuPoint, activeLayer);
         return found ? " [" + found->name + "]" : std::string();
     };
     const std::vector<EditSession::LevelObjectRow> controlPoints = s->controlPoints();
-    const std::string point = nearest(controlPoints);
+    const EditSession::LevelObjectRow* const owner = s->ownerOfNew(controlPoints, m_menuPoint);
+    const std::string point = owner ? " [" + owner->name + "]" : std::string();
     create("Create ControlPoint", "ControlPoint");
     ImGui::Separator();
     create("Create SpawnPoint" + point, "SpawnPoint");
