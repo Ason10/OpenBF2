@@ -8,6 +8,7 @@
 #include "Framework/EditorConsole.h"
 
 #include "Core/WeakPtr.h"
+#include "Math/Mat4.h"
 
 #include <string>
 #include <vector>
@@ -103,6 +104,11 @@ private:
         float value;
         int   steps;
     };
+    struct Place
+    {
+        dice::hfe::WeakPtr<dice::hfe::world::IObject> object;
+        dice::hfe::Mat4                               transform;
+    };
 
     bool ensurePlayer(std::string& result);
     dice::hfe::world::IPlayer* player() const;
@@ -111,6 +117,9 @@ private:
     void step(float dt, const PlayTestInput& input);
     void buildInput(const PlayTestInput& source, dice::hfe::io::PlayerInput& out);
     void toggleEntry(bool usePressed);
+    bool movableOfLevel(dice::hfe::world::IObject* object) const;
+    std::vector<Place> placesOfLevel() const;
+    static void putBack(const std::vector<Place>& places);
     void seatAndCameraKeys(const dice::hfe::io::PlayerInput& input);
     void destroyMadeObjects();
     // The stock control map the player's seat takes (EditorGame::enterVehicle's choice): 0 infantry, 1 land or sea,

@@ -562,7 +562,8 @@ respawns.
 
 ```text
 EditorPlayTest.soldier | leave | info | kit <team> <kit>   (a soldier of the level's kit where the
-              camera is; leave returns to the editor camera at the soldier's eyes)
+              camera is; leave returns to the editor camera at the soldier's eyes. Use does not enter a
+              vehicle placed in the level, whose place would change)
 
 EditorPlayTest.drive | driveTemplate <template>   (the selected object spawner's vehicle, or a vehicle
               made in front of the soldier, with the soldier as the driver) |

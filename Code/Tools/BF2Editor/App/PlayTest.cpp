@@ -3,6 +3,7 @@
 #include "App/PlayTest.h"
 
 #include "App/EditSession.h"
+#include "App/LevelDocument.h"
 #include "App/EditorGame.h"
 #include "App/FreeCamera.h"
 #include "Framework/EditorLog.h"
@@ -21,9 +22,11 @@
 #include "Game/Objects/IPlayerControlObjectTemplate.h"
 #include "Game/Objects/ISoldier.h"
 #include "Game/Objects/IWeaponObject.h"
+#include "Game/Objects/ObjectLayoutAccess.h"
 #include "Game/Objects/ObjectSpawnerTemplate.h"
 #include "IO/Input/PlayerInput.h"
 #include "Math/Mat4.h"
+#include "Physics/IPhysicsNode.h"
 #include "Physics/PhysicsNodeManager.h"
 #include "Physics/PhysicsUtil.h"
 #include "Physics/ResponsePhysicsManager.h"
@@ -39,6 +42,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <sstream>
 
@@ -782,6 +786,37 @@ void PlayTest::buildInput(const PlayTestInput& source, io::PlayerInput& out)
     }
 }
 
+// Whether the object is one of the level's that the physics can move, such as a parked vehicle.
+bool PlayTest::movableOfLevel(world::IObject* object) const
+{
+    const world::IPhysicsNode* const node =
+        static_cast<world::IPhysicsNode*>(world::object_detail::LayoutAccess::physicsNode(object));
+    LevelDocument::RecordRef record;
+    return node && node->getIsMobile() && m_session.document() && m_session.document()->recordOf(object->getObjectId(), record);
+}
+
+std::vector<PlayTest::Place> PlayTest::placesOfLevel() const
+{
+    std::vector<Place> places;
+    const std::map<unsigned int, world::IObject*>& all = world::objectManager->getAllRegisteredObjects();
+    for (std::map<unsigned int, world::IObject*>::const_iterator it = all.begin(); it != all.end(); ++it)
+        if (movableOfLevel(it->second))
+            places.push_back(Place{ it->second->getWeakPtr(), it->second->getAbsoluteTransformation() });
+    return places;
+}
+
+void PlayTest::putBack(const std::vector<Place>& places)
+{
+    for (const Place& place : places)
+    {
+        world::IObject* const object = place.object.get();
+        if (!object || std::memcmp(&object->getAbsoluteTransformation(), &place.transform, sizeof(Mat4)) == 0)
+            continue;
+        object->setAbsoluteTransformation(place.transform);
+        static_cast<world::IPhysicsNode*>(world::object_detail::LayoutAccess::physicsNode(object))->reset(true);
+    }
+}
+
 // The editor's E key: ServerGameLogic::toggleEntryPoint, which the client's logic leaves to its server - the seat
 // left when the player is in one, else the nearest entry point within 3 m entered, at most once a second.
 void PlayTest::toggleEntry(bool usePressed)
@@ -823,11 +858,21 @@ void PlayTest::toggleEntry(bool usePressed)
     if (!entry)
         return;
     world::IObject* const target = static_cast<world::IObject*>(entry->queryInterface(world::IID_IObject));
-    if (target && m_game.enterVehicle(local, target, false))
+    if (!target)
+        return;
+    world::IObject* const parent = world::getRootParent(target);
+    world::IObject* const root = parent ? parent : target;
+    if (movableOfLevel(root))
     {
         m_lastToggle = now;
-        world::IObject* const root = world::getRootParent(target);
-        logLine(LogLevel::Info, "play-test: into %s", (root ? root : target)->getTemplate()->getName().c_str());
+        logLine(LogLevel::Warning, "play-test: %s stands in the level, so it is not driven",
+                root->getTemplate()->getName().c_str());
+        return;
+    }
+    if (m_game.enterVehicle(local, target, false))
+    {
+        m_lastToggle = now;
+        logLine(LogLevel::Info, "play-test: into %s", root->getTemplate()->getName().c_str());
     }
 }
 
@@ -902,6 +947,9 @@ void PlayTest::step(float dt, const PlayTestInput& source)
     if (!local)
         return;
     ++m_steps;
+    // [CHOSEN, not recovered] The level's own vehicles stay where they are placed: a save or an edit, also during soldier
+    // mode, would take over where they were driven or pushed.
+    const std::vector<Place> places = placesOfLevel();
     eventManager->processEvents(dt);
     m_game.updateTriggerManager(dt);
     gameLogic->update(dt);
@@ -945,6 +993,7 @@ void PlayTest::step(float dt, const PlayTestInput& source)
 
     world::physicsNodeManager->postFrameUpdate();
     world::responsePhysicsManager->postFrameUpdate();
+    putBack(places);
 }
 
 bool PlayTest::applyView(dx9rend::IRenderView* view, int width, int height, float farPlane, float frameTime) const
