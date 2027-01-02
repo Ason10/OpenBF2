@@ -242,8 +242,14 @@ void EditorShell::draw(const ShellStatus& status)
         setPanelVisible("all", !m_hiddenForFullView.empty());
     const char* const bookmarks[] = { "resources.bookmark1", "resources.bookmark2", "resources.bookmark3" };
     for (size_t i = 0; i < 3; ++i)
-        if (shortcutPressed(bookmarks[i]) && !m_resources.goToBookmark(i))
+    {
+        if (!shortcutPressed(bookmarks[i]))
+            continue;
+        if (m_resources.goToBookmark(i))
+            m_showResources = true;
+        else
             announce("There is no bookmark " + std::to_string(i + 1) + " in Resources");
+    }
     if (m_tools)
         m_tools->setToolbarShown(!m_classic);
     if (m_classic)

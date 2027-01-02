@@ -833,6 +833,7 @@ void ClassicLayout::drawTree(const std::string& mod, ClassicList& list)
     typedef RetailIcons::Small Icon;
     const auto top = [&](const char* name) { return list.branch(name, name, Icon::Dot, false, true, true); };
     ResourceBrowser& resources = m_shell.m_resources;
+    const std::string revealed = resources.toReveal();
     if (resources.opensMod())
         list.openNext();
     if (list.branch("mod", baseName(mod), Icon::Mod, false, true, true))
@@ -847,7 +848,7 @@ void ClassicLayout::drawTree(const std::string& mod, ClassicList& list)
         resources.listEditorFolder(list);
         list.close();
     }
-    resources.opened();
+    resources.opened(revealed);
     EditSession* const s = session();
     if (!s)
     {

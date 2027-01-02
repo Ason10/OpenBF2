@@ -42,9 +42,11 @@ public:
     void listMod(ClassicList& list);
     void listEditorFolder(ClassicList& list);
     // The tree is to open at a file below these rows, until opened(): a file that is not there keeps no folder open.
+    // A file chosen while the tree was drawn stays for the next time.
+    const std::string& toReveal() const { return m_reveal; }
     bool opensMod() const { return !m_reveal.empty() && !opensEditorFolder(); }
     bool opensEditorFolder() const { return revealsBelow(m_editorFolder); }
-    void opened() { m_reveal.clear(); }
+    void opened(const std::string& revealed) { if (m_reveal == revealed) m_reveal.clear(); }
     void drawTools();
 
     // Adds a root folder (e.g. the open level's directory) below the archive roots.
